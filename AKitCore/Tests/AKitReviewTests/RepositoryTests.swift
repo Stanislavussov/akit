@@ -262,6 +262,37 @@ extension ReviewProcessTests {
             #expect(home.git(thirdTree, "rev-parse", "HEAD") == rewritten)
         }
 
+        /// A stacked merge request whose target branch is gone: the merge base with the default
+        /// branch lies below the merge request it stacks on; its own base is its oldest commit's parent.
+        @Test func aStackedMergeRequestStartsAtItsOwnCommits() async throws {
+            let home = TempHome()
+            let repo = home.url.appending(path: "stacked")
+            try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+            home.git(repo, "init", "-q", "-b", "main")
+            home.write("stacked/a.txt", "a\n")
+            home.git(repo, "add", "a.txt")
+            home.git(repo, "commit", "-q", "-m", "Start")
+            let main = home.git(repo, "rev-parse", "HEAD")
+            home.git(repo, "checkout", "-q", "-b", "lower")
+            for name in ["b", "c"] {
+                home.write("stacked/\(name).txt", "\(name)\n")
+                home.git(repo, "add", "\(name).txt")
+                home.git(repo, "commit", "-q", "-m", "Lower \(name)")
+            }
+            let lower = home.git(repo, "rev-parse", "HEAD")
+            home.git(repo, "checkout", "-q", "-b", "upper")
+            home.write("stacked/d.txt", "d\n")
+            home.git(repo, "add", "d.txt")
+            home.git(repo, "commit", "-q", "-m", "Upper")
+            let head = home.git(repo, "rev-parse", "HEAD")
+            let source = ReviewRepository.Source(checkout: repo, owned: false)
+            #expect(await ReviewRepository.ownBase(source, head: head, base: main, commits: [head], env: home.env) == lower)
+            // Already its own base, an unknown commit list, or commits off the first-parent line: no change.
+            #expect(await ReviewRepository.ownBase(source, head: head, base: lower, commits: [head], env: home.env) == nil)
+            #expect(await ReviewRepository.ownBase(source, head: head, base: main, commits: [], env: home.env) == nil)
+            #expect(await ReviewRepository.ownBase(source, head: head, base: main, commits: [head, main], env: home.env) == nil)
+        }
+
         @Test func mergeBaseFromGitWhenGitLabGivesNoRefs() async throws {
             let home = TempHome()
             let (remote, head) = try remote(home)

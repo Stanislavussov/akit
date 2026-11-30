@@ -336,6 +336,9 @@ public struct ReviewMCPData: Sendable {
     /// their titles and their threads, by number.
     public var pastMergeRequests: [Int: GitLabMergeRequest] = [:]
     public var pastDiscussions: [Int: [GitLabDiscussion]] = [:]
+    /// The merge request's own commits, newest first, when an answer listed all of them (GitLab's
+    /// MCP server: `include: commits` with no next page). Empty when none or only a page.
+    public var commits: [String] = []
     /// Calls that failed: `tool: message`.
     public var failures: [String] = []
     public var calls = 0
@@ -419,9 +422,15 @@ public struct ReviewMCPData: Sendable {
                 for id in order where trusted && !data.discussions.contains(where: { $0.id == id }) {
                     data.discussions.append(GitLabDiscussion(id: id, notes: threads[id] ?? []))
                 }
-                // Its commits come newest first: without diff refs, the first is the head.
-                if trusted, headFromCommits == nil, let first = object.objects("commits").first?.string("sha"), ReviewGather.isCommitID(first) {
+                // Its commits come newest first: without diff refs, the first is the head. The whole
+                // list (no next page) bounds a stacked merge request's diff.
+                let listed = object.objects("commits").compactMap { $0.string("sha") }
+                if trusted, headFromCommits == nil, let first = listed.first, ReviewGather.isCommitID(first) {
                     headFromCommits = first
+                }
+                if trusted, aboutThis, object["commits_more"] as? Bool != true, listed.count > data.commits.count,
+                   listed.allSatisfy(ReviewGather.isCommitID) {
+                    data.commits = listed
                 }
                 return
             }

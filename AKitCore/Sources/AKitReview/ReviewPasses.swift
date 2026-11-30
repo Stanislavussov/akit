@@ -410,6 +410,21 @@ public enum ReviewPasses {
             }
             try ReviewJSON.write(spec, to: folder.appending(path: "run.json"))
         }
+        // A dependency upgrade whose diff changes no manifest or lockfile (an upgrade's follow-up, or
+        // the wrong scenario): there is no new version to read, so upgrade-risk doesn't run, and the
+        // contracts and bug-hunter roles review the code instead, unless the user turned them off.
+        let changed = (ReviewJSON.read(ReviewSnapshot.self, from: folder.appending(path: "gitlab/snapshot.json"))?.diffs ?? [])
+            .flatMap { [$0.newPath, $0.oldPath] }
+        if spec.roles.contains(where: { $0.id == "upgrade-risk" }), !changed.isEmpty, !changed.contains(where: isDependencyFile) {
+            spec.roles.removeAll { $0.id == "upgrade-risk" }
+            var added: [String] = []
+            for id in ["contracts", "bug-hunter"] where !spec.roles.contains(where: { $0.id == id }) && !(spec.rolesOff ?? []).contains(id) {
+                if try addBuiltInRole(id, reason: noUpgradeReason, folder: folder, spec: &spec) != nil { added.append(id) }
+            }
+            options.progress("The change updates no dependency: the upgrade-risk role doesn't run"
+                             + (added.isEmpty ? "." : "; " + added.joined(separator: " and ") + " run instead."))
+            try ReviewJSON.write(spec, to: folder.appending(path: "run.json"))
+        }
         // R44 decides again on every run of the passes: the contracts role it added earlier goes,
         // with its definition when AKit wrote it.
         if spec.roles.contains(where: { $0.reason == contractsReason }) {
@@ -500,11 +515,12 @@ public enum ReviewPasses {
         }
 
         func pass(_ name: String, role: ReviewRunSpec.Role?, prompt: String, model: ReviewModelChoice, gate: SendGate,
-                  session: [String], tools: String = Self.tools) async throws -> PassOutput {
+                  session: [String], tools: String = Self.tools, environment: [String: String] = [:]) async throws -> PassOutput {
             let prompt = spec.onClaude ? ReviewPrompts.forClaude(prompt) : prompt
             var setup = PassSetup(name: name, mode: "review", role: role, prompt: prompt, model: model, gate: gate, session: session,
                                   skills: skills, tools: tools, mcp: spec.access.inPasses, cwd: cwd, systemPrompt: systemFile, roots: roots)
             setup.flags = spec.extraFlags
+            setup.environment.merge(environment) { $1 }
             return try await runPass(setup, spec: spec, folder: folder, log: &log, cap: cap, env: env, options: options, pi: pi)
         }
 
@@ -562,12 +578,16 @@ public enum ReviewPasses {
                     options.progress("Other repositories use the change: the contracts role runs too.")
                 }
             }
+            // The regressions role answers for every place the brief says the change can break.
+            let risks = ReviewPrompts.risks(inBrief: brief.answer ?? "")
             for role in roles {
                 let definition = try? String(contentsOf: folder.appending(path: "roles/review-\(role.id)/SKILL.md"), encoding: .utf8)
+                let owesRisks = role.id == ReviewResolver.regressionsRole ? risks : 0
                 _ = try await pass("role-\(role.id)", role: role,
                                    prompt: ReviewPrompts.role(role, body: definition.map(ReviewYAML.body) ?? "", spec: spec,
-                                                              consumers: !consumers.isEmpty),
-                                   model: spec.passes.value, gate: passesGate, session: main)
+                                                              consumers: !consumers.isEmpty, risks: owesRisks),
+                                   model: spec.passes.value, gate: passesGate, session: main,
+                                   environment: owesRisks > 0 ? ["AKIT_REVIEW_RISKS": String(owesRisks)] : [:])
             }
             for step in steps {
                 try write(step.instructions, to: folder.appending(path: "steps/\(step.id).md"))
@@ -744,9 +764,32 @@ public enum ReviewPasses {
     /// R44: the built-in `contracts` role joins a run whose change other repositories use. Its
     /// definition goes where Gather puts the run's roles; the run's spec lists it.
     static func addContractsRole(folder: URL, spec: inout ReviewRunSpec) throws -> ReviewRunSpec.Role? {
-        guard let text = ReviewBuiltIns.roleFiles["contracts"], let role = try? ReviewRole.parse(text, source: .builtIn) else { return nil }
+        try addBuiltInRole("contracts", reason: contractsReason, folder: folder, spec: &spec)
+    }
+
+    /// The reason in `run.json` of a role that runs instead of upgrade-risk.
+    static let noUpgradeReason = "added: the change updates no dependency"
+
+    /// Whether a changed file is a dependency manifest or lockfile: a change without one updates
+    /// no dependency, whatever its scenario says.
+    static func isDependencyFile(_ path: String) -> Bool {
+        let name = (path.split(separator: "/").last.map(String.init) ?? path).lowercased()
+        let names: Set<String> = ["package.json", "bun.lock", "bun.lockb", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock",
+                                  "pnpm-lock.yaml", "package.swift", "package.resolved", "podfile", "podfile.lock", "cartfile",
+                                  "cartfile.resolved", "gemfile", "gemfile.lock", "go.mod", "go.sum", "cargo.toml", "cargo.lock",
+                                  "pyproject.toml", "poetry.lock", "uv.lock", "pipfile", "pipfile.lock", "setup.py", "setup.cfg",
+                                  "pom.xml", "build.gradle", "build.gradle.kts", "libs.versions.toml", "packages.config",
+                                  "directory.packages.props", "composer.json", "composer.lock", "mix.exs", "mix.lock",
+                                  "pubspec.yaml", "pubspec.lock"]
+        return names.contains(name) || (name.hasPrefix("requirements") && name.hasSuffix(".txt")) || name.hasSuffix(".csproj")
+    }
+
+    /// A built-in role joins the run: its definition goes where Gather puts the run's roles, and
+    /// the run's spec lists it with `reason`.
+    static func addBuiltInRole(_ id: String, reason: String, folder: URL, spec: inout ReviewRunSpec) throws -> ReviewRunSpec.Role? {
+        guard let text = ReviewBuiltIns.roleFiles[id], let role = try? ReviewRole.parse(text, source: .builtIn) else { return nil }
         try write(role.text, to: folder.appending(path: "roles/\(role.skillName)/SKILL.md"))
-        let added = ReviewRunSpec.Role(id: role.id, source: role.source, reason: contractsReason, minSeverity: role.minSeverity,
+        let added = ReviewRunSpec.Role(id: role.id, source: role.source, reason: reason, minSeverity: role.minSeverity,
                                        maxFindings: role.maxFindings, needs: role.needs, doNotComment: role.doNotComment,
                                        sha256: ReviewHash.sha256(role.text))
         spec.roles.append(added)

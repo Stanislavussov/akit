@@ -231,7 +231,8 @@ public enum GitLabJSON {
 
 extension GitLabJSON {
     /// An answer of GitLab's own MCP server (`/api/v4/mcp`) in REST's shape: GraphQL's lists
-    /// (`{nodes: [...], pageInfo}`) become arrays, camelCase keys snake_case (`sourceBranch` →
+    /// (`{nodes: [...], pageInfo}`) become arrays (a list with a next page also sets `<key>_more`),
+    /// camelCase keys snake_case (`sourceBranch` →
     /// `source_branch`), global ids (`gid://gitlab/Note/12`) GitLab's own (`12`). Only answers
     /// that carry such an id change: other servers' keys (Azure DevOps's `System.Title`) stay.
     static func restShape(_ value: Any) -> Any {
@@ -263,6 +264,9 @@ extension GitLabJSON {
                 result[name] = Int(tail).map { $0 as Any } ?? tail
             } else if result[name] == nil || key == name {
                 result[name] = graphQLToREST(child, depth: depth + 1)
+                if let page = (child as? JSONObject)?["pageInfo"] as? JSONObject, page["hasNextPage"] as? Bool == true {
+                    result[name + "_more"] = true
+                }
             }
         }
         return result
