@@ -57,6 +57,9 @@ public final class MeetingsModel {
     public private(set) var installingWhisper = false
     /// What Install whisper.cpp does now when it is past the first try.
     public private(set) var installStep: String?
+    /// The login shell's `PATH` and brew's folder once Install whisper.cpp has read them: a brew
+    /// outside the standard folders puts `whisper-cli` there.
+    private var brewPath: String?
     /// M28: Pi's models (`provider/id`), from `pi --list-models`.
     public private(set) var piModels: [String] = []
     public private(set) var loadingPiModels = false
@@ -1033,7 +1036,8 @@ public final class MeetingsModel {
     // MARK: Local tools (M26, M28)
 
     public func refreshLocalTools() {
-        whisperCLI = LocalWhisper.findCLI()
+        let path = [ProcessInfo.processInfo.environment["PATH"], brewPath].compactMap { $0 }.joined(separator: ":")
+        whisperCLI = LocalWhisper.findCLI(path: path)
         hasWhisperModel = LocalWhisper.hasModel()
     }
 
@@ -1049,6 +1053,9 @@ public final class MeetingsModel {
             problem = "Homebrew is not installed. Install it from brew.sh, then click Install whisper.cpp again."
             return
         }
+        let brewFolder = brew.deletingLastPathComponent()
+        brewPath = [brewFolder.path, brewFolder.deletingLastPathComponent().appending(path: "opt/whisper.cpp/bin").path, variables["PATH"]]
+            .compactMap { $0 }.joined(separator: ":")
         func run(_ arguments: [String]) async -> (ok: Bool, text: String) {
             MeetingsLog.info(.local, "brew " + arguments.joined(separator: " "))
             let result = try? await ChildRun.run(brew, arguments, environment: variables, background: false, pausable: false,

@@ -375,7 +375,13 @@ public struct MeetingProcessor: Sendable {
     func transcribeLocally(_ meeting: inout Meeting, from done: Int) async throws {
         let pieces = store.pieces(meeting.id)
         guard done < pieces.count else { return }
-        guard let tools = whisper ?? LocalWhisper.findCLI().map({ LocalWhisper.Tools(cli: $0) }) else {
+        var cli = LocalWhisper.findCLI()
+        if whisper == nil, cli == nil {
+            // A brew outside the standard folders is on the login shell's PATH only.
+            let variables = if let piEnvironment { piEnvironment } else { await LoginEnvironment.variables() }
+            cli = LocalWhisper.findCLI(path: variables["PATH"])
+        }
+        guard let tools = whisper ?? cli.map({ LocalWhisper.Tools(cli: $0) }) else {
             throw MeetingsError.local("whisper-cli is not installed. Click Install whisper.cpp in Meetings Settings.")
         }
         guard LocalWhisper.hasModel(tools.model) else {

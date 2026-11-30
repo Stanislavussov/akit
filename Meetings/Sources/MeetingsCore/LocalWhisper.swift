@@ -40,12 +40,13 @@ public enum LocalWhisper {
         return size >= modelBytes * 9 / 10
     }
 
-    /// `whisper-cli` in Homebrew's folders, in the formula's own folder (when brew did not link
-    /// it into `bin`), or on `PATH`.
-    public static func findCLI(path: String? = ProcessInfo.processInfo.environment["PATH"]) -> URL? {
-        let folders = ["/opt/homebrew/bin", "/usr/local/bin",
-                       "/opt/homebrew/opt/whisper.cpp/bin", "/usr/local/opt/whisper.cpp/bin",
-                       "/opt/homebrew/opt/whisper-cpp/bin", "/usr/local/opt/whisper-cpp/bin"]
+    /// `whisper-cli` in Homebrew's folders (the standard ones and a Homebrew in the home folder,
+    /// which an app started from the Dock has not on its `PATH`), in the formula's own folder
+    /// (when brew did not link it into `bin`), or on `PATH`.
+    public static func findCLI(path: String? = ProcessInfo.processInfo.environment["PATH"],
+                               home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL? {
+        let prefixes = ["/opt/homebrew", "/usr/local", home.appending(path: "homebrew").path, home.appending(path: ".homebrew").path]
+        let folders = prefixes.flatMap { ["\($0)/bin", "\($0)/opt/whisper.cpp/bin", "\($0)/opt/whisper-cpp/bin"] }
             + (path ?? "").split(separator: ":").map(String.init)
         for folder in folders {
             let file = URL(filePath: folder).appending(path: "whisper-cli")
