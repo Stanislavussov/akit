@@ -154,7 +154,7 @@ public enum ReviewBuiltIns {
                              max: 6, needs: ["diff", "wi"], doNotComment: ["code style", "anything not tied to a criterion or a repro step"], body: """
                              You don't write inline comments. You fill the acceptance-criteria matrix of the summary.
 
-                             The criteria are often not in the criteria field. Then take them from the work item's description and comments, and from its parent items (User Story, Feature, Epic): what the change must do, written as a rule, a scenario, an example or a "should". Name where each one comes from in `why` (for example "from the description of #123"). Use the merge request's description only as a hint, never as the source.
+                             Take the criteria only from the criteria field of the work item and its parent items (User Story, Feature, Epic), and the repro steps of a bug. Name where each one comes from in `why` (for example "from the criteria of #123"). A description, a comment or the merge request's description is no criterion: don't turn it into a row.
 
                              For each acceptance criterion (and each repro step of a bug) say one of:
                              - `code`: the change implements it; name the file and line.
@@ -165,7 +165,7 @@ public enum ReviewBuiltIns {
                              Before you write `not found`, look for the behaviour across the repository, not only in the diff: grep for its names (the field, the state, the error code, the text, the setting) and follow the code to where it decides it; the brief's "Cause and mechanism" names places to start. When code outside the diff already does it, the status is `code` with that file and line. `not found` only when that search found nothing; say in `why` what you searched for.
 
                              Submit the matrix as findings with `kind: "ac"`, one per criterion, `title` = the criterion, `why` = the status and the place. A criterion that is `not found` is also a finding with severity medium or higher, if the change claims to deliver it.
-                             Often there are no criteria at all. Then submit nothing and report no gap: a missing criterion is never a finding, a gap or a question. Don't invent criteria from the code.
+                             Often the criteria field is empty everywhere. Then submit nothing and report no gap: a missing criterion is never a finding, a gap or a question. The other roles check the code against the behaviour the brief infers from it.
                              """),
         "tests": role("tests", "Review whether the change is tested: missing tests for new behaviour, regression tests for bugs, weak assertions.",
                       max: 6, needs: ["diff", "full_files", "tests"],

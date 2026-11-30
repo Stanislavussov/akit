@@ -11,9 +11,9 @@ extension ReviewProcessTests {
     struct ExtensionKnowledgeTests {
         /// SHA-256 of what v12 registered (name, label, description, parameters of every tool, then
         /// the events), as `harness.mjs` prints it, per mode and pass (the impact pass has one tool
-        /// more). Taken from v12's source on 2026-10-25; the review passes' from v16 (R68: the
-        /// findings' `trace`) on 2026-11-20.
-        static let v12 = [Pass(mode: "review", pass: "role-x"): "03caeea9d3bb679b", Pass(mode: "review", pass: "impact"): "658c2bb8b73ab611",
+        /// more). Taken from v12's source on 2026-10-25; the review passes' from v17 (R70: `refuted`
+        /// with an empty list) on 2026-11-30.
+        static let v12 = [Pass(mode: "review", pass: "role-x"): "f414ea60b69b6cc5", Pass(mode: "review", pass: "impact"): "c7c39c3066671cd2",
                           Pass(mode: "fetch", pass: "role-x"): "6ad5502c16dc0dd6", Pass(mode: "send", pass: "role-x"): "62e5f656af48d547"]
         static let v12Review = v12[Pass(mode: "review", pass: "role-x")]
 
@@ -73,12 +73,35 @@ extension ReviewProcessTests {
             home.write("bin/akit", "#!/bin/sh\nfor a in \"$@\"; do echo \"[$a]\"; done\n", executable: true)
         }
 
-        @Test func versionSixteen() {
-            #expect(ReviewExtension.version == 16)
-            #expect(ReviewExtension.source.hasPrefix("// akit-review.ts v16:"))
+        @Test func versionSeventeen() {
+            #expect(ReviewExtension.version == 17)
+            #expect(ReviewExtension.source.hasPrefix("// akit-review.ts v17:"))
             #expect(ReviewExtension.source.contains("const kbTimeout = 20000;") && ReviewExtension.source.contains("const kbOutputCap = 65536;"))
             #expect(ReviewExtension.source.contains("execFile(akit, argv, { shell: false, timeout: kbTimeout, maxBuffer: kbOutputCap"))
             #expect(!ReviewExtension.source.contains("execSync") && !ReviewExtension.source.contains("spawn("), "no shell")
+        }
+
+        /// R70: a role that finds nothing names three suspicions it ruled out; the requirements
+        /// role and the verifier may answer with nothing.
+        @Test func anEmptyListNeedsRefutedSuspicions() throws {
+            let home = TempHome()
+            let empty = try load(home, mode: "review", pass: "role-bug-hunter", extra: ["AKIT_REVIEW_ROLE": "bug-hunter"],
+                                 tool: "akit_submit_findings", params: #"{"findings":[]}"#)
+            #expect(empty.contains("Not saved") && empty.contains("needs `refuted`"), "\(empty)")
+            let one = #"{"claim":"a null user crashes","file":"src/A.ts","line":3,"quote":"if (!user) return"}"#
+            let three = try load(home, mode: "review", pass: "role-bug-hunter", extra: ["AKIT_REVIEW_ROLE": "bug-hunter"],
+                                 tool: "akit_submit_findings", params: #"{"findings":[],"refuted":["# + [one, one, one].joined(separator: ",") + "]}")
+            #expect(three.contains("Saved 0 findings"), "\(three)")
+            let saved = try String(contentsOf: home.url.appending(path: "run/passes/role-bug-hunter.json"), encoding: .utf8)
+            #expect(saved.contains("a null user crashes"))
+            let missingQuote = try load(home, mode: "review", pass: "role-bug-hunter", extra: ["AKIT_REVIEW_ROLE": "bug-hunter"], tool: "akit_submit_findings",
+                                        params: #"{"findings":[],"refuted":[{"claim":"c","file":"f"},{"claim":"c","file":"f"},{"claim":"c","file":"f"}]}"#)
+            #expect(missingQuote.contains("refuted[0].quote must copy the code"), "\(missingQuote)")
+            for (pass, role) in [("role-requirements", "requirements"), ("verify", "")] {
+                let answer = try load(home, mode: "review", pass: pass, extra: ["AKIT_REVIEW_ROLE": role],
+                                      tool: "akit_submit_findings", params: #"{"findings":[]}"#)
+                #expect(answer.contains("Saved 0 findings"), "\(pass): \(answer)")
+            }
         }
 
         /// Without the two variables (and in the fetch and send passes even with them), the

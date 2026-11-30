@@ -146,6 +146,10 @@ public struct ReviewRunSpec: Codable, Sendable, Hashable {
     public var ownChange: Bool?
     /// The user asked for the whole merge request again (Full review, `--full`).
     public var fullReview: Bool?
+    /// Set before the passes: whether the work items have written acceptance criteria (or a
+    /// bug's repro steps). Without them the requirements role doesn't run and the brief infers
+    /// what the change must do from the code; nil before the passes and in older runs.
+    public var writtenCriteria: Bool?
     /// A rerun after a push (R28), set by Gather: what changed since the last reviewed head.
     public var rerun: ReviewRerunInfo?
     /// The commit the developer asked to review from (as typed); nil = the merge base.

@@ -328,7 +328,7 @@ extension ReviewProcessTests {
             #expect(!log.passes.map(\.name).contains("role-requirements") && log.passes.map(\.name).contains("role-bug-hunter"))
             #expect(ReviewJSON.read(ReviewRunSpec.self, from: folder.appending(path: "run.json"))?.roles.contains { $0.id == "requirements" } == false)
             let system = try String(contentsOf: folder.appending(path: "prompts/system.md"), encoding: .utf8)
-            #expect(system.contains("This change has no work item") && system.contains("regressions"))
+            #expect(system.contains("This change has no written acceptance criteria: it has no work item") && system.contains("regressions"))
         }
     }
 

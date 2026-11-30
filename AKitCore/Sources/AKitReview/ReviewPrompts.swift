@@ -11,7 +11,9 @@ public enum ReviewPrompts {
     /// 8 (2026-11-20, R68): causes, not symptoms: a suspicion is checked back to its cause and forward to its
     /// harm, every finding carries that path as its `trace`, the brief names the mechanism, roles open what a
     /// finding depends on.
-    public static let version = 8
+    /// 9 (2026-11-30): criteria only from the criteria field, else the brief infers the intended behaviour from the
+    /// code; an empty list names its refuted suspicions; a fix a thread claims is checked, not taken on trust.
+    public static let version = 9
 
     /// One confidence scale for the roles and the verifier: the same number means the same.
     static let confidenceScale = """
@@ -21,6 +23,15 @@ public enum ReviewPrompts {
         - 0.75: verified in the code, and it will happen in practice;
         - 1: certain: you traced it end to end.
         """
+
+    /// The scenario's checks. Without written criteria a check of acceptance criteria has nothing
+    /// to check: the intended behaviour the brief infers from the code takes its place.
+    static func checks(_ spec: ReviewRunSpec) -> [String] {
+        guard spec.writtenCriteria != true else { return spec.checks }
+        let kept = spec.checks.filter { !$0.lowercased().contains("acceptance criteri") }
+        return kept.count == spec.checks.count ? kept
+            : kept + ["Does the code do what the brief's intended behaviour says, on every path and for every caller?"]
+    }
 
     /// `folder`: the run folder, which a pass on Claude Code reads by absolute paths.
     static func system(spec: ReviewRunSpec, hasWorktree: Bool, folder: URL? = nil) -> String {
@@ -82,13 +93,17 @@ public enum ReviewPrompts {
             \(notes.split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 }.joined(separator: "\n"))
             """
         }
-        if spec.workItems.isEmpty {
+        if spec.writtenCriteria != true {
+            let why = spec.workItems.isEmpty ? "it has no work item: its branch names none" : "its work items leave the criteria field empty"
             context += """
 
 
-            This change has no work item: its branch names none. Review the code alone: whether every contract still holds \
-            for its consumers, and whether the change breaks behaviour that worked before (regressions). Don't report the \
-            missing work item or missing acceptance criteria as a gap or a finding.
+            This change has no written acceptance criteria: \(why). Don't check criteria and don't build a criteria matrix. \
+            Infer what the change must do from the code itself (its names, the tests it adds or changes, the removed lines, the \
+            merge request and the notes): the brief writes it down as "Intended behaviour". Check the code against it: a path \
+            where the code doesn't do what it plainly means to do is a finding. Check too whether every contract still holds for \
+            its consumers and whether the change breaks behaviour that worked before (regressions). Don't report the missing \
+            work item or missing acceptance criteria as a gap or a finding.
             """
         }
         if let since = spec.since {
@@ -150,7 +165,8 @@ public enum ReviewPrompts {
         \(where_(hasWorktree: hasWorktree, folder: spec.onClaude ? folder : nil))
 
         Be a strict reviewer and a careful one: assume the change hides problems and hunt for them, but find each problem's \
-        cause, not its symptom. A suspicion becomes a finding only after you followed it through the code. Go through every changed file and every entity it adds or touches (a type, a function, a module, a file, a \
+        cause, not its symptom. Follow each suspicion through the code before you submit it; one you couldn't settle is still \
+        a finding, with a low confidence. Go through every changed file and every entity it adds or touches (a type, a function, a module, a file, a \
         component, an endpoint, a table, a config key) and check, in this order:
         1. Contracts: what other code, services, clients and stored data rely on (public APIs, DTOs, events, schemas and \
         migrations, config keys, error codes, function signatures and their meaning) and whether every consumer still \
@@ -199,10 +215,12 @@ public enum ReviewPrompts {
         - Recall first: report every potential problem you see, each with its own severity and an honest confidence. Don't \
         drop a finding because you are not sure: give it a low confidence and say what would confirm it. The verifier and \
         AKit's filters decide what goes to the merge request; what you leave out is lost. Report each problem once, at the \
-        place where it starts. An empty list only after you checked every changed entity against the five points above \
-        and, before you submit it, wrote down the three likeliest ways this change breaks something and refuted each one \
-        with a line of code. "Looks fine" is not a refutation. Before an empty list, look once more at the error paths, the \
-        empty and null cases and the callers.
+        place where it starts. Every suspicion you had while reading, in your reasoning too, ends as a finding or as an \
+        entry of `refuted`: none is dropped silently. An empty list only after you checked every changed entity against the \
+        five points above and put in `refuted` the three likeliest ways this change breaks something, each with the line of \
+        code that stops it (an empty list without them is refused). "Looks fine" is not a refutation, and neither is "a \
+        thread says it was fixed". Before an empty list, look once more at the error paths, the empty and null cases and the \
+        callers.
         - Every finding states its consequence: what breaks, is misread or gets harder, for whom, and when. No hedging \
         ("you might want to consider"): state the problem, or ask with `kind: "question"` when only the author can settle it \
         (an intent, a rule that isn't written down). A question names a concrete risk; at most one per role. An uncertain \
@@ -221,7 +239,9 @@ public enum ReviewPrompts {
         go to the merge request as written. Code, identifiers, file paths, `evidence` and `suggestion` stay exactly as in the code.
         - When you need something the context pack doesn't have\(spec.access.inPasses ? " and your MCP tools can't read" : ""), call \
         `akit_report_context_gap` instead of guessing.
-        \(knowledgeRule)- Don't repeat what a person already raised in `threads.md`, open or resolved.
+        \(knowledgeRule)- Don't repeat a problem a person already raised in `threads.md`, open or resolved, at the same place. A thread that \
+        says something was fixed is a claim: check it in the code at this commit, and a fix that is missing or misses a case \
+        is a finding. Another case or another caller in the same area is a new finding.
         - Review what this change brings. A real problem that was already there before it (the same code at the base commit) is \
         not the author's: report it only when it is serious, with `preExisting: true`; it stays with the developer and never goes \
         to the merge request.
@@ -234,7 +254,7 @@ public enum ReviewPrompts {
         \(confidenceScale)
           A finding below 0.75 is still a finding: submit it with that confidence. When you can't name the input that \
         triggers a defect, lower the confidence instead of dropping it.
-        - Scenario: \(spec.scenario.value). \(spec.checks.isEmpty ? "" : "Its checks: " + spec.checks.joined(separator: " "))\(spec.rerun.map { rerun in
+        - Scenario: \(spec.scenario.value). \(checks(spec).isEmpty ? "" : "Its checks: " + checks(spec).joined(separator: " "))\(spec.rerun.map { rerun in
             "\n- This is a rerun after the author's push: an earlier review covered commit \(rerun.previousHead.prefix(10)). Review only the lines " +
             "listed in `context/since-last-review.md` (read the rest only to understand them). AKit carries the earlier findings on the " +
             "other lines; never report them again." + ((spec.linked ?? []).isEmpty ? ""
@@ -296,8 +316,11 @@ public enum ReviewPrompts {
         - Touched components: the parts of the system it changes, and the boundaries between them it crosses.
         - Contracts touched: every public API, DTO, event, schema or migration, config key or error code the diff adds, \
         changes or removes, with the file. Write "none" if there are none.
-        - Already raised: what people said in the threads.
-        - Acceptance criteria: \(spec.workItems.isEmpty ? "none: there is no work item; write \"none\"" : "the criteria or repro steps the change must meet. When the criteria field is empty, take them from the work items' descriptions, comments and parents, and say where each comes from. When there are none anywhere, write \"none\" and move on: that is normal, not a gap").
+        - Already raised: what people said in the threads and, for each, whether the code at this commit settles it (fixed, \
+        still open, can't tell). Never tell the roles to skip an area: a fix a thread claims is checked in the code.
+        \(spec.writtenCriteria == true
+            ? "- Acceptance criteria: the criteria written in the work items' criteria fields and the repro steps of a bug, each with the item it comes from. Don't add criteria from descriptions or comments."
+            : "- Intended behaviour: there are no written acceptance criteria, so infer what the change must do from the code: its names, the tests it adds or changes, the removed lines, the merge request's description and the notes. 3–6 short rules, each with the file and line that shows it (for example \"an expired token sends the user to the login: `auth.ts:42`\"). The roles check the code against them; they are never posted as criteria.")
         - First gaps: what is missing to review it well. Report each with akit_report_context_gap too. Missing acceptance \
         criteria are not a gap.
         - Cause and mechanism: \(spec.scenario.value == "bugfix" ? "the bug's mechanism in the code at the base commit: the line where the wrong value or state is born, the steps from there to what the user saw (a file and a line each), and whether the diff cuts that chain at its cause or only hides the symptom later (a guard, a default, a hidden error); name other paths through the same cause" : "where the code decides each behaviour the change is about (a file and a line each: the place the screen, the API or the job picks it), also when that place is outside the diff; for a fix inside the change, the line where the wrong value is born and whether the diff changes that line"). Open the files to find them; the role passes start from here.
@@ -471,8 +494,9 @@ public enum ReviewPrompts {
         session are in it: don't read them again while they are in your context. But the brief read for an overview, not for \
         your checklist: before each finding, open what it depends on that this session hasn't read yet (the callers, where \
         the value comes from, the consumer) and follow the path to its cause, as the review's rules say. A finding from the \
-        diff alone is a guess. Open a changed file whole, not only its diff, when this session hasn't read it yet. Then call akit_submit_findings once with your findings, the worst first, and answer "done". An empty list is right \
-        only when you checked every changed entity and found nothing.
+        diff alone is a guess: submit it with a low confidence and say what would confirm it, rather than drop it. Open a \
+        changed file whole, not only its diff, when this session hasn't read it yet. Then call akit_submit_findings once with your findings, the worst first, and answer "done". An empty list is right \
+        only when you checked every changed entity and found nothing, and it comes with `refuted`.
         """
         return text
     }

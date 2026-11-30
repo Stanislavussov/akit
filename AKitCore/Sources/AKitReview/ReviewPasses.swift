@@ -397,12 +397,18 @@ public enum ReviewPasses {
             try ReviewJSON.write(gaps, to: folder.appending(path: "gaps.json"))
             try? FileManager.default.removeItem(at: folder.appending(path: "context/since-last-review.md"))
         }
-        // No work item (the branch names none): nothing to check requirements against, so the
-        // review checks the code alone.
-        if spec.workItems.isEmpty && spec.roles.contains(where: { $0.id == "requirements" }) {
-            spec.roles.removeAll { $0.id == "requirements" }
+        // No written criteria (no work item, or empty criteria fields): nothing to check
+        // requirements against, so the brief infers what the change must do from the code.
+        let items = ReviewJSON.read([WorkItem].self, from: folder.appending(path: "tracker/work-items.json")) ?? []
+        let written = !spec.workItems.isEmpty && ReviewGather.hasWrittenCriteria(items, named: spec.workItems)
+        if spec.writtenCriteria != written || (!written && spec.roles.contains(where: { $0.id == "requirements" })) {
+            spec.writtenCriteria = written
+            if !written && spec.roles.contains(where: { $0.id == "requirements" }) {
+                spec.roles.removeAll { $0.id == "requirements" }
+                options.progress(spec.workItems.isEmpty ? "No work item: the requirements role doesn't run."
+                    : "No written acceptance criteria: the requirements role doesn't run.")
+            }
             try ReviewJSON.write(spec, to: folder.appending(path: "run.json"))
-            options.progress("No work item: the requirements role doesn't run.")
         }
         // R44 decides again on every run of the passes: the contracts role it added earlier goes,
         // with its definition when AKit wrote it.
