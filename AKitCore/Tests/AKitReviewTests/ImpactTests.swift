@@ -91,7 +91,7 @@ extension ReviewProcessTests {
             let lines = LockedBox<[String]>([])
             _ = try await ReviewPasses.run(folder: run.folder, env: run.home.env, options: .init(progress: { line in lines.update { $0.append(line) } }))
 
-            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-bug-hunter", "role-regressions", "role-contracts", "role-requirements", "role-tests", "verifier"])
+            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-regressions", "role-bug-hunter", "role-contracts", "role-requirements", "role-tests", "verifier"])
             let log = try #require(ReviewJSON.read(ReviewPassLog.self, from: run.folder.appending(path: "passes.json")))
             let args = run.args("impact")
             #expect(args.contains("--fork") && args.contains(log.mainSession), "a fork of the brief's session")
@@ -193,7 +193,7 @@ extension ReviewProcessTests {
             Self.playImpact(run)
             _ = try await ReviewPasses.run(folder: run.folder, env: run.home.env)
 
-            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-security", "role-bug-hunter", "role-contracts", "verifier"])
+            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-regressions", "role-security", "role-bug-hunter", "role-contracts", "verifier"])
             let spec = try #require(ReviewJSON.read(ReviewRunSpec.self, from: run.folder.appending(path: "run.json")))
             #expect(spec.roles.last?.id == "contracts" && spec.roles.last?.reason == "added: other repositories use the change")
             let roleFolder = run.folder.appending(path: "roles/review-contracts")
@@ -203,7 +203,7 @@ extension ReviewProcessTests {
             // The passes again, and this time no use is kept: the added role doesn't stick.
             try FileManager.default.removeItem(at: run.home.url.appending(path: "fake/consumers-impact.json"))
             _ = try await ReviewPasses.run(folder: run.folder, env: run.home.env)
-            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-security", "role-bug-hunter", "verifier"])
+            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-regressions", "role-security", "role-bug-hunter", "verifier"])
             #expect(ReviewJSON.read(ReviewRunSpec.self, from: run.folder.appending(path: "run.json"))?.roles.contains { $0.id == "contracts" } == false)
             #expect(!FileManager.default.fileExists(atPath: roleFolder.path))
         }
@@ -219,7 +219,7 @@ extension ReviewProcessTests {
             let lines = LockedBox<[String]>([])
             _ = try await ReviewPasses.run(folder: run.folder, env: run.home.env, options: .init(progress: { line in lines.update { $0.append(line) } }))
 
-            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-bug-hunter", "role-regressions", "role-requirements", "role-tests", "verifier"])
+            #expect(passes(run) == ["fetch", "brief", "impact", "overview", "role-regressions", "role-bug-hunter", "role-requirements", "role-tests", "verifier"])
             #expect(lines.value.contains("Other repositories use the change, but the contracts role is off by the user's choice."))
             #expect(ReviewJSON.read([ReviewConsumer].self, from: run.folder.appending(path: "consumers.json"))?.count == 2)
             #expect(ReviewJSON.read(ReviewRunSpec.self, from: run.folder.appending(path: "run.json"))?.roles.contains { $0.id == "contracts" } == false)

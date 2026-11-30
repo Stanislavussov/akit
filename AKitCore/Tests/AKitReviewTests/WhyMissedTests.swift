@@ -21,7 +21,7 @@ extension ReviewProcessTests {
             #expect(item.id == "m1")
             let trace = try ReviewWhyMissed.trace(run.folder, missed: item)
             let text = trace.joined(separator: "\n")
-            #expect(text.contains("roles: bug-hunter"), "\(text)")
+            #expect(text.contains("roles: regressions, bug-hunter"), "\(text)")
             #expect(text.contains("src/Auth.swift is in the change") || text.contains("src/Auth.swift:4 is in the change"), "\(text)")
             #expect(text.contains("Passes that opened src/Auth.swift with read: none"), "\(text)")
             #expect(text.contains("role-tests at line 3 (near): “hlavička se CELÁ zapisuje do logu!”") && text.contains("folded into f1"), "\(text)")

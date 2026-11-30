@@ -78,7 +78,7 @@ struct ConfigTests {
         let (spec, roles) = try ReviewResolver.resolve(catalog: catalog, profile: profile, choices: choices, mergeRequest: FakeMergeRequest.ref,
                                                        id: "r1")
         #expect(spec.scenario == Sourced("bugfix", .project))
-        #expect(spec.roles.map(\.id) == ["bug-hunter", "regressions", "contracts", "requirements", "tests", "orders-integration", "security"])
+        #expect(spec.roles.map(\.id) == ["regressions", "bug-hunter", "contracts", "requirements", "tests", "orders-integration", "security"])
         #expect(roles.first { $0.id == "security" }?.source == .brain)
         #expect(roles.first { $0.id == "orders-integration" }?.source == .project)
         #expect(spec.roles.first { $0.id == "security" }?.maxFindings == 2)
@@ -328,7 +328,7 @@ extension ReviewProcessTests {
             #expect(!log.passes.map(\.name).contains("role-requirements") && log.passes.map(\.name).contains("role-bug-hunter"))
             #expect(ReviewJSON.read(ReviewRunSpec.self, from: folder.appending(path: "run.json"))?.roles.contains { $0.id == "requirements" } == false)
             let system = try String(contentsOf: folder.appending(path: "prompts/system.md"), encoding: .utf8)
-            #expect(system.contains("This change has no work item") && system.contains("regressions"))
+            #expect(system.contains("This change has no written acceptance criteria: it has no work item") && system.contains("regressions"))
         }
     }
 

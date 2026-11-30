@@ -99,7 +99,10 @@ enum ReviewClaude {
             required += ["points", "modules", "why_sources"]
         case .findings:
             properties["findings"] = ["type": "array", "items": finding]
-            required += ["findings"]
+            properties["refuted"] = ["type": "array", "items": refuted,
+                                     "description": "Suspicions you checked and refuted, each with the line that stops it; at least three "
+                                         + "when `findings` is empty in a role pass"]
+            required += ["findings", "refuted"]
         case .verifier:
             properties["verdicts"] = ["type": "array", "items": verdict]
             required += ["verdicts"]
@@ -117,6 +120,15 @@ enum ReviewClaude {
                                  "quote": ["type": "string", "description": "The exact code of that line, copied from the file"],
                                  "note": ["type": "string", "description": "What happens there, in one short sentence"]],
                   "required": ["file", "quote", "note"]],
+    ] }
+
+    static var refuted: [String: Any] { [
+        "type": "object",
+        "properties": ["claim": ["type": "string", "description": "On this input or state, this breaks"],
+                       "file": ["type": "string", "description": "Path in the repository"],
+                       "line": ["type": ["integer", "null"]],
+                       "quote": ["type": "string", "description": "The exact code that stops it, copied from the file"]],
+        "required": ["claim", "file", "quote"],
     ] }
 
     static var finding: [String: Any] { [
@@ -206,7 +218,8 @@ enum ReviewClaude {
                       to: folder.appending(path: "passes/overview.json"))
         case .findings:
             // The role's limit and the trusted checks are `ReviewCandidates.collect`'s, as for Pi.
-            try write(json(["pass": pass, "role": role ?? "", "findings": answer["findings"] ?? [], "verdicts": [Any]()]),
+            try write(json(["pass": pass, "role": role ?? "", "findings": answer["findings"] ?? [], "verdicts": [Any](),
+                            "refuted": answer["refuted"] ?? []]),
                       to: folder.appending(path: "passes/\(pass).json"))
         case .verifier:
             try write(json(["pass": pass, "role": role ?? "", "findings": [Any](), "verdicts": answer["verdicts"] ?? []]),

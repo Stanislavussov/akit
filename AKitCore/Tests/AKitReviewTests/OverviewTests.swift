@@ -15,35 +15,75 @@ struct OverviewTests {
 
     // MARK: - The work item chain
 
-    @Test func criteriaComeFromTheItemsTextNotOnlyItsField() {
+    @Test func criteriaComeOnlyFromTheCriteriaField() {
         func bare(_ id: Int, _ type: String, parent: Int? = nil) -> WorkItem {
             var empty = item(id, type, parent: parent)
             empty.description = ""
             empty.acceptanceCriteria = ""
             return empty
         }
-        // The task's field is empty, but its story says what the change must do: no gap.
+        // A description or a comment is no criterion: the task and its story have none written.
         var story = bare(3, "User Story")
         story.description = "A user can export the report as CSV."
-        #expect(ReviewGather.withoutCriteria([bare(4, "Task", parent: 3), story], named: [4]).isEmpty)
-        // A comment is enough too.
+        #expect(ReviewGather.withoutCriteria([bare(4, "Task", parent: 3), story], named: [4]) == [4])
+        #expect(!ReviewGather.hasWrittenCriteria([bare(4, "Task", parent: 3), story], named: [4]))
         var commented = bare(4, "Task")
         commented.comments = [WorkItem.Comment(author: "Ann", date: "2026-10-01T00:00:00Z", text: "Must keep the old URL working.")]
-        #expect(ReviewGather.withoutCriteria([commented], named: [4]).isEmpty)
-        // No text anywhere in the chain: a gap for the named item only, never for a bug.
-        #expect(ReviewGather.withoutCriteria([bare(4, "Task", parent: 3), bare(3, "User Story")], named: [4]) == [4])
+        #expect(!ReviewGather.hasWrittenCriteria([commented], named: [4]))
+        // The parent's criteria field counts; a related item's doesn't.
+        story.acceptanceCriteria = "The CSV has a header row."
+        #expect(ReviewGather.withoutCriteria([bare(4, "Task", parent: 3), story], named: [4]).isEmpty)
+        #expect(ReviewGather.hasWrittenCriteria([bare(4, "Task", parent: 3), story], named: [4]))
+        var related = item(9, "User Story")
+        related.acceptanceCriteria = "Something else."
+        #expect(!ReviewGather.hasWrittenCriteria([bare(4, "Task"), related], named: [4]))
+        // A bug has its repro steps instead; a bug without them has nothing written.
         #expect(ReviewGather.withoutCriteria([bare(5, "Bug")], named: [5]).isEmpty)
-        // Each named item has its own chain: a related item's text or another named item's doesn't count.
-        var related = bare(9, "Bug")
-        related.description = "Something else."
-        #expect(ReviewGather.withoutCriteria([bare(4, "Task"), related], named: [4]) == [4])
-        #expect(ReviewGather.withoutCriteria([bare(4, "Task"), commented.with(id: 6)], named: [4, 6]) == [4])
+        #expect(!ReviewGather.hasWrittenCriteria([bare(5, "Bug")], named: [5]))
+        var bug = bare(5, "Bug")
+        bug.reproSteps = "Open the report, press Export."
+        #expect(ReviewGather.hasWrittenCriteria([bug], named: [5]))
     }
 
-    @Test func anEmptyCriteriaFieldPointsToTheOtherTexts() {
+    @Test func anEmptyCriteriaFieldIsNotFilledFromTheOtherTexts() {
         var task = item(4, "Task")
         task.acceptanceCriteria = ""
-        #expect(ReviewGather.workItemText(task).contains("take the criteria from the description, the comments and the parent items"))
+        #expect(ReviewGather.workItemText(task).contains("none written: don't make criteria up"))
+    }
+
+    /// R70: without written criteria the prompts ask for the intended behaviour, not a matrix.
+    @Test func withoutWrittenCriteriaThePromptsInferTheIntendedBehaviour() throws {
+        var spec = try PlanTests.spec()
+        spec.workItems = [4]
+        spec.checks = ["Does the new code behave right on edge cases?", "Is each acceptance criterion covered by code and by a test?"]
+        spec.writtenCriteria = false
+        let system = ReviewPrompts.system(spec: spec, hasWorktree: true)
+        #expect(system.contains("its work items leave the criteria field empty"))
+        #expect(!system.contains("Is each acceptance criterion covered"))
+        #expect(system.contains("Does the code do what the brief's intended behaviour says"))
+        #expect(system.contains("put in `refuted` the three likeliest ways"))
+        #expect(system.contains("A thread that says something was fixed is a claim"))
+        let brief = ReviewPrompts.brief(spec: spec)
+        #expect(brief.contains("- Intended behaviour: there are no written acceptance criteria"))
+        #expect(!brief.contains("- Acceptance criteria:"))
+
+        spec.writtenCriteria = true
+        #expect(ReviewPrompts.system(spec: spec, hasWorktree: true).contains("Is each acceptance criterion covered"))
+        #expect(ReviewPrompts.brief(spec: spec).contains("- Acceptance criteria: the criteria written in the work items' criteria fields"))
+    }
+
+    /// Regressions matter most: every review runs the role first, unless it is turned off by name.
+    @Test func everyReviewRunsRegressionsFirst() throws {
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let security = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "security"),
+                                                  mergeRequest: FakeMergeRequest.ref, id: "run1").spec
+        #expect(security.roles.first?.id == "regressions" && security.roles.first?.reason == "always: regressions come first")
+        let feature = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "feature"),
+                                                 mergeRequest: FakeMergeRequest.ref, id: "run1").spec
+        #expect(feature.roles.first?.id == "regressions" && feature.roles.filter { $0.id == "regressions" }.count == 1)
+        let off = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "security", rolesOff: ["regressions"]),
+                                             mergeRequest: FakeMergeRequest.ref, id: "run1").spec
+        #expect(!off.roles.contains { $0.id == "regressions" })
     }
 
     @Test func keepsTheChainToTheTopAndTheRelatedItems() {

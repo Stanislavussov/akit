@@ -26,10 +26,11 @@ import Foundation
 /// is blocked and logged with `needsPublish`, so AKit can ask. Every answer
 /// is saved word for word in `<run>/mcp/calls/`, and every write in `<run>/send/log.jsonl`:
 /// AKit reads those, not the model's account. v16 (R68): a finding carries its `trace`, the path from
-/// the cause to the harm; a verdict may carry the verifier's own.
+/// the cause to the harm; a verdict may carry the verifier's own. v17: an empty list of findings
+/// in a role pass needs `refuted`, the suspicions the role ruled out with the line that stops each.
 public enum ReviewExtension {
     /// Bumped when the text changes; written into the file's first line.
-    public static let version = 16
+    public static let version = 17
 
     /// Folder names and file names a pass may never read (R15). Gather also deletes such
     /// files from the run's worktree, since `grep` and `find` look into folders.
@@ -144,7 +145,7 @@ public enum ReviewExtension {
     """#
 
     public static let source = #"""
-    // akit-review.ts v16: written by AKit for one review run. Do not edit: AKit writes it again.
+    // akit-review.ts v17: written by AKit for one review run. Do not edit: AKit writes it again.
     import { execFile } from "node:child_process";
     import * as fs from "node:fs";
     import * as path from "node:path";
@@ -516,8 +517,9 @@ public enum ReviewExtension {
         if (typeof f.confidence !== "number" || f.confidence < 0 || f.confidence > 1) out.push(`${at}.confidence must be 0–1`);
         if (f.preExisting !== undefined && typeof f.preExisting !== "boolean") out.push(`${at}.preExisting must be true or false`);
         out.push(...traceProblems(f.trace, `${at}.trace`));
-        if ((f.kind ?? "finding") === "finding" && !Array.isArray(f.trace)) {
-          out.push(`${at}.trace is missing: the path from the cause to the harm, 2–6 steps, each a file, a line, the exact code and what happens there; at least one step outside the anchored lines (the caller, where the value comes from, what it harms)`);
+        // A low-confidence suspicion may come untraced: it stays in AKit, and dropping it loses it.
+        if ((f.kind ?? "finding") === "finding" && !Array.isArray(f.trace) && !(typeof f.confidence === "number" && f.confidence < 0.5)) {
+          out.push(`${at}.trace is missing: the path from the cause to the harm, 2–6 steps, each a file, a line, the exact code and what happens there; at least one step outside the anchored lines (the caller, where the value comes from, what it harms). A suspicion you can't trace yet goes in with a confidence below 0.5 instead`);
         }
       });
       verdictList.forEach((v, i) => {
@@ -529,6 +531,29 @@ public enum ReviewExtension {
         if (v?.preExisting !== undefined && typeof v?.preExisting !== "boolean") out.push(`${at}.preExisting must be true or false`);
         out.push(...traceProblems(v?.trace, `${at}.trace`));
       });
+      return out;
+    }
+
+    // A role that finds nothing names what it ruled out (2026-11-30): silence is no proof. The
+    // requirements role only fills the criteria matrix, so an empty one is fine.
+    function emptyNeedsRefuted(): boolean {
+      return pass.startsWith("role-") && role !== "requirements";
+    }
+
+    function refutedProblems(list: any[], needed: boolean): string[] {
+      const out: string[] = [];
+      list.forEach((r, i) => {
+        const at = `refuted[${i}]`;
+        if (typeof r !== "object" || r === null) { out.push(`${at} is not an object`); return; }
+        if (typeof r.claim !== "string" || r.claim.trim() === "") out.push(`${at}.claim says how the change could break`);
+        if (typeof r.file !== "string" || r.file.trim() === "") out.push(`${at}.file is missing`);
+        if (typeof r.quote !== "string" || r.quote.trim() === "") out.push(`${at}.quote must copy the code that stops it`);
+      });
+      if (needed && list.length < 3) {
+        out.push("an empty list of findings needs `refuted`: the three likeliest ways this change breaks something, each with "
+          + "the file and the exact line that stops it. A suspicion you can't refute with a line is a finding: submit it with a "
+          + "low confidence instead");
+      }
       return out;
     }
 
@@ -579,7 +604,8 @@ public enum ReviewExtension {
         pi.registerTool({
           name: "akit_submit_findings",
           label: "Submit findings",
-          description: "Hand your findings (role passes) or verdicts (the verifier) to AKit. Call it once per pass; an empty list is a valid answer. "
+          description: "Hand your findings (role passes) or verdicts (the verifier) to AKit. Call it once per pass. An empty list of findings "
+            + "in a role pass needs `refuted`: the three likeliest ways the change breaks, each with the line that stops it. "
             + "AKit checks every field and shows nothing to anyone before the user approves it.",
           parameters: {
             type: "object",
@@ -619,6 +645,20 @@ public enum ReviewExtension {
                   required: ["title", "evidence", "why", "severity", "confidence"],
                 },
               },
+              refuted: {
+                type: "array",
+                description: "Suspicions you checked and refuted: each a way the change could break and the code line that stops it",
+                items: {
+                  type: "object",
+                  properties: {
+                    claim: { type: "string", description: "On this input or state, this breaks" },
+                    file: { type: "string", description: "Path in the repository" },
+                    line: { type: ["integer", "null"] },
+                    quote: { type: "string", description: "The exact code that stops it, copied from the file" },
+                  },
+                  required: ["claim", "file", "quote"],
+                },
+              },
               verdicts: {
                 type: "array",
                 items: {
@@ -654,14 +694,17 @@ public enum ReviewExtension {
           async execute(_id: string, params: any) {
             const given = listOf(params, "findings");
             const givenVerdicts = listOf(params, "verdicts");
+            const givenRefuted = listOf(params, "refuted");
             const findings = given.list;
             const verdictList = givenVerdicts.list;
-            const wrong = [...given.wrong, ...givenVerdicts.wrong, ...problems(findings, verdictList)];
+            const refuted = givenRefuted.list;
+            const wrong = [...given.wrong, ...givenVerdicts.wrong, ...givenRefuted.wrong, ...problems(findings, verdictList),
+              ...refutedProblems(refuted, findings.length === 0 && emptyNeedsRefuted())];
             if (wrong.length > 0) {
               return { content: [{ type: "text", text: "Not saved. Fix these and call again:\n- " + wrong.join("\n- ") }], details: undefined, isError: true };
             }
             const name = pass === "discuss" ? `passes/discuss-${Date.now()}.json` : `passes/${pass}.json`;
-            write(name, JSON.stringify({ pass, role, findings, verdicts: verdictList }, null, 2));
+            write(name, JSON.stringify({ pass, role, findings, verdicts: verdictList, refuted }, null, 2));
             return { content: [{ type: "text", text: `Saved ${findings.length} findings and ${verdictList.length} verdicts.` }], details: undefined };
           },
         });
