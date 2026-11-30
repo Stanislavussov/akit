@@ -708,4 +708,13 @@ final class StepLog: @unchecked Sendable {
         FileManager.default.createFile(atPath: file.path, contents: Data(), attributes: [.posixPermissions: 0o755])
         #expect(LocalWhisper.findCLI(path: folder.path) != nil)
     }
+
+    @Test func findsTheCLIInAHomebrewInTheHomeFolder() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "whisper-home-\(UUID().uuidString)")
+        let bin = home.appending(path: "homebrew/bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let file = bin.appending(path: "whisper-cli")
+        FileManager.default.createFile(atPath: file.path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        #expect(LocalWhisper.findCLI(path: "", home: home)?.path == file.path)
+    }
 }
