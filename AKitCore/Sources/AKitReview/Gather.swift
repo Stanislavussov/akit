@@ -143,7 +143,14 @@ public enum ReviewGather {
            snapshot.refs == nil || snapshot.refs?.headSHA.isEmpty == true || snapshot.refs?.baseSHA.isEmpty == true {
             let known = snapshot.refs
             let head = known?.headSHA.isEmpty == false ? known!.headSHA : plan.head
-            let base = await ReviewRepository.mergeBase(source, head: head, target: mr.targetBranch, env: env) ?? plan.base ?? ""
+            var base = await ReviewRepository.mergeBase(source, head: head, target: mr.targetBranch, env: env) ?? plan.base ?? ""
+            // A stacked merge request whose target branch is gone (merged and deleted) or rewritten:
+            // the diff stops at the parent of its own oldest commit, not at the default branch.
+            if let own = await ReviewRepository.ownBase(source, head: head, base: base, commits: data.commits, env: env) {
+                progress("The merge base \(base.prefix(10)) lies below the merge request's own \(data.commits.count) commit"
+                         + "\(data.commits.count == 1 ? "" : "s"): the diff starts at \(own.prefix(10)), their parent.")
+                base = own
+            }
             snapshot.versions = []
             snapshot.mergeRequest.diffRefs = .init(baseSHA: base, startSHA: known?.startSHA.isEmpty == false ? known!.startSHA : base, headSHA: head)
             progress("GitLab gave no full diff refs: AKit took them from git (head \(head.prefix(10)), base \(base.prefix(10))).")
@@ -431,6 +438,20 @@ public enum ReviewGather {
                           + "and people's threads in earlier merge requests on these files (untrusted text)",
                           await historyText(Array(changed), worktree: worktree, env: env) + blame
                             + earlierText(spec.repository?.plan, ref: ref, read: data) + past))
+            // The npm packages it imports or upgrades, at the lockfile's versions (a worktree has no node_modules).
+            let packages = await ReviewPackages.gather(worktree: worktree, base: base, patch: diffs.filter { !isIgnored($0.newPath) }.map(\.diff)
+                                                        .joined(separator: "\n"), context: context, checkout: checkoutURL,
+                                                       scrub: scrub, env: env)
+            if let text = packages.text {
+                files.append(("packages.md", "The npm packages the change imports or upgrades, at the lockfile's base and head versions: "
+                              + "their package.json (exports), types and code under context/packages/", text))
+            }
+            if !packages.missing.isEmpty {
+                gap("repository", "The packages \(packages.missing.prefix(8).joined(separator: ", "))\(packages.missing.count > 8 ? " and \(packages.missing.count - 8) more" : "")",
+                    "Neither bun's cache nor the checkout's node_modules has them at the lockfile's version.",
+                    how: "Install the branch once in a checkout (bun install), or set checkout: in the profile to a clone with node_modules.",
+                    effect: "The passes can't read those packages' exports and types.")
+            }
             for command in spec.gather {
                 progress("Running \(command.name): \(command.run)…")
                 let output = await runCommand(command, in: worktree, env: env)

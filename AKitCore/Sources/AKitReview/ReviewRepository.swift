@@ -217,6 +217,26 @@ public enum ReviewRepository {
         return nil
     }
 
+    /// A stacked merge request whose target branch is gone or was rewritten: the merge base then
+    /// lies below the commits of the merge request it stacks on, and the diff takes them in too.
+    /// Its own base is the first commit on the head's first-parent line that isn't one of its own
+    /// (`commits`, the whole list GitLab gives); nil when that is `base` already, or when its commits
+    /// aren't all on that line (a merge brought the target in), or git can't tell.
+    public static func ownBase(_ source: Source, head: String, base: String, commits: [String], env: HarnessEnvironment) async -> String? {
+        guard !commits.isEmpty, commits.allSatisfy(ReviewGather.isCommitID), ReviewGather.isCommitID(head),
+              base.isEmpty || ReviewGather.isCommitID(base), let git = env.findExecutable("git") else { return nil }
+        let range = base.isEmpty ? [head] : ["\(base)..\(head)"]
+        let result = await ProcessRunner.run(git, arguments: ["-C", source.checkout.path, "rev-list", "--first-parent", "-n", String(commits.count + 1)] + range,
+                                             environment: env.gitVariables, timeout: 60)
+        guard result?.succeeded == true, let output = result?.output else { return nil }
+        let line = output.split(separator: "\n").map { String($0).trimmingCharacters(in: .whitespaces) }
+        let own = Set(commits.map { $0.lowercased() })
+        let mine = line.prefix { own.contains($0.lowercased()) }
+        guard mine.count == own.count, line.count > mine.count else { return nil }
+        let found = line[mine.count]
+        return ReviewGather.isCommitID(found) && found != base ? found : nil
+    }
+
     /// For up to 10 files, the merge requests of the project whose merge or squash commit on the
     /// target branch changed them (GitLab writes `See merge request group/project!123`); at most
     /// 3 per file and 10 in all.

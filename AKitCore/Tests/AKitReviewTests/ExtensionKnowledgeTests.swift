@@ -73,9 +73,9 @@ extension ReviewProcessTests {
             home.write("bin/akit", "#!/bin/sh\nfor a in \"$@\"; do echo \"[$a]\"; done\n", executable: true)
         }
 
-        @Test func versionSeventeen() {
-            #expect(ReviewExtension.version == 17)
-            #expect(ReviewExtension.source.hasPrefix("// akit-review.ts v17:"))
+        @Test func versionEighteen() {
+            #expect(ReviewExtension.version == 18)
+            #expect(ReviewExtension.source.hasPrefix("// akit-review.ts v18:"))
             #expect(ReviewExtension.source.contains("const kbTimeout = 20000;") && ReviewExtension.source.contains("const kbOutputCap = 65536;"))
             #expect(ReviewExtension.source.contains("execFile(akit, argv, { shell: false, timeout: kbTimeout, maxBuffer: kbOutputCap"))
             #expect(!ReviewExtension.source.contains("execSync") && !ReviewExtension.source.contains("spawn("), "no shell")
@@ -102,6 +102,25 @@ extension ReviewProcessTests {
                                       tool: "akit_submit_findings", params: #"{"findings":[]}"#)
                 #expect(answer.contains("Saved 0 findings"), "\(pass): \(answer)")
             }
+        }
+
+        /// The regressions pass answers for every place the brief's "Where it can break" names:
+        /// three refuted suspicions don't cover five places.
+        @Test func theRegressionsPassAnswersForEveryRisk() throws {
+            let home = TempHome()
+            let one = #"{"claim":"Where it can break 1: a null user crashes","file":"src/A.ts","line":3,"quote":"if (!user) return"}"#
+            let env = ["AKIT_REVIEW_ROLE": "regressions", "AKIT_REVIEW_RISKS": "5"]
+            let three = try load(home, mode: "review", pass: "role-regressions", extra: env, tool: "akit_submit_findings",
+                                 params: #"{"findings":[],"refuted":["# + Array(repeating: one, count: 3).joined(separator: ",") + "]}")
+            #expect(three.contains("Not saved") && three.contains("names 5 places and you answered 3"), "\(three)")
+            let finding = #"{"title":"Where it can break 4: the order flips","evidence":"x","why":"y","severity":"low","confidence":0.3}"#
+            let five = try load(home, mode: "review", pass: "role-regressions", extra: env, tool: "akit_submit_findings",
+                                params: #"{"findings":["# + Array(repeating: finding, count: 2).joined(separator: ",") + #"],"refuted":["#
+                                    + Array(repeating: one, count: 3).joined(separator: ",") + "]}")
+            #expect(five.contains("Saved 2 findings"), "\(five)")
+            let unset = try load(home, mode: "review", pass: "role-regressions", extra: ["AKIT_REVIEW_ROLE": "regressions"], tool: "akit_submit_findings",
+                                 params: #"{"findings":[],"refuted":["# + Array(repeating: one, count: 3).joined(separator: ",") + "]}")
+            #expect(unset.contains("Saved 0 findings"), "\(unset)")
         }
 
         /// Without the two variables (and in the fetch and send passes even with them), the

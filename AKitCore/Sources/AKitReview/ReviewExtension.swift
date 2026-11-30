@@ -28,9 +28,11 @@ import Foundation
 /// AKit reads those, not the model's account. v16 (R68): a finding carries its `trace`, the path from
 /// the cause to the harm; a verdict may carry the verifier's own. v17: an empty list of findings
 /// in a role pass needs `refuted`, the suspicions the role ruled out with the line that stops each.
+/// v18: with `AKIT_REVIEW_RISKS` (the regressions pass), every place the brief's "Where it can break"
+/// names needs a finding or a refuted entry.
 public enum ReviewExtension {
     /// Bumped when the text changes; written into the file's first line.
-    public static let version = 17
+    public static let version = 18
 
     /// Folder names and file names a pass may never read (R15). Gather also deletes such
     /// files from the run's worktree, since `grep` and `find` look into folders.
@@ -145,7 +147,7 @@ public enum ReviewExtension {
     """#
 
     public static let source = #"""
-    // akit-review.ts v17: written by AKit for one review run. Do not edit: AKit writes it again.
+    // akit-review.ts v18: written by AKit for one review run. Do not edit: AKit writes it again.
     import { execFile } from "node:child_process";
     import * as fs from "node:fs";
     import * as path from "node:path";
@@ -155,6 +157,8 @@ public enum ReviewExtension {
     const pass = process.env.AKIT_REVIEW_PASS ?? "pass";
     const role = process.env.AKIT_REVIEW_ROLE ?? "";
     const max = Number(process.env.AKIT_REVIEW_MAX ?? "20");
+    // The places the brief's "Where it can break" names: the regressions pass answers for each.
+    const risks = Number(process.env.AKIT_REVIEW_RISKS ?? "0");
     const roots = (process.env.AKIT_REVIEW_ROOTS ?? "").split(":").filter((r) => r.length > 0).map((r) => real(r));
     const access = parse(process.env.AKIT_REVIEW_MCP ?? "{}") ?? {};
     const servers: string[] = (access.servers ?? []).map(norm);
@@ -557,6 +561,15 @@ public enum ReviewExtension {
       return out;
     }
 
+    // The regressions pass answers for every place the brief says the change can break (2026-11-30):
+    // three refuted suspicions let it skip the others silently.
+    function riskProblems(findings: any[], refuted: any[], owed: number): string[] {
+      if (!(owed > 0) || findings.length + refuted.length >= owed) return [];
+      return [`the brief's "Where it can break" names ${owed} places and you answered ${findings.length + refuted.length}: `
+        + "each place ends as a finding or a `refuted` entry whose title or claim starts with its number "
+        + "(\"Where it can break 2: …\"). A place you can't refute with a line is a finding: submit it with a low confidence"];
+    }
+
     // R68: a trace is a list of steps, each a place in the code AKit can check.
     function traceProblems(trace: any, at: string): string[] {
       if (trace === undefined || trace === null) return [];
@@ -699,7 +712,8 @@ public enum ReviewExtension {
             const verdictList = givenVerdicts.list;
             const refuted = givenRefuted.list;
             const wrong = [...given.wrong, ...givenVerdicts.wrong, ...givenRefuted.wrong, ...problems(findings, verdictList),
-              ...refutedProblems(refuted, findings.length === 0 && emptyNeedsRefuted())];
+              ...refutedProblems(refuted, findings.length === 0 && emptyNeedsRefuted()),
+              ...(pass.startsWith("role-") ? riskProblems(findings, refuted, risks) : [])];
             if (wrong.length > 0) {
               return { content: [{ type: "text", text: "Not saved. Fix these and call again:\n- " + wrong.join("\n- ") }], details: undefined, isError: true };
             }

@@ -15,7 +15,36 @@ public enum ReviewPrompts {
     /// code; an empty list names its refuted suspicions; a fix a thread claims is checked, not taken on trust;
     /// regressions first (the check order, the brief's regression surface, an untraced low-confidence suspicion
     /// is kept, the verifier rejects only with a line that shows it).
-    public static let version = 9
+    /// 10 (2026-11-30): the regressions role answers for every place the brief's "Where it can break" names,
+    /// with a finding or a refuted entry that gives the place's number; the brief reads imported and upgraded
+    /// packages in `context/packages/`.
+    public static let version = 10
+
+    /// How many places the brief's "Where it can break" names (at most 8): the items of its list at
+    /// their own indentation, not their sub-items. 0 when the brief has no such part.
+    static func risks(inBrief brief: String) -> Int {
+        let lines = brief.components(separatedBy: "\n")
+        guard let start = lines.firstIndex(where: { $0.lowercased().contains("where it can break") }) else { return 0 }
+        func indent(_ line: String) -> Int { line.prefix { $0 == " " || $0 == "\t" }.count }
+        func isItem(_ line: String) -> Bool {
+            let text = line.drop { $0 == " " || $0 == "\t" }
+            if text.hasPrefix("- ") || text.hasPrefix("* ") { return true }
+            let digits = text.prefix { $0.isNumber }
+            return !digits.isEmpty && (text.dropFirst(digits.count).hasPrefix(". ") || text.dropFirst(digits.count).hasPrefix(") "))
+        }
+        let heading = lines[start]
+        let headingIsItem = isItem(heading)
+        var items: [String] = []
+        for line in lines[(start + 1)...] {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty { continue }
+            // The next part: a heading, or a sibling of a heading that is itself a list item.
+            if trimmed.hasPrefix("#") || trimmed.hasPrefix("**") || (headingIsItem && indent(line) <= indent(heading)) { break }
+            if isItem(line) { items.append(line) } else if items.isEmpty { break }
+        }
+        guard let top = items.map(indent).min() else { return 0 }
+        return min(8, items.filter { indent($0) == top }.count)
+    }
 
     /// One confidence scale for the roles and the verifier: the same number means the same.
     static let confidenceScale = """
@@ -333,7 +362,9 @@ public enum ReviewPrompts {
         - Cause and mechanism: \(spec.scenario.value == "bugfix" ? "the bug's mechanism in the code at the base commit: the line where the wrong value or state is born, the steps from there to what the user saw (a file and a line each), and whether the diff cuts that chain at its cause or only hides the symptom later (a guard, a default, a hidden error); name other paths through the same cause" : "where the code decides each behaviour the change is about (a file and a line each: the place the screen, the API or the job picks it), also when that place is outside the diff; for a fix inside the change, the line where the wrong value is born and whether the diff changes that line"). Open the files to find them; the role passes start from here.
         - Regression surface: every changed function, export, shared helper, component, style, config value and dependency \
         version that other code uses, each with its callers (grep for them: the count and the main ones by file) and what \
-        they may now get differently. The regressions role works through this list.
+        they may now get differently. The regressions role works through this list. For a package the change imports \
+        or upgrades, read it in `context/packages/` (`packages.md`): its `exports`, types and code at the lockfile's \
+        versions, not your memory of it.
         - Where it can break: the five likeliest regressions or defects, each with the file and the caller or input; the \
         role passes start from them, but they are starting points, not limits.
         - Risk map, for the developer only (never posted): the risky areas the change touches (authentication, payments, \
@@ -454,7 +485,7 @@ public enum ReviewPrompts {
         """
     }
 
-    static func role(_ role: ReviewRunSpec.Role, body: String, spec: ReviewRunSpec, consumers: Bool = false) -> String {
+    static func role(_ role: ReviewRunSpec.Role, body: String, spec: ReviewRunSpec, consumers: Bool = false, risks: Int = 0) -> String {
         var text = """
         Next pass: you are the `\(role.id)` reviewer. Its checklist:
 
@@ -508,6 +539,16 @@ public enum ReviewPrompts {
         changed file whole, not only its diff, when this session hasn't read it yet. Then call akit_submit_findings once with your findings, the worst first, and answer "done". An empty list is right \
         only when you checked every changed entity and found nothing, and it comes with `refuted`.
         """
+        if risks > 0 {
+            text += """
+
+
+            The brief's "Where it can break" names \(risks) place\(risks == 1 ? "" : "s"). Each one ends as a finding or an \
+            entry of `refuted`, and its title or claim starts with the place's number ("Where it can break 2: …"); a place \
+            you didn't check is not refuted. Then the rest of the regression surface: these places are where you start, \
+            not where you stop.
+            """
+        }
         return text
     }
 

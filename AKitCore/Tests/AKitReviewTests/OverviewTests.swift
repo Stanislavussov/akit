@@ -72,6 +72,42 @@ struct OverviewTests {
         #expect(ReviewPrompts.brief(spec: spec).contains("- Acceptance criteria: the criteria written in the work items' criteria fields"))
     }
 
+    /// The regressions pass answers for each place of the brief's "Where it can break": its list
+    /// items at their own indentation, not their sub-items, at most 8.
+    @Test func theBriefsRisksAreCounted() throws {
+        let brief = """
+        - **Regression surface:**
+          - `a()` and its callers
+        - **Where it can break:**
+          1. **Module federation:** shared keys.
+             - sub-point
+          2. **1.x clients:** roots.
+          3. **Name collisions.**
+
+        - **Risk map (developer only):**
+          - none seen
+        """
+        #expect(ReviewPrompts.risks(inBrief: brief) == 3)
+        #expect(ReviewPrompts.risks(inBrief: "## Where it can break\n\n- one\n- two\n\n## Risk map\n- x\n") == 2)
+        #expect(ReviewPrompts.risks(inBrief: "No such part.\n- a\n") == 0)
+        #expect(ReviewPrompts.risks(inBrief: "Where it can break:\n" + (1...12).map { "\($0). x" }.joined(separator: "\n")) == 8)
+        let spec = try PlanTests.spec()
+        let role = try #require(spec.roles.first { $0.id == "regressions" })
+        #expect(ReviewPrompts.role(role, body: "", spec: spec, risks: 3).contains("names 3 places"))
+        #expect(!ReviewPrompts.role(role, body: "", spec: spec).contains("Where it can break\" names"))
+    }
+
+    /// A dependency upgrade that changes no manifest or lockfile has no new version to read.
+    @Test func dependencyFilesAreKnown() {
+        for path in ["package.json", "web/package.json", "bun.lock", "yarn.lock", "pnpm-lock.yaml", "Package.resolved", "go.sum",
+                     "requirements-dev.txt", "App/App.csproj", "gradle/libs.versions.toml"] {
+            #expect(ReviewPasses.isDependencyFile(path), "\(path)")
+        }
+        for path in ["src/package.ts", "biome.json", ".eslintboundaries", "docs/requirements.md"] {
+            #expect(!ReviewPasses.isDependencyFile(path), "\(path)")
+        }
+    }
+
     /// Regressions matter most: every review runs the role first, unless it is turned off by name.
     @Test func everyReviewRunsRegressionsFirst() throws {
         let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)

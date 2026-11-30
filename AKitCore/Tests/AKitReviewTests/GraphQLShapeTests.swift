@@ -60,6 +60,10 @@ struct GraphQLShapeTests {
         #expect(thread.notes.first?.resolvable == true && thread.notes.first?.position?.headSHA == Self.head)
         #expect(thread.notes.first?.position?.newLine == 1)
         #expect(data.user == "bob")
+        #expect(data.commits == [Self.head, "0000000000000000000000000000000000000001"], "the whole list: it bounds a stacked merge request's diff")
+        var more = commits
+        more["pageInfo"] = ["hasNextPage": true, "endCursor": "MQ"]
+        #expect(ReviewMCPData.read([Self.call(["commits": more])], iid: 7, project: "team/app").commits.isEmpty, "a page is not the whole list")
     }
 
     @Test func explicitHeadWinsOverCommitsAndOtherProjectsDontCount() {
