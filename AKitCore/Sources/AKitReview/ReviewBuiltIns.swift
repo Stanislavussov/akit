@@ -196,18 +196,20 @@ public enum ReviewBuiltIns {
                            Quote the exact line as evidence.
                            """),
         "regressions": role("regressions", "Hunt for regressions: behaviour that worked before the change and breaks or changes after it, for every caller and user.",
-                            max: 8, needs: ["diff", "full_files", "history", "tests"],
+                            max: 10, needs: ["diff", "full_files", "history", "tests"],
                             doNotComment: ["style, and naming taste", "new behaviour the work item or the merge request says is intended"], body: """
-                            Find what used to work and no longer does. Compare the code at the base commit with the code at the reviewed commit (removed lines in diff.patch are the old behaviour; `git show` is not available, so read the `-` lines and history.md).
+                            You are the most important role of this review: find what used to work and no longer does. Assume there is at least one regression and prove where. Compare the code at the base commit with the code at the reviewed commit (removed lines in diff.patch are the old behaviour; `git show` is not available, so read the `-` lines and history.md).
 
-                            1. For every removed or changed line, write down what the old code did that the new one doesn't: a check, a default, a branch, a side effect (a save, an event, a log, a cache reset), an order of steps, an error it threw or caught, a field it set. Each lost item is a candidate.
-                            2. For every changed function, type, constant, CSS class, route, query or config value, `grep` for all its callers and users in the repository. For each caller ask: does it still get what it expects (the same type, nullability, units, order, error, timing)? Name the caller.
-                            3. Shared code: a change in a helper, a base class, a hook, a shared component, a style or a util changes every place that uses it, not only the one the work item is about. Check the other places.
-                            4. Defaults and fallbacks: a changed default, a removed fallback, a new required parameter, a removed `?? value`, a changed early return.
-                            5. Tests: was a test deleted, loosened, skipped or rewritten to match the new behaviour? That is a sign of a regression; name what the old test checked.
-                            6. history.md: does the change undo an earlier fix, or bring back code that a commit removed on purpose?
+                            Work through the brief's "Regression surface", then everything the change touches that it missed:
+                            1. Lost behaviour. For every removed or changed line, write down what the old code did that the new one doesn't: a check, a default, a branch, a side effect (a save, an event, a log, a cache reset, a redirect), an order of steps, an error it threw or caught, a field it set. Each lost item is a candidate.
+                            2. Callers, one by one. For every changed function, type, constant, export, hook, component, CSS class, route, query or config value, `grep` for all its callers and users in the repository, not only the ones the diff touches. For each say what it got before and what it gets now: the type, null or empty, units, the error's shape, the order, the time zone, sync or async, timing. A caller that gets something else and isn't changed with it is a regression.
+                            3. Shared code: a change in a helper, a base class, a hook, a shared component, a style or a util changes every place that uses it, not only the one the change is about. Check the other places.
+                            4. Defaults and fallbacks: a changed default, a removed fallback, a new required parameter, a removed `?? value`, a changed early return, a value that used to be normalized or validated and no longer is.
+                            5. Dependencies: a new version of a library or a generated client changes what its calls return and throw (parsed JSON instead of text, a wrapped error instead of the response, a date in UTC instead of local time, a renamed field, a required parameter). Find every call site in this repository and check it against the new behaviour; one missed call site is a regression.
+                            6. Tests: was a test deleted, loosened, skipped or rewritten to match the new behaviour? That is a sign of a regression; name what the old test checked.
+                            7. Earlier fixes: does history.md or a thread show a fix on these lines that this change undoes, or code a commit removed on purpose that comes back? Does a fix the author claims in a thread cover every caller?
 
-                            Every finding names the old behaviour, the new behaviour, and who notices (the caller, the screen, the user flow). A lost behaviour you can't prove is used still goes in, with a lower confidence.
+                            Every finding names the old behaviour, the new behaviour, and who notices (the caller, the screen, the user flow). Write in `why` the test that would catch it: the input, what the base commit returns and what this commit returns (you can't run it; it makes the claim concrete). A lost behaviour you can't prove is used still goes in, with a lower confidence. Severity: a broken caller or user flow is high; data lost or a payment, login or legal flow broken is critical.
                             """),
         "upgrade-risk": role("upgrade-risk", "Review a dependency upgrade: breaking changes, deprecated APIs, transitive upgrades, license changes.",
                              max: 6, needs: ["diff", "full_files"],

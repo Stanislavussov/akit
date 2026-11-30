@@ -293,6 +293,9 @@ extension ReviewRunSpec {
 
 /// Brain → project profile → one run (`docs/design/review.md`, "Levels").
 public enum ReviewResolver {
+    /// The role every review runs first (2026-11-30).
+    public static let regressionsRole = "regressions"
+
     public struct Failure: Error, LocalizedError {
         public let message: String
         public var errorDescription: String? { message }
@@ -334,6 +337,13 @@ public enum ReviewResolver {
         }
         let off = Set(((profile?.rolesOff ?? []) + choices.rolesOff).map(ReviewScenarioRoles.roleID))
         picked.removeAll { off.contains($0.id) && !turnedOn.contains($0.id) }
+        // Regressions matter most (2026-11-30, the user's call): every review runs the role, first,
+        // while the session is fresh, unless it is turned off by name.
+        if let index = picked.firstIndex(where: { $0.id == regressionsRole }) {
+            picked.insert(picked.remove(at: index), at: 0)
+        } else if !off.contains(regressionsRole) && !deleted(regressionsRole) && available.contains(where: { $0.id == regressionsRole }) {
+            picked.insert((regressionsRole, "always: regressions come first"), at: 0)
+        }
         let roles = try picked.map { pick -> ReviewRole in
             guard let role = available.first(where: { $0.id == pick.id }) else {
                 let elsewhere = catalog.projectRoles.filter { $0.value.contains { $0.id == pick.id } }.keys.sorted()

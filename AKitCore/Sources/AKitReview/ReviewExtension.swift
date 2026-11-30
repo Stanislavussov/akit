@@ -517,8 +517,9 @@ public enum ReviewExtension {
         if (typeof f.confidence !== "number" || f.confidence < 0 || f.confidence > 1) out.push(`${at}.confidence must be 0–1`);
         if (f.preExisting !== undefined && typeof f.preExisting !== "boolean") out.push(`${at}.preExisting must be true or false`);
         out.push(...traceProblems(f.trace, `${at}.trace`));
-        if ((f.kind ?? "finding") === "finding" && !Array.isArray(f.trace)) {
-          out.push(`${at}.trace is missing: the path from the cause to the harm, 2–6 steps, each a file, a line, the exact code and what happens there; at least one step outside the anchored lines (the caller, where the value comes from, what it harms)`);
+        // A low-confidence suspicion may come untraced: it stays in AKit, and dropping it loses it.
+        if ((f.kind ?? "finding") === "finding" && !Array.isArray(f.trace) && !(typeof f.confidence === "number" && f.confidence < 0.5)) {
+          out.push(`${at}.trace is missing: the path from the cause to the harm, 2–6 steps, each a file, a line, the exact code and what happens there; at least one step outside the anchored lines (the caller, where the value comes from, what it harms). A suspicion you can't trace yet goes in with a confidence below 0.5 instead`);
         }
       });
       verdictList.forEach((v, i) => {

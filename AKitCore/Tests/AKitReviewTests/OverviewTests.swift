@@ -72,6 +72,20 @@ struct OverviewTests {
         #expect(ReviewPrompts.brief(spec: spec).contains("- Acceptance criteria: the criteria written in the work items' criteria fields"))
     }
 
+    /// Regressions matter most: every review runs the role first, unless it is turned off by name.
+    @Test func everyReviewRunsRegressionsFirst() throws {
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let security = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "security"),
+                                                  mergeRequest: FakeMergeRequest.ref, id: "run1").spec
+        #expect(security.roles.first?.id == "regressions" && security.roles.first?.reason == "always: regressions come first")
+        let feature = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "feature"),
+                                                 mergeRequest: FakeMergeRequest.ref, id: "run1").spec
+        #expect(feature.roles.first?.id == "regressions" && feature.roles.filter { $0.id == "regressions" }.count == 1)
+        let off = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "security", rolesOff: ["regressions"]),
+                                             mergeRequest: FakeMergeRequest.ref, id: "run1").spec
+        #expect(!off.roles.contains { $0.id == "regressions" })
+    }
+
     @Test func keepsTheChainToTheTopAndTheRelatedItems() {
         let all = [item(50, "Bug"), item(1, "Epic"), item(2, "Feature", parent: 1), item(3, "User Story", parent: 2),
                    item(4, "Task", parent: 3, related: [9]), item(9, "Bug", related: [50])]
