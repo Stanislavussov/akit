@@ -96,6 +96,9 @@ struct AKitApp: App {
                 }
                 .keyboardShortcut("l")
                 .help("Show the Work Log with the cursor in its entry field")
+                // The Meetings screen has no sidebar item: this is its way in from the app.
+                Button("Meetings") { model.section = .meetings }
+                    .help("Show the Meetings screen: recorded calls and talks with their transcript, summary and tasks")
             }
             CommandGroup(replacing: .help) {
                 Button(ask.isOpen ? "Hide Ask AKit" : "Ask AKit") { ask.toggle() }

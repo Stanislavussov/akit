@@ -32,7 +32,7 @@ enum SidebarGroup: String, CaseIterable, Identifiable {
         case .setup: "What the agents should have: your brain of skills and layers, rendered into projects"
         case .activity: "How the agents worked: their saved sessions, tokens and cost"
         case .improve: "What the setup costs unused, why sessions went wrong and whether a fix helped"
-        case .work: "Agents that help with your daily work: review of merge requests, a knowledge base of your services and flows, a notebook of plans and to-dos, a log of what you did, recorded meetings with summaries"
+        case .work: "Agents that help with your daily work: review of merge requests, a knowledge base of your services and flows, a notebook of plans and to-dos, a log of what you did"
         }
     }
 
@@ -43,12 +43,15 @@ enum SidebarGroup: String, CaseIterable, Identifiable {
         case .setup: [.brain, .flows]
         case .activity: [.sessions, .usage, .runs]
         case .improve: [.insights, .lab, .analysis]
-        case .work: [.review, .knowledge, .notebook, .worklog, .meetings]
+        // Meetings is not listed (2026-12-02, the user's request): View → Meetings and `akit://meetings`
+        // links (the cat's Open Meetings in AKit, a meeting note's link in Knowledge) open it.
+        case .work: [.review, .knowledge, .notebook, .worklog]
         }
     }
 }
 
-/// Sidebar sections. Their order on screen comes from `SidebarGroup`.
+/// Sidebar sections. Their order on screen comes from `SidebarGroup`; a section in no group
+/// (Meetings) opens from the menu bar or a link.
 enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
     case attention
     case overview

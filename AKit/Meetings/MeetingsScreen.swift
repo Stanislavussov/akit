@@ -4,7 +4,7 @@ import MeetingsCore
 import MeetingsUI
 import SwiftUI
 
-/// Work → Meetings in AKit: the package's screen with the Crepe editor and the Guide button, and
+/// View → Meetings in AKit (no sidebar item): the package's screen with the Crepe editor and the Guide button, and
 /// the snapshot states the guide's screenshots need (`--select <HHmm>`, `--tab meetings-transcript`,
 /// `meetings-settings`, `meetings-local-settings`, `meetings-local-run`, `meetings-progress`, `meetings-pi-steps`, `meetings-new-tab`, `meetings-ask`, `meetings-tasks`; `--query` fills the search field).
 struct MeetingsScreen: View {

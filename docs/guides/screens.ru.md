@@ -288,6 +288,7 @@ Help → **Copy Diagnostics** кладёт в буфер обмена отчёт
 - **AKit → Check for Updates**: сразу проверить, есть ли новые коммиты в папке исходников. У копии из `install.sh` — есть ли новый Release на GitHub.
 - **AKit → Settings…** (⌘,): окно настроек. Подробно: [Settings](#settings).
 - **View → Refresh** (⌘R): заново найти агентов, скиллы и серверы на диске. То же делает кнопка с круглой стрелкой на экранах.
+- **View → Meetings**: экран [Meetings](#meetings). В боковом меню его нет.
 - **Help → Ask AKit** (⌥⌘/): открывает и закрывает панель [Ask AKit](#ask) справа в окне. Пока панель открыта, пункт называется **Hide Ask AKit**.
 - **Help → AKit Screens Guide**: это руководство.
 - **Help → Error Analysis Guide**: [руководство Error Analysis](error-analysis#overview).
@@ -4498,6 +4499,8 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 <!-- section: meetings -->
 
 **Что это:** запись встреч. **Record** записывает микрофон и звук Mac до **Stop**. Потом модель через OpenRouter пишет текст разговора, краткое содержание, решения и задачи. Рядом — ваши вкладки Markdown со своими заметками и ссылками. Встреча — папка `~/Meetings/<дата>/<время>/`.
+
+В боковом меню этого экрана нет. Откройте его через View → **Meetings** или ссылкой `akit://meetings`.
 
 У этого экрана есть своё руководство: кнопка **Guide** на экране или Help → **Meetings Guide**.
 
