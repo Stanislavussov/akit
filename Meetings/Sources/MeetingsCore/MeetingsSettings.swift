@@ -1,6 +1,6 @@
 import Foundation
 
-/// The settings both hosts share (AKit's Work → Meetings and `Meetings.app`), kept in
+/// The settings both hosts share (AKit's Meetings screen and `Meetings.app`), kept in
 /// `~/Library/Application Support/Meetings/settings.json`. The OpenRouter key is not here: it is
 /// in the Keychain (M9).
 public struct MeetingsSettings: Codable, Equatable, Sendable {
