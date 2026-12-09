@@ -42,7 +42,7 @@ struct TodoView: View {
                 Spacer(minLength: 4)
                 Button("Open in AKit", systemImage: "arrow.up.forward.app") { openInAKit() }
                     .labelStyle(.iconOnly)
-                    .help("Open the Todo tab in AKit's Notebook")
+                    .help("Open this tab in AKit's Notebook")
                     .disabled(model.todo == nil)
                 Toggle("Keep on Top", systemImage: model.keepOnTop ? "pin.fill" : "pin", isOn: $model.keepOnTop)
                     .labelStyle(.iconOnly)
