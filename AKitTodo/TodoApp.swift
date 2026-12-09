@@ -1,3 +1,4 @@
+import AKitKnowledge
 import AppKit
 import Carbon.HIToolbox
 import MeetingsBackground
@@ -55,10 +56,14 @@ final class TodoDelegate: NSObject, NSApplicationDelegate {
         if !urls.isEmpty { application(NSApp, open: urls) }
     }
 
-    /// `--snapshot OUT [--open URL]…`: draws the window into a PNG without screen recording once the
-    /// edits are written, and quits, like AKit's `make snapshot`.
+    /// `--snapshot OUT [--open URL]… [--paste FILE | --paste-image PNG | --paste-text TEXT]… [--submit]`:
+    /// draws the window into a PNG without screen recording once the edits are written, and quits,
+    /// like AKit's `make snapshot`. The pastes go into the new-task field from a pasteboard of their
+    /// own (the clipboard stays as it is; text that isn't JSON is typed); `--submit` is Return.
     private func capture(to file: URL) async {
         show()
+        try? await Task.sleep(for: .milliseconds(300))
+        pasteForSnapshot()
         await model.settled()
         try? await Task.sleep(for: .seconds(1))
         guard let view = window?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
@@ -67,20 +72,46 @@ final class TodoDelegate: NSObject, NSApplicationDelegate {
         exit(0)
     }
 
+    private func pasteForSnapshot() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let field = window?.contentView.flatMap(Self.field) else { return }
+        let board = NSPasteboard(name: NSPasteboard.Name("dev.ussov.akit.todo.snapshot"))
+        defer { board.releaseGlobally() }
+        for (index, flag) in arguments.enumerated() where arguments.indices.contains(index + 1) {
+            let value = arguments[index + 1]
+            board.clearContents()
+            switch flag {
+            case "--paste": board.writeObjects([URL(filePath: value) as NSURL])
+            case "--paste-image": board.setData(try? Data(contentsOf: URL(filePath: value)), forType: .png)
+            case "--paste-text": board.setString(value, forType: .string)
+            default: continue
+            }
+            if !field.take(board), flag == "--paste-text" { field.insertText(value, replacementRange: field.selectedRange()) }
+        }
+        if arguments.contains("--submit") { (field.delegate as? TaskTextArea.Coordinator)?.parent.onSubmit() }
+    }
+
+    private static func field(in view: NSView) -> PastingTextView? {
+        view as? PastingTextView ?? view.subviews.lazy.compactMap(field).first
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         show()
         return false
     }
 
     /// `akit-todo://` or `akit-todo://show` shows the window, `akit-todo://toggle` shows or hides it,
-    /// `akit-todo://add?text=…` adds a task without showing it (a Raycast quicklink with an argument).
+    /// `akit-todo://add?text=…[&tab=…]` adds a task without showing it (a Raycast quicklink with an
+    /// argument).
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme?.lowercased() == "akit-todo" {
             switch url.host(percentEncoded: false)?.lowercased() {
             case "toggle": toggle()
             case "add":
-                let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "text" }?.value ?? ""
-                model.add(text)
+                let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                let text = items.first { $0.name == "text" }?.value ?? ""
+                // The Todo tab unless `tab=` names another: a quicklink's tasks land in one place.
+                model.add(text, to: items.first { $0.name == "tab" }?.value ?? KnowledgeTodo.defaultTab)
                 if window?.isVisible != true { NSApp.hide(nil) }
             default: show()
             }
