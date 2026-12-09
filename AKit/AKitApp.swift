@@ -55,6 +55,9 @@ struct AKitApp: App {
                     if DebugSnapshot.options == nil {
                         // M42: Background on but the recorder not running (it quit, or no login item): start it.
                         Task.detached { BackgroundRecorder.startIfOn() }
+                        // NB11: Todo Window on but AKit Todo not running (it quit, AKit moved) or older than
+                        // this AKit (an update): start it.
+                        Task.detached { await TodoHelper.startIfOn() }
                         await MeetingsScreen.shared.load()
                     }
                     if let snapshot = DebugSnapshot.options {
