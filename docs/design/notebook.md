@@ -3,13 +3,15 @@
 Status: built 2026-10-25, steps 0–3 (asked by the user). Decided with the user: the files live in
 the knowledge base, the tabs are the user's own (no tab per project), and the scope is wider than a
 to-do list: short notes, plans and "what I did today". NB9 decided: no (the default). Later: broken
-`[[links]]` greyed (NB6), unused images in Lint (NB5).
+`[[links]]` greyed (NB6), unused images in Lint (NB5). NB11 (AKit Todo, the `Todo` tab in a small
+window apart from AKit): built 2026-12-09, step 4.
 
 Code: `KnowledgeNotebook` (AKitKnowledge: tabs, checked saves, images, the text edits of
 `akit notebook`), `AKit/Notebook/` (screen, model, editor view), `web/notebook/` (page, bridge,
 bundled editor), `tools/notebook-editor/editor.js` + `tools/build-notebook-editor.sh` (the bundle:
 Crepe 7.22.3 and AKit's Markdown fixes, built with esbuild from a locked npm install),
-`AKitCommandLine/NotebookCommand.swift`.
+`AKitCommandLine/NotebookCommand.swift`. AKit Todo (NB11): `KnowledgeTodo` (AKitKnowledge: tasks by
+day, task-line edits), `AKitTodo/` (the app), `AKit/Notebook/TodoHelper.swift` (Todo Window).
 
 ## Spike 0: what Crepe keeps
 
@@ -47,6 +49,7 @@ Not a task manager: no due dates, reminders, assignees or sync with Jira or Thin
 | NB8 | Agents | `akit notebook` reads and appends, like the rest of AKit (everything through akit): `tabs`, `show TAB`, `add TAB TEXT [--task] [--today]` (a line, or `- [ ] TEXT`, at the top or under today's heading), `done TAB TEXT` (ticks the first open task that matches). Agents may run `tabs`, `show` and `add` only when the user asked in the session; nothing else writes. The `/akit-context` skill lists them (knowledge.md K28) |
 | NB10 | Drawings | Asked by the user while building: Draw… opens the maps' Excalidraw canvas in a sheet; Done writes `notebook/drawings/<date>-<6 hex>.excalidraw` and its picture `….excalidraw.svg` (Excalidraw's `exportToSvg`) and puts `![](drawings/….excalidraw.svg)` after the cursor's block. A plain image, so Obsidian and GitHub show it. A double click on the picture opens the drawing again (hash check on the scene). Nothing is written while drawing |
 | NB9 | Search | No: `kb search`, lint and `kb context` leave the notebook out; a card about systems shouldn't fill with to-dos. Agents read it with `akit notebook` |
+| NB11 | AKit Todo | Asked by the user 2026-12-09: a light to-do window apart from AKit ("without the heavy AKit"), opened by a hotkey, Raycast or a small floating button, that writes into the notebook. `AKit Todo.app` (target `AKitTodo`, in AKit's `Contents/Library/LoginItems`): its own process, LSUIElement, no WebKit. It shows the `Todo` tab's tasks as native rows under their `## YYYY-MM-DD` headings (Today, Yesterday, a date; newest first, as the tab has them). A new task goes first under today's heading (made when missing, as Today); a click ticks, a double click edits, Delete removes the task and the lines under it; an image pasted (⌘V) on the selected task or a file dropped on one goes to `notebook/assets/` (NB5) and under the task as `  ![](assets/…)`; inline Markdown shows as such. `KnowledgeTodo` changes task lines only (the rest of the tab byte for byte), saves with the hash check and makes an edit again on a tab changed meanwhile (3 tries; the task found by its line's text, nearest first; gone → nothing written). Edits wait in the commit queue (U2), flushed when the window hides and at launch. Opening writes nothing; the first task makes the tab (one commit). ⌃⌥T (Carbon, as Meetings Recorder) shows or hides it; so does the floating button (32 pt, every Space, never key, faint until hovered; a drag moves it, its place kept; right click: Show Todo, Quit AKit Todo); `akit-todo://` shows it, `/toggle`, `/add?text=…` adds a task without showing it (Raycast). The window: small, resizable, size and place kept; Esc or its close button hides it; the pin keeps it above other apps. The Notebook screen's **Todo Window** turns it on (started now and by a launch agent at login: M42) or off; AKit's launch starts it again when it was started before an update put a new copy in place. The base: the one the Knowledge screen opens with |
 
 ## Screen
 
@@ -78,9 +81,39 @@ The base is the Knowledge screen's (the Base picker when there are several world
 | 1 | Screen, tabs (NB2), editor, saving and commits (NB4), Changed on disk | write, tick and reorder in AKit, see the commit in the base's git, edit the same file in Obsidian |
 | 2 | Images (NB5), links (NB6), Today (NB7) | paste a screenshot, click a link, start today's log |
 | 3 | `akit notebook` (NB8), the skill, the sample base gets a notebook, guide `notebook.ru.md` | an agent adds a task when asked; the guide's screenshots come from the demo home |
+| 4 | AKit Todo (NB11): `KnowledgeTodo`, the `AKitTodo` target, Todo Window, guide section | a task typed in AKit Todo is in `notebook/Todo.md` and the queue, an edit in the Notebook shows in its window (`AKit Todo --snapshot OUT [--open URL]` with a made-up HOME) |
+
+## Rules: AKit Todo (NB11)
+
+```gherkin
+Rule: R1 AKit Todo shows the Todo tab in a small window of its own, with AKit closed
+  Scenario: Journey: capture a task with a screenshot
+    Given AKit is closed and AKit Todo runs since login
+    When I press ⌃⌥T in any app
+    Then a small resizable window shows the Todo tab's tasks by day
+    When I add a task with **bold** text, paste a screenshot on it and tick another
+    And I press ⌃⌥T again
+    Then the window hides and the app I came from has the keys
+    And AKit → Notebook → "Todo" shows the same tasks and the image
+    And the base's git has the commit
+
+Rule: R2 The window and the Notebook edit the same file
+  # task lines only; an edit from the Notebook, Obsidian or `akit notebook` shows in the window;
+  # an edit made on a changed tab is made again; a task gone meanwhile → nothing written
+Rule: R3 Tasks are grouped by day, newest first
+  # a new task goes first under today's heading; opening writes nothing
+Rule: R4 The window opens from a hotkey and from Raycast
+  # ⌃⌥T and akit-todo:// toggle it; akit-todo://add?text=… adds a task, even when it launches AKit Todo
+Rule: R5 A small floating button toggles the window
+  # a drag moves it, its place is kept, every Space, never takes the keys
+```
 
 ## Open
 
 - A tab per project after all (the user chose own tabs only for now).
 - Broken `[[links]]` greyed; unused images listed by Lint.
 - Images: a size cap, and whether a huge paste is scaled down.
+- AKit Todo: tabs as ways to sort the same tasks (an Eisenhower matrix by `#urgent` / `#important`,
+  then 1-3-5 or Kanban as presets) — proposed, not decided. Whether the Notebook's editor rewrites a
+  task's `  ![](…)` line on its next edit (Crepe round-trip, not checked yet). The hotkey in Settings,
+  a hotkey taken by another app reported, the floating button hidden.

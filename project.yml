@@ -97,6 +97,13 @@ targets:
         copy:
           destination: wrapper
           subpath: Contents/Library/LoginItems
+      # NB11: AKit Todo, the Todo tab's own small window; the Notebook screen starts it.
+      - target: AKitTodo
+        embed: true
+        codeSign: false
+        copy:
+          destination: wrapper
+          subpath: Contents/Library/LoginItems
     postBuildScripts:
       # Records where this build comes from; shown at the bottom of the sidebar.
       - name: Stamp build source
@@ -232,6 +239,46 @@ targets:
         ENABLE_DEBUG_DYLIB: NO
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: NO
+  # AKit Todo (docs/design/notebook.md, NB11): the notebook's Todo tab in a small window of its own
+  # process, no Dock icon, ⌃⌥T from any app; AKit carries it and its Notebook screen starts it.
+  AKitTodo:
+    type: application
+    platform: macOS
+    sources:
+      - path: AKitTodo
+    dependencies:
+      - package: AKitCore
+        product: AKitFoundation
+      - package: AKitCore
+        product: AKitBrain
+      - package: AKitCore
+        product: AKitKnowledge
+      - package: Meetings
+        product: MeetingsBackground
+    info:
+      path: AKitTodo/Info.plist
+      properties:
+        CFBundleDisplayName: AKit Todo
+        LSUIElement: true
+        # akit-todo:// links (Raycast): show, toggle, add?text=…
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.ussov.akit.todo
+            CFBundleURLSchemes: [akit-todo]
+    settings:
+      base:
+        PRODUCT_NAME: AKit Todo
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ussov.akit.todo
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        # A fixed designated requirement: a base in a protected folder (Documents) keeps its access
+        # across rebuilds and updates.
+        OTHER_CODE_SIGN_FLAGS: "--requirements $(SRCROOT)/tools/signing/todo.req"
+        ENABLE_DEBUG_DYLIB: NO
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
 schemes:
   AKit:
     build:
@@ -239,5 +286,6 @@ schemes:
         AKit: all
         Meetings: all
         MeetingsRecorder: all
+        AKitTodo: all
     run:
       config: Debug

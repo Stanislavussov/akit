@@ -145,8 +145,31 @@ struct NotebookView: View {
                 .help("Add a tab: a new Markdown file in the notebook folder, committed at once")
         }
         ToolbarItem {
+            TodoWindowToggle()
+        }
+        ToolbarItem {
             GuideButton(guide: .notebook)
         }
+    }
+}
+
+/// Todo Window (NB11): AKit Todo, the Todo tab in a small window of its own, on (running and
+/// started at login) or off.
+private struct TodoWindowToggle: View {
+    @Environment(NotebookModel.self) private var model
+    @State private var isOn = TodoHelper.isOn
+
+    var body: some View {
+        Toggle("Todo Window", systemImage: "checklist", isOn: Binding(get: { isOn }, set: { on in
+            do {
+                try TodoHelper.set(on)
+                isOn = on
+            } catch {
+                model.problem = "Todo Window: \(error.localizedDescription)"
+            }
+        }))
+        .disabled(!TodoHelper.isAvailable)
+        .help("AKit Todo: the notebook's Todo tab in a small window of its own, apart from AKit. ⌃⌥T or its floating button opens it in any app; it starts at login. Every task is written into this notebook at once")
     }
 }
 
