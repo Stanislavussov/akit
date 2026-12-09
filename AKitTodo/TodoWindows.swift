@@ -106,13 +106,15 @@ private final class FloatingButtonView: NSVisualEffectView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start, let window else { return }
+        guard let start, !dragged, let window else { return }
         let now = NSEvent.mouseLocation
         // A wobble of a click is no drag.
-        guard dragged || hypot(now.x - start.x, now.y - start.y) > 3 else { return }
+        guard hypot(now.x - start.x, now.y - start.y) > 3 else { return }
         dragged = true
+        // The window server moves the button with the pointer from here, as it does a title bar's
+        // drag: moved by the app on each event, it lagged a frame or two behind the pointer.
         window.setFrameOrigin(NSPoint(x: window.frame.origin.x + now.x - start.x, y: window.frame.origin.y + now.y - start.y))
-        self.start = now
+        window.performDrag(with: event)
     }
 
     override func mouseUp(with event: NSEvent) {
