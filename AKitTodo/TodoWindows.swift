@@ -37,7 +37,7 @@ final class TodoWindow: NSPanel, NSWindowDelegate {
 
 /// The floating button: a small round button above every app and on every Space that never takes
 /// the keys. A click shows or hides the window, a drag moves it (its place kept, `AKitTodoButton`),
-/// a right click opens its menu. Faint until the pointer is on it.
+/// a right click opens its menu. The system's accent colour, a little faint until the pointer is on it.
 final class FloatingButton: NSPanel {
     static let size: CGFloat = 32
 
@@ -66,7 +66,10 @@ final class FloatingButton: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-private final class FloatingButtonView: NSVisualEffectView {
+private final class FloatingButtonView: NSView {
+    /// Seen on a dark or a light window alike, yet not in the way.
+    private static let restingAlpha: CGFloat = 0.85
+
     private let toggle: () -> Void
     private let menuOnRightClick: NSMenu
     private var start: NSPoint?
@@ -76,29 +79,33 @@ private final class FloatingButtonView: NSVisualEffectView {
         self.toggle = toggle
         self.menuOnRightClick = menu
         super.init(frame: NSRect(x: 0, y: 0, width: FloatingButton.size, height: FloatingButton.size))
-        material = .hudWindow
-        state = .active
-        blendingMode = .behindWindow
-        maskImage = NSImage(size: bounds.size, flipped: false) { rect in
-            NSBezierPath(ovalIn: rect).fill()
-            return true
-        }
+        wantsLayer = true
+        layer?.cornerRadius = FloatingButton.size / 2
+        // A light ring keeps it apart from a window of the same colour.
+        layer?.borderWidth = 1
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.5).cgColor
         let image = NSImageView(image: NSImage(systemSymbolName: "checklist", accessibilityDescription: "AKit Todo") ?? NSImage())
-        image.symbolConfiguration = .init(pointSize: 14, weight: .medium)
-        image.contentTintColor = .secondaryLabelColor
+        image.symbolConfiguration = .init(pointSize: 15, weight: .semibold)
+        image.contentTintColor = .white
         image.frame = bounds.insetBy(dx: 7, dy: 7)
         addSubview(image)
-        alphaValue = 0.55
+        alphaValue = Self.restingAlpha
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        // A layer's colour doesn't follow the accent colour chosen in System Settings by itself.
+        NotificationCenter.default.addObserver(self, selector: #selector(accentChanged), name: NSColor.systemColorsDidChangeNotification, object: nil)
         setAccessibilityRole(.button)
         setAccessibilityLabel("AKit Todo")
     }
 
     required init?(coder: NSCoder) { nil }
 
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = NSColor.controlAccentColor.cgColor }
+    @objc private func accentChanged() { needsDisplay = true }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) { animator().alphaValue = 1 }
-    override func mouseExited(with event: NSEvent) { animator().alphaValue = 0.55 }
+    override func mouseExited(with event: NSEvent) { animator().alphaValue = Self.restingAlpha }
 
     override func mouseDown(with event: NSEvent) {
         start = NSEvent.mouseLocation
