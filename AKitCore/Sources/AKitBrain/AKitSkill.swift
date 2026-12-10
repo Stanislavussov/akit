@@ -187,6 +187,13 @@ compares first-request context before and after each `akit apply` and each
 `akit stats mark "<note>" [--at DATE]` (a change made by hand, e.g. a plugin disabled; mark
 it when the user makes one). Sizes marked ≈ are estimates; never talk about money.
 
+Session capture (`akit insights install`, also set up by `akit setup`) handles compactions
+too: afterwards the latest summary is in `<repo>/.pi/plans/<session id>-compact/COMPACT.md`
+(`~/.pi/plans/…` outside git) with the session log's path and where its summarized part
+ends, and the agent gets a note naming them. Use the file and the log when the user asks
+what a compaction dropped. (`akit compact-save` and `akit compact-note` are the hooks'
+commands; don't run them yourself.)
+
 ## Corrections
 
 `akit corrections [--days N] [--project X] [--json]` counts the sessions where the user

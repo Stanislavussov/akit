@@ -21,6 +21,10 @@ if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "rate" {
 if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "loop-check" {
     exit(LoopCheck.main(arguments: Array(CommandLine.arguments.dropFirst(2))))
 }
+// The compaction hooks (the Claude plugin, the Pi extension): also first; they print the note for the agent.
+if CommandLine.arguments.count > 1, ["compact-save", "compact-note"].contains(CommandLine.arguments[1]) {
+    exit(CompactLink.main(save: CommandLine.arguments[1] == "compact-save", arguments: Array(CommandLine.arguments.dropFirst(2))))
+}
 if getuid() == 0 {
     FileHandle.standardError.write(Data("akit: don't run akit with sudo; it works in your own home folder.\n".utf8))
     exit(2)

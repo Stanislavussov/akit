@@ -153,7 +153,8 @@ struct RatingTests {
     }
 
     /// The extension's contract: a widget after the run, the three Option keys, `akit rate` waited
-    /// for, and nothing that reaches the model (no messages, tools or prompt changes).
+    /// for, and nothing that reaches the model (no messages, tools or prompt changes) but the one
+    /// note after a compaction.
     @Test func piExtensionRatesWithoutTouchingTheModelContext() {
         let text = CaptureInstaller.piExtensionText
         for needle in ["agent_settled", "\"alt+g\"", "\"alt+x\"", "\"alt+r\"", "\"alt+u\"", "save(ctx, \"none\")",
@@ -162,7 +163,10 @@ struct RatingTests {
             #expect(text.contains(needle), "\(needle)")
         }
         // No Pi package import either: the file loads on any Pi, and session capture with it.
-        for banned in ["sendMessage", "sendUserMessage", "registerTool", "before_agent_start", "setActiveTools", "\"context\"",
+        // The one message: after a compaction, the note naming the session log (`akit compact-save`).
+        #expect(text.components(separatedBy: "sendMessage").count == 2)
+        #expect(text.contains("pi.sendMessage({ customType: COMPACT, content: result.note, display: true })"))
+        for banned in ["sendUserMessage", "registerTool", "before_agent_start", "setActiveTools", "\"context\"",
                        "@earendil-works", "@mariozechner"] {
             #expect(!text.contains(banned), "\(banned)")
         }
