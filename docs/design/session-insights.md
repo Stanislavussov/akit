@@ -609,6 +609,11 @@ capture parts give the agent the way back (`CompactLink`):
   `info/exclude` when that file lacks the line. It prints the note for the agent and exits 1
   with one stderr line when it can't save. The summary is kept as the harness wrote it.
 - `akit compact-note --harness claude` prints the same note without saving.
+- The chain: a Pi session that continues another (a handoff, `/fork`, `newSession({ parentSession })`)
+  names its parent's log in its header line (`parentSession`). The file and the note list those
+  logs, newest first (at most 20, a loop ends the list), so after a compaction the fresh window
+  links back through every earlier session. In Claude Code the log stays one file across
+  compactions, so its boundaries are the chain.
 - Claude plugin 1.1.0: PostCompact → `compact-save` (the note dropped; a failure reaches
   the person), SessionStart with matcher `compact` → `compact-note` (its output reaches
   the agent; it can run before PostCompact, so it names the file by its path and the
@@ -631,6 +636,12 @@ Rule: A compaction leaves the agent a way back to the full session
     # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · hookScriptsSaveWarnAndGiveTheAgentTheNote
     # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · theNoteAloneWritesNothing
     # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · piSaveNamesTheKeptEntryAndTheCompactionByLine
+  Scenario: A continued session links back through every earlier session
+    # the user's requirement 2026-12-10: the fresh window's compact links to the old session, forming a chain
+    Given a Pi session that continues an earlier one, which continues a first one
+    When it compacts
+    Then the note names its own log and the earlier logs, newest first
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · aContinuedPiSessionLinksBackThroughEveryEarlierSession
 
 Rule: Each compaction saves the session's results
   Scenario: The summary is saved with the session's other artifacts

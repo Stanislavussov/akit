@@ -7,7 +7,9 @@ import Foundation
 /// every entry across compactions (Claude Code starts each with a `compact_boundary` line, Pi writes a
 /// `compaction` entry), so a note for the agent names the log and where its summarized part ends, and
 /// `COMPACT.md` keeps the latest summary with the session's other artifacts:
-/// `<checkout top>/.pi/plans/<session id>-compact/`, or `~/.pi/plans/…` outside git.
+/// `<checkout top>/.pi/plans/<session id>-compact/`, or `~/.pi/plans/…` outside git. A Pi session that
+/// continues another (a handoff, `/fork`) names its parent's log in its header; the note names that
+/// chain too, so a fresh window links back to every earlier session, newest first.
 /// - `compact-save` (Claude's PostCompact hook, the Pi extension's `session_compact`) writes the file,
 ///   then prints the note; exit 1 with the reason on stderr when it can't, so the harness warns once.
 /// - `compact-note` (Claude's SessionStart hook with source `compact`, which may run before
@@ -19,6 +21,8 @@ public enum CompactLink {
     static let slug = "compact"
     /// What keeps the artifacts out of commits, as the session-artifacts helper writes it.
     static let excludeLine = "/.pi/plans/"
+    /// How many earlier sessions the chain follows; a longer one ends there.
+    static let maxParents = 20
     /// Claude Code's field on the line that starts a compaction. Inside a message's text its quotes
     /// are escaped, so only those lines match.
     static let claudeBoundary = Data(#""subtype":"compact_boundary""#.utf8)
@@ -76,10 +80,11 @@ public enum CompactLink {
         let input = try input(arguments: arguments, stdin: stdin)
         let folder = folder(sessionID: input.sessionID, cwd: input.cwd, home: env.homeDirectory)
         let file = folder.url.appending(path: fileName)
-        guard save else { return note(input, file: file, position: nil) }
+        let parents = input.transcript.map(parentLogs) ?? []
+        guard save else { return note(input, file: file, position: nil, parents: parents) }
         let position = input.transcript.flatMap { position(of: input, in: $0) }
-        try write(document(input, position: position, now: now), to: file, checkout: folder.checkout)
-        return note(input, file: file, position: position)
+        try write(document(input, position: position, parents: parents, now: now), to: file, checkout: folder.checkout)
+        return note(input, file: file, position: position, parents: parents)
     }
 
     static func input(arguments: [String], stdin: Data) throws(Failure) -> Input {
@@ -131,6 +136,30 @@ public enum CompactLink {
         }
     }
 
+    /// The logs of the sessions this one continues, newest first: each Pi log's first line, its
+    /// header, names its parent's log (`parentSession`). Claude Code's logs have no such header.
+    static func parentLogs(of transcript: String) -> [String] {
+        var parents: [String] = []
+        var current = transcript
+        while parents.count < maxParents, let parent = parentLog(of: current),
+              parent != transcript, !parents.contains(parent) {
+            parents.append(parent)
+            current = parent
+        }
+        return parents
+    }
+
+    /// The `parentSession` of a Pi log's header line; nil without one.
+    static func parentLog(of path: String) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+        guard let head = try? handle.read(upToCount: 64 << 10),
+              let header = head.split(separator: UInt8(ascii: "\n"), maxSplits: 1).first,
+              let json = (try? JSONSerialization.jsonObject(with: Data(header))) as? [String: Any],
+              json["type"] as? String == "session" else { return nil }
+        return (json["parentSession"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     /// A Pi log line whose entry has this id; the text search only spares parsing every line.
     static func isEntry(_ line: Data, id: String) -> Bool {
         guard line.firstRange(of: Data("\"id\":\"\(id)\"".utf8)) != nil else { return false }
@@ -163,7 +192,7 @@ public enum CompactLink {
 
     // MARK: - The file
 
-    static func document(_ input: Input, position: Position?, now: Date) throws(Failure) -> String {
+    static func document(_ input: Input, position: Position?, parents: [String], now: Date) throws(Failure) -> String {
         guard let summary = input.summary?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty else {
             throw Failure(message: "the harness gave no summary to save")
         }
@@ -173,6 +202,9 @@ public enum CompactLink {
         if let transcript = input.transcript {
             facts.append("- Session log: `\(transcript)`")
             facts.append("- Summarized: \(summarized(input, position: position))")
+        }
+        if !parents.isEmpty {
+            facts.append("- Continues the sessions (newest first): \(parents.map { "`\($0)`" }.joined(separator: " ← "))")
         }
         return """
             ---
@@ -244,11 +276,14 @@ public enum CompactLink {
     // MARK: - The note
 
     /// What the agent reads after the compaction: the log, its summarized part, the saved summary.
-    static func note(_ input: Input, file: URL, position: Position?) -> String {
+    static func note(_ input: Input, file: URL, position: Position?, parents: [String]) -> String {
         var lines = ["AKit: this session was compacted, and the summary can leave out details. The full session is kept:"]
         if let transcript = input.transcript {
             lines.append("- Session log: \(transcript)")
             lines.append("- Summarized: \(summarized(input, position: position))")
+        }
+        if !parents.isEmpty {
+            lines.append("- Continues the sessions (newest first): \(parents.joined(separator: " ← "))")
         }
         lines.append("- Latest summary saved in: \(file.path)")
         lines.append("Read the log only for a detail the summary lacks.")

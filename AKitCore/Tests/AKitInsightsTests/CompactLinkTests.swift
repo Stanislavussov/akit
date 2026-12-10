@@ -118,6 +118,28 @@ struct CompactLinkTests {
         #expect(note.contains("the entries before line 3 (entry `k1`); the compaction is line 4"))
     }
 
+    @Test func aContinuedPiSessionLinksBackThroughEveryEarlierSession() throws {
+        let first = try write("pi/a_first.jsonl", #"{"type":"session","id":"first","cwd":"/"}"# + "\n")
+        let second = try write("pi/b_second.jsonl", #"{"type":"session","id":"second","cwd":"/","parentSession":"\#(first.path)"}"# + "\n")
+        let third = try write("pi/c_third.jsonl", [
+            #"{"type":"session","id":"third","cwd":"/","parentSession":"\#(second.path)"}"#,
+            #"{"type":"compaction","id":"c1","summary":"Third summary","firstKeptEntryId":"c1"}"#,
+        ].joined(separator: "\n"))
+        let input = try json(["session_id": "third", "cwd": "/", "transcript_path": third.path,
+                              "compact_summary": "Third summary", "compaction_id": "c1", "first_kept_entry_id": "c1"])
+
+        let note = try CompactLink.run(save: true, arguments: ["--harness", "pi"], stdin: input, env: env, now: now)
+
+        #expect(note.contains("- Continues the sessions (newest first): \(second.path) ← \(first.path)"))
+        let text = try read(home.appending(path: ".pi/plans/third-compact/COMPACT.md"))
+        #expect(text.contains("- Continues the sessions (newest first): `\(second.path)` ← `\(first.path)`"))
+        // Two logs naming each other end the chain instead of looping.
+        let loopA = home.appending(path: "pi/d_loop.jsonl"), loopB = home.appending(path: "pi/e_loop.jsonl")
+        try write("pi/d_loop.jsonl", #"{"type":"session","id":"d","parentSession":"\#(loopB.path)"}"#)
+        try write("pi/e_loop.jsonl", #"{"type":"session","id":"e","parentSession":"\#(loopA.path)"}"#)
+        #expect(CompactLink.parentLogs(of: loopA.path) == [loopB.path])
+    }
+
     @Test func theNoteAloneWritesNothing() throws {
         let log = try claudeLog()
         let input = try json(["session_id": "s3", "cwd": "/", "transcript_path": log.path, "source": "compact"])
