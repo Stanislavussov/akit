@@ -416,6 +416,12 @@ public enum AKitCLI {
                                           ~/.akit/local/projects, nothing about them reaches the
                                           brain. NAME replaces the host name (default: work)
           akit machine personal           Back to keeping answers in the brain
+          akit config [--json]            The brain folder, the project folders and the knowledge
+                                          backup, the same for the app and the command
+                                          (~/.akit/config.json)
+          akit config set brain DIR | project-roots DIR [DIR…] | backup on|off [--yes]
+          akit config reset brain|project-roots [--yes]
+                                          Change them; without --yes only shown (akit config --help)
 
         ANSWERS (start from the saved answers, or empty):
           --layers a,b          Layers to use (replaces the list)
@@ -428,9 +434,10 @@ public enum AKitCLI {
           --answers FILE        Answers JSON ({"layers":[],"values":{},"targets":[]}) instead
 
         Options:
-          --brain DIR           Brain folder (default: ~/.akit/registry)
-          AKIT_PROJECTS_ROOT    Projects folder for ids of projects without a git remote
-                                (default: the app's setting, else ~/Projects)
+          --brain DIR           Brain folder (default: akit config's brain, else ~/.akit/registry)
+          AKIT_PROJECTS_ROOT    The one projects folder for this run, the base of the ids of
+                                projects without a git remote (default: akit config's
+                                project-roots, else ~/Projects)
           --help
         """
 
@@ -438,9 +445,11 @@ public enum AKitCLI {
         let message: String
     }
 
-    /// Runs one command. `out`/`err` receive text; returns the exit code.
+    /// Runs one command. `out`/`err` receive text; returns the exit code. `projectRoots`: the
+    /// folders searched for projects (`AKitConfig.projectRoots`), first `projectsRoot`, the base
+    /// of `local/…` project ids; without them, `projectsRoot` alone.
     public static func run(_ arguments: [String], env: HarnessEnvironment, cwd: URL, projectsRoot: URL? = nil,
-                           hostName: String = HostName.current,
+                           projectRoots: [URL]? = nil, hostName: String = HostName.current,
                            installedTargets: [String] = [], out: (String) -> Void, err: (String) -> Void,
                            trash: (URL) throws -> URL? = Trash.move,
                            ask: ((String) -> String?)? = nil, preferences: Onboarding.Preferences? = nil,
@@ -482,12 +491,16 @@ public enum AKitCLI {
                 return 1
             }
         }
-        let projectsRoot = projectsRoot ?? env.homeDirectory.appending(path: "Projects")
+        let projectsRoot = projectsRoot ?? projectRoots?.first ?? env.homeDirectory.appending(path: "Projects")
+        let projectRoots = projectRoots ?? [projectsRoot]
         // Run by the Pi skill modes extension before each run; the akit binary also runs it first (main.swift).
         if arguments.first == "skills", arguments.dropFirst().first == "resolve" {
             return skillsResolve(Array(arguments.dropFirst(2)), env: env, projectsRoot: projectsRoot, input: input, out: out, err: err)
         }
         do {
+            if arguments.first == "config" {
+                return try config(Array(arguments.dropFirst()), env: env, cwd: cwd, projectRoots: projectRoots, out: out)
+            }
             // Lab has its own options (--repo, --json, …); none of the brain's apply.
             if arguments.first == "lab" {
                 return try await lab(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out, err: err, trash: trash)
@@ -500,7 +513,7 @@ public enum AKitCLI {
                                             input: input)
             }
             if arguments.first == "attention" {
-                return try attention(Array(arguments.dropFirst()), env: env, cwd: cwd, projectsRoot: projectsRoot, out: out)
+                return try attention(Array(arguments.dropFirst()), env: env, cwd: cwd, projectRoots: projectRoots, out: out)
             }
             if arguments.first == "flow" {
                 return try await flow(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out, input: input)
@@ -546,7 +559,7 @@ public enum AKitCLI {
                 checked.from = nil
                 try refuseProjectOptions(checked, command: "stats")
                 return try await stats(&args, options: options, env: env, cwd: cwd,
-                                       projectsRoot: projectsRoot, hostName: hostName, hardwareHash: hardwareHash,
+                                       projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, hardwareHash: hardwareHash,
                                        runner: runner, out: out, err: err)
             }
             if command == "insights" {
@@ -559,7 +572,7 @@ public enum AKitCLI {
             if command == "recommend" {
                 try refuseProjectOptions(options, command: "recommend")
                 return try await recommend(&args, options: options, env: env, cwd: cwd,
-                                           projectsRoot: projectsRoot, hostName: hostName, hardwareHash: hardwareHash,
+                                           projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, hardwareHash: hardwareHash,
                                            runner: runner, out: out, err: err)
             }
             if command == "doctor" {
@@ -581,13 +594,13 @@ public enum AKitCLI {
                     return report.problems > 0 ? 1 : 0
                 }
                 try args.finish()
-                let input = Doctor.Input(env: env, brainRoot: brainRoot(options, cwd: cwd, env: env), projectRoots: [projectsRoot])
+                let input = Doctor.Input(env: env, brainRoot: try brainRoot(options, cwd: cwd, env: env), projectRoots: projectRoots)
                 out(options.json ? encode(await Doctor.structured(input)) : await Doctor.report(input))
                 return 0
             }
             if command == "pi" {
                 try refuseProjectOptions(options, command: "pi")
-                return try await pi(&args, yes: options.yes, json: options.json, env: env, cwd: cwd, projectsRoot: projectsRoot, out: out)
+                return try await pi(&args, yes: options.yes, json: options.json, env: env, cwd: cwd, projectRoots: projectRoots, out: out)
             }
             if command == "instructions" {
                 try refuseProjectOptions(options, command: "instructions")
@@ -595,7 +608,7 @@ public enum AKitCLI {
                     _ = args.positional()
                     try refuse([(options.json, "--json")], command: "instructions remove")
                     // Files AKit rendered from the brain change there, not here (InstructionEdit).
-                    let context = await skillContext(brainRoot: brainRoot(options, cwd: cwd, env: env), env: env, projectsRoot: projectsRoot,
+                    let context = await skillContext(brainRoot: try brainRoot(options, cwd: cwd, env: env), env: env, projectsRoot: projectsRoot, projectRoots: projectRoots,
                                                      hostName: hostName, installedTargets: installedTargets)
                     let rendered = InstructionEdit.renderedFiles(projects: context.projectFolders, store: context.store)
                     return try instructionsRemove(&args, yes: options.yes, rendered: rendered, env: env, cwd: cwd, out: out)
@@ -610,9 +623,9 @@ public enum AKitCLI {
                 }
                 if args.peek == "global" {
                     _ = args.positional()
-                    let root = brainRoot(options, cwd: cwd, env: env)
+                    let root = try brainRoot(options, cwd: cwd, env: env)
                     guard let brain = Brain.load(from: root) else { throw Failure(message: "No brain at \(root.path). Create one with akit init.") }
-                    let context = await skillContext(brainRoot: root, env: env, projectsRoot: projectsRoot,
+                    let context = await skillContext(brainRoot: root, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots,
                                                      hostName: hostName, installedTargets: installedTargets)
                     return try await instructionsGlobal(&args, json: options.json, yes: options.yes, brain: brain, context: context,
                                                         env: env, cwd: cwd, input: input, out: out)
@@ -621,7 +634,7 @@ public enum AKitCLI {
             }
             if command == "corrections" {
                 try refuseProjectOptions(options, command: "corrections")
-                return try await corrections(&args, options: options, env: env, cwd: cwd, projectsRoot: projectsRoot, hostName: hostName,
+                return try await corrections(&args, options: options, env: env, cwd: cwd, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName,
                                              installedTargets: installedTargets, out: out)
             }
             if command == "worktrees" {
@@ -637,13 +650,13 @@ public enum AKitCLI {
                 try refuseProjectOptions(options, command: "skills builtin")
                 _ = args.positional()
                 return try await builtInSkills(&args, json: options.json, yes: options.yes,
-                                               brainRoot: brainRoot(options, cwd: cwd, env: env), env: env, out: out)
+                                               brainRoot: try brainRoot(options, cwd: cwd, env: env), env: env, out: out)
             }
             // Port to Pi: a Claude Code skill rewritten and checked; no brain needed.
             if command == "skills", args.peek == "port" {
                 try refuseProjectOptions(options, command: "skills port")
                 _ = args.positional()
-                return try await skillPort(&args, json: options.json, yes: options.yes, env: env, cwd: cwd, projectsRoot: projectsRoot,
+                return try await skillPort(&args, json: options.json, yes: options.yes, env: env, cwd: cwd, projectRoots: projectRoots,
                                            out: out, trash: trash)
             }
             // Skill modes per project (skill-modes.md): no brain needed, except --global for a rendered copy.
@@ -654,8 +667,8 @@ public enum AKitCLI {
                     return try skillModesExtension(&args, json: options.json, yes: options.yes, env: env, out: out, trash: trash)
                 }
                 return try await withoutActuallyEscaping(trash) { trash in
-                    try await skillModes(&args, json: options.json, yes: options.yes, brainRoot: brainRoot(options, cwd: cwd, env: env), env: env,
-                                         cwd: cwd, projectsRoot: projectsRoot, hostName: hostName, installedTargets: installedTargets,
+                    try await skillModes(&args, json: options.json, yes: options.yes, brainRoot: try brainRoot(options, cwd: cwd, env: env), env: env,
+                                         cwd: cwd, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, installedTargets: installedTargets,
                                          out: out, trash: trash)
                 }
             }
@@ -663,7 +676,7 @@ public enum AKitCLI {
             if command == "skills", let subcommand = args.peek, subcommand == "state" || subcommand == "set" {
                 try refuseProjectOptions(options, command: "skills \(subcommand)")
                 _ = args.positional()
-                return try skillSwitches(subcommand, &args, yes: options.yes, json: options.json, env: env, cwd: cwd, projectsRoot: projectsRoot,
+                return try skillSwitches(subcommand, &args, yes: options.yes, json: options.json, env: env, cwd: cwd, projectRoots: projectRoots,
                                          out: out)
             }
             if command == "mcp" {
@@ -671,7 +684,7 @@ public enum AKitCLI {
                 checked.includeUnmanaged = false
                 try refuseProjectOptions(checked, command: "mcp")
                 return try await mcp(&args, yes: options.yes, json: options.json, includeUnmanaged: options.includeUnmanaged, env: env, cwd: cwd,
-                                     projectsRoot: projectsRoot, secrets: secrets, out: out, err: err)
+                                     projectRoots: projectRoots, secrets: secrets, out: out, err: err)
             }
             if command == "move" {
                 var checked = options
@@ -679,10 +692,10 @@ public enum AKitCLI {
                 checked.from = nil
                 try refuseProjectOptions(checked, command: "move")
                 if options.json { throw Failure(message: "--json doesn't go with akit move.") }
-                let brainRoot = brainRoot(options, cwd: cwd, env: env), hardware = hardwareHash()
+                let brainRoot = try brainRoot(options, cwd: cwd, env: env), hardware = hardwareHash()
                 return try await withoutActuallyEscaping(trash) { trash in
                     try await move(&args, localOnly: options.localOnly, from: options.from, yes: options.yes, brainRoot: brainRoot, env: env, cwd: cwd,
-                                   projectsRoot: projectsRoot, hostName: hostName, installedTargets: installedTargets, hardware: hardware,
+                                   projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, installedTargets: installedTargets, hardware: hardware,
                                    out: out, err: err, trash: trash)
                 }
             }
@@ -695,10 +708,10 @@ public enum AKitCLI {
                         throw Failure(message: "Use: akit remove skill NAME --everywhere [--library] [--yes]")
                     }
                     if options.from != nil || options.json { throw Failure(message: "--everywhere doesn't go with --from or --json.") }
-                    let brainRoot = brainRoot(options, cwd: cwd, env: env)
+                    let brainRoot = try brainRoot(options, cwd: cwd, env: env)
                     return try await withoutActuallyEscaping(trash) { trash in
                         try await removeEverywhere(name, library: library, yes: options.yes, brainRoot: brainRoot, env: env,
-                                                   projectsRoot: projectsRoot, hostName: hostName, installedTargets: installedTargets,
+                                                   projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, installedTargets: installedTargets,
                                                    out: out, err: err, trash: trash)
                     }
                 }
@@ -712,7 +725,7 @@ public enum AKitCLI {
             if let command, ["machine", "setup", "init", "check", "skills", "sync", "apply"].contains(command) {
                 try refuse([(options.json, "--json")], command: command)
             }
-            let brainRoot = brainRoot(options, cwd: cwd, env: env)
+            let brainRoot = try brainRoot(options, cwd: cwd, env: env)
             if options.name != nil, command != "machine" { throw Failure(message: "--name only goes with akit machine.") }
             if command != "machine", let problem = MachineProfile.load(home: env.homeDirectory).problem { err("akit: \(problem)") }
             if command == "machine" {
@@ -1090,7 +1103,7 @@ public enum AKitCLI {
     /// `akit stats --debug`: what the index recorded per session, to check the parsers.
     /// `akit stats bindings`: how sessions are bound to projects.
     private static func stats(_ args: inout Arguments, options: Options, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
-                              hostName: String, hardwareHash: () -> String?, runner: CommandRunner?, out: (String) -> Void,
+                              projectRoots: [URL], hostName: String, hardwareHash: () -> String?, runner: CommandRunner?, out: (String) -> Void,
                               err: (String) -> Void) async throws -> Int32 {
         // Value flags before the subcommand word, so a value (`--project bindings`) is never taken for it.
         let session = args.value("--session")
@@ -1179,7 +1192,7 @@ public enum AKitCLI {
         }
         if subcommand == "skill", let name = note {
             let report = try SkillCalls.report(database, skill: name, days: days ?? InsightsStats.defaultDays, bindings: bindingSet,
-                                               brain: Brain.load(from: brainRoot(options, cwd: cwd, env: env)), env: env,
+                                               brain: Brain.load(from: try brainRoot(options, cwd: cwd, env: env)), env: env,
                                                hardware: hardwareHash(), notes: imported.notes)
             out(options.json ? encode(report) : skillCallsText(report))
             return 0
@@ -1187,9 +1200,9 @@ public enum AKitCLI {
         var project: String?
         if let projectArgument { project = await projectID(argument: projectArgument, cwd: cwd, projectsRoot: projectsRoot, env: env) }
         if subcommand == "listing" {
-            let brain = Brain.load(from: brainRoot(options, cwd: cwd, env: env))
+            let brain = Brain.load(from: try brainRoot(options, cwd: cwd, env: env))
             let inputs = try await Recommender.inputs(env: env, database: database, brain: brain, project: project, projectsRoot: projectsRoot,
-                                                      hostName: hostName, hardware: hardwareHash(), run: runner)
+                                                      projectRoots: projectRoots, hostName: hostName, hardware: hardwareHash(), run: runner)
             let recommendations = try Recommender.recommend(database, options: .init(project: project, bindings: bindingSet, top: nil), inputs: inputs)
             let folder = projectArgument.map { resolve($0, cwd: cwd, env: env) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
             let report = try SkillListing.report(database, days: days ?? InsightsStats.defaultDays, range: range, project: project,
@@ -1215,9 +1228,9 @@ public enum AKitCLI {
                                                           details: details, unusedOnly: unused))
             return 0
         }
-        let brainRoot = brainRoot(options, cwd: cwd, env: env)
+        let brainRoot = try brainRoot(options, cwd: cwd, env: env)
         var inputs = try await InsightsStats.inputs(env: env, database: database, brain: Brain.load(from: brainRoot),
-                                                    projectsRoot: projectsRoot, hostName: hostName, hardware: hardwareHash(),
+                                                    projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, hardware: hardwareHash(),
                                                     run: runner)
         if subcommand == "changes" {
             let report = try BeforeAfter.report(database, env: env, descriptions: inputs.descriptions, project: project,
@@ -1551,7 +1564,7 @@ public enum AKitCLI {
             only = part
         }
         if dryRun, subcommand == "status" { throw Failure(message: usage) }
-        let brainRoot = brainRoot(options, cwd: cwd, env: env)
+        let brainRoot = try brainRoot(options, cwd: cwd, env: env)
         let brain = Brain.load(from: brainRoot)
         if subcommand == "publish" {
             guard let brain else { throw Failure(message: "No brain repo at \(brainRoot.path); usage summaries are published there.") }
@@ -1607,7 +1620,7 @@ public enum AKitCLI {
 
     /// `akit recommend`, `akit recommend apply ID`, `akit recommend dismiss ID`.
     private static func recommend(_ args: inout Arguments, options: Options, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
-                                  hostName: String, hardwareHash: () -> String?, runner: CommandRunner?, out: (String) -> Void,
+                                  projectRoots: [URL], hostName: String, hardwareHash: () -> String?, runner: CommandRunner?, out: (String) -> Void,
                                   err: (String) -> Void) async throws -> Int32 {
         // Value flags before the subcommand word, so a value (`--project apply`) is never taken for it.
         let bindingList = args.value("--bindings")
@@ -1634,10 +1647,10 @@ public enum AKitCLI {
         if let projectArgument {
             recommendOptions.project = await projectID(argument: projectArgument, cwd: cwd, projectsRoot: projectsRoot, env: env)
         }
-        let brainRoot = brainRoot(options, cwd: cwd, env: env)
+        let brainRoot = try brainRoot(options, cwd: cwd, env: env)
         let brain = Brain.load(from: brainRoot)
         let (database, inputs) = try await Recommender.prepare(env: env, brain: brain, project: recommendOptions.project,
-                                                               projectsRoot: projectsRoot, hostName: hostName,
+                                                               projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName,
                                                                hardware: hardwareHash(), run: runner)
         guard let subcommand, let id else {
             let report = try Recommender.recommend(database, options: recommendOptions, inputs: inputs)
@@ -1809,7 +1822,7 @@ public enum AKitCLI {
     private static func remove(kind: String?, name: String?, options: Options, env: HarnessEnvironment, cwd: URL,
                                projectsRoot: URL, hostName: String, installedTargets: [String],
                                out: (String) -> Void, trash: (URL) throws -> URL?) async throws -> Int32 {
-        let brainRoot = brainRoot(options, cwd: cwd, env: env)
+        let brainRoot = try brainRoot(options, cwd: cwd, env: env)
         guard let brain = Brain.load(from: brainRoot) else { throw Failure(message: "No brain repo at \(brainRoot.path).") }
         let confirm = "Run again with --yes to do it."
         do {
@@ -2090,9 +2103,9 @@ public enum AKitCLI {
         return cwd.appending(path: path).standardizedFileURL
     }
 
-    /// `--brain DIR`, else `~/.akit/registry`.
-    static func brainRoot(_ options: Options, cwd: URL, env: HarnessEnvironment) -> URL {
-        options.brain.map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+    /// `--brain DIR`, else the brain of `~/.akit/config.json`, else `~/.akit/registry`.
+    static func brainRoot(_ options: Options, cwd: URL, env: HarnessEnvironment) throws -> URL {
+        try options.brain.map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
     }
 
     /// `--project`: a folder gives its project id (as akit plan does); anything else is taken as an id.

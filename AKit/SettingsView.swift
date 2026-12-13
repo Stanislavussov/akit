@@ -62,6 +62,9 @@ struct SettingsView: View {
                     Button("Reset to Default") { apply(ProjectFinder.defaultRoots) }
                         .disabled(model.projectRoots == ProjectFinder.defaultRoots)
                 }
+                if let error = model.configError {
+                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                }
             } header: {
                 Text("Project folders").id("top")
             } footer: {

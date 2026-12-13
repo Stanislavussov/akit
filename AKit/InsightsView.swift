@@ -587,7 +587,8 @@ struct InsightsView: View {
         shownScope = scope
         do {
             let result = try await Recommender.load(env: env, brain: model.brain, project: project, days: days, range: range,
-                                                    projectsRoot: model.projectsRoot, projectFolder: project.flatMap { model.brainProjectFolders[$0] })
+                                                    projectsRoot: model.projectsRoot, projectRoots: model.projectRoots.map(env.expand),
+                                                    projectFolder: project.flatMap { model.brainProjectFolders[$0] })
             guard mine == generation else { return }
             loaded = result
             problem = nil

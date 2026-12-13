@@ -144,16 +144,25 @@ final class AppModel {
     private(set) var isScanning = false
     private(set) var lastScan: Date?
 
-    /// Folders searched for projects (`~/Projects` by default). Stored per machine,
-    /// so work and home can differ.
+    /// Folders searched for projects (`~/Projects` by default). Saved in `~/.akit/config.json`,
+    /// which the `akit` command reads too (agent-first.md, step 1); per machine, so work and home
+    /// can differ.
     var projectRoots: [String] {
-        didSet { UserDefaults.standard.set(projectRoots, forKey: Self.projectRootsKey) }
+        didSet {
+            let roots = projectRoots == ProjectFinder.defaultRoots ? nil : projectRoots
+            saveConfig { $0.projectRoots = roots }
+        }
     }
 
-    /// Brain repo folder (`~/.akit/registry` by default). Stored per machine.
+    /// Brain repo folder (`~/.akit/registry` by default). Saved like `projectRoots`.
     var brainPath: String {
-        didSet { UserDefaults.standard.set(brainPath, forKey: Self.brainPathKey) }
+        didSet {
+            let brain = brainPath == Self.defaultBrainPath ? nil : brainPath
+            saveConfig { $0.brain = brain }
+        }
     }
+    /// Set when `~/.akit/config.json` can't be read or written; Settings shows it.
+    private(set) var configError: String?
     var brainRoot: URL { HarnessEnvironment.current.expand(brainPath) }
     /// The brain repo from the last scan; nil when there is no folder at `brainPath`.
     private(set) var brain: Brain?
@@ -878,17 +887,56 @@ final class AppModel {
     var checkedAdapters: [String] { HarnessCatalog.adapters.map(\.displayName) + customHarnesses.map(\.name) }
     var builtInNames: [String] { HarnessCatalog.adapters.map(\.displayName) }
 
+    /// Where these settings were kept before `config.json`; the command reads them while the
+    /// config lacks them, for one release.
     private static let projectRootsKey = "projectRoots"
     private static let brainPathKey = "brainPath"
-    static let defaultBrainPath = "~/.akit/registry"
+    static let defaultBrainPath = Brain.defaultPath
+    /// Config writes in order, off the main actor (`AKitConfig.update` may wait for its lock).
+    private static let configQueue = DispatchQueue(label: "dev.ussov.akit.config")
     /// A refresh was requested while a scan was running: scan once more when it ends.
     private var rescanRequested = false
 
     init() {
+        let defaults = UserDefaults.standard
+        let oldRoots = defaults.stringArray(forKey: Self.projectRootsKey), oldBrain = defaults.string(forKey: Self.brainPathKey)
+        var config = AKitConfig(), loadError: String?
+        do {
+            config = try AKitConfig.load(env: .current)
+        } catch {
+            loadError = error.localizedDescription
+        }
         // Demo screenshots run in a made-up home: this Mac's saved folders don't belong in them.
         projectRoots = DebugSnapshot.options?.demo == true ? ProjectFinder.defaultRoots
-            : UserDefaults.standard.stringArray(forKey: Self.projectRootsKey) ?? ProjectFinder.defaultRoots
-        brainPath = DebugSnapshot.options?.brain ?? UserDefaults.standard.string(forKey: Self.brainPathKey) ?? Self.defaultBrainPath
+            : config.projectRoots.flatMap { $0.isEmpty ? nil : $0 } ?? oldRoots ?? ProjectFinder.defaultRoots
+        brainPath = DebugSnapshot.options?.brain ?? config.brain ?? oldBrain ?? Self.defaultBrainPath
+        configError = loadError
+        // Once: what UserDefaults kept before config.json moves into it.
+        if loadError == nil, (config.projectRoots == nil && oldRoots != nil) || (config.brain == nil && oldBrain != nil) {
+            let roots = oldRoots.flatMap { $0.isEmpty || $0 == ProjectFinder.defaultRoots ? nil : $0 }
+            let brain = oldBrain.flatMap { $0 == Self.defaultBrainPath ? nil : $0 }
+            saveConfig { config in
+                config.projectRoots = config.projectRoots ?? roots
+                config.brain = config.brain ?? brain
+            }
+        }
+    }
+
+    /// Writes a change of `~/.akit/config.json`; then the old UserDefaults keys go, so the command
+    /// never falls back to a stale one. Snapshots never write this Mac's settings.
+    private func saveConfig(_ change: @escaping @Sendable (inout AKitConfig) -> Void) {
+        guard DebugSnapshot.options == nil else { return }
+        let env = HarnessEnvironment.current, oldKeys = [Self.projectRootsKey, Self.brainPathKey]
+        Self.configQueue.async {
+            var failure: String?
+            do {
+                try AKitConfig.update(env: env, change)
+                for key in oldKeys { UserDefaults.standard.removeObject(forKey: key) }
+            } catch {
+                failure = error.localizedDescription
+            }
+            Task { @MainActor [weak self] in self?.configError = failure }
+        }
     }
 
     /// Re-detect harnesses, their versions and skills. Files are only read.

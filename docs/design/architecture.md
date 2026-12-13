@@ -119,6 +119,10 @@ folder's project id from `.git` files (`AKitInsights`' `BindingPaths.canonical` 
 installer, with the extension's TypeScript in `AKitSkills/Resources` (excluded from the target, embedded
 by `tools/gen-skill-modes-extension.sh`); Doctor reads them for its Skill modes lines.
 
+2026-12-13 (agent-first step 1, `agent-first.md`): no new dependency. `AKitFoundation/AKitConfig.swift`
+holds `~/.akit/config.json`, the brain folder and the project folders the app and the command share;
+`Brain.root(env:)` (AKitBrain) reads its brain, and the command scans every project folder.
+
 ## Goal
 
 Today almost all logic is one Swift target, `AKitCore` (≈ 17,900 lines in 12 folders).

@@ -13,7 +13,7 @@ extension AKitCLI {
         + "[--keep-global] [--keep-own] [--yes], or akit move skill NAME --to-global [--from PROJECT[,PROJECT…]] [--mode auto|manual] [--yes]"
 
     static func move(_ args: inout Arguments, localOnly localOnlyText: String?, from: String?, yes: Bool, brainRoot: URL, env: HarnessEnvironment,
-                     cwd: URL, projectsRoot: URL, hostName: String, installedTargets: [String], hardware: String?,
+                     cwd: URL, projectsRoot: URL, projectRoots: [URL], hostName: String, installedTargets: [String], hardware: String?,
                      out: (String) -> Void, err: (String) -> Void, trash: @escaping (URL) throws -> URL?) async throws -> Int32 {
         let to = args.values("--to"), modeText = args.value("--mode")
         let keepGlobal = args.flag("--keep-global"), keepOwn = args.flag("--keep-own"), toGlobal = args.flag("--to-global")
@@ -27,7 +27,7 @@ extension AKitCLI {
         if toGlobal {
             guard kind == "skill", let name, to.isEmpty, !keepGlobal, !keepOwn, localOnlyText == nil else { throw Failure(message: moveUsage) }
             return try await moveToGlobal(name, from: from, mode: mode, yes: yes, brainRoot: brainRoot, env: env, cwd: cwd,
-                                          projectsRoot: projectsRoot, hostName: hostName, installedTargets: installedTargets,
+                                          projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, installedTargets: installedTargets,
                                           out: out, err: err, trash: trash)
         }
         guard kind == "skill", let name, !to.isEmpty, from == nil else { throw Failure(message: moveUsage) }
@@ -44,7 +44,7 @@ extension AKitCLI {
         let home = env.homeDirectory
         let machine = MachineProfile.load(home: home)
         if let problem = machine.problem { err("akit: \(problem)") }
-        let context = await skillContext(brainRoot: brain.root, env: env, projectsRoot: projectsRoot, hostName: hostName,
+        let context = await skillContext(brainRoot: brain.root, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName,
                                          installedTargets: installedTargets)
         let installed = context.installed, folders = context.projectFolders
         let recorded = Set(BrainRemove.savedAnswers(brain: brain, home: home).map(\.id))
@@ -89,13 +89,13 @@ extension AKitCLI {
 
     /// `akit move skill NAME --to-global`: the plan by place; `--yes` carries it out.
     static func moveToGlobal(_ name: String, from: String?, mode: LayerSkill.Mode?, yes: Bool, brainRoot: URL, env: HarnessEnvironment,
-                             cwd: URL, projectsRoot: URL, hostName: String, installedTargets: [String], out: (String) -> Void,
+                             cwd: URL, projectsRoot: URL, projectRoots: [URL], hostName: String, installedTargets: [String], out: (String) -> Void,
                              err: (String) -> Void, trash: @escaping (URL) throws -> URL?) async throws -> Int32 {
         guard let brain = Brain.load(from: brainRoot) else {
             throw Failure(message: "No brain repo at \(brainRoot.path). Move to Global goes through the brain; create one with akit init.")
         }
         if let problem = MachineProfile.load(home: env.homeDirectory).problem { err("akit: \(problem)") }
-        let context = await skillContext(brainRoot: brain.root, env: env, projectsRoot: projectsRoot, hostName: hostName,
+        let context = await skillContext(brainRoot: brain.root, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName,
                                          installedTargets: installedTargets)
         var ids: [String]?
         if let from {
@@ -183,12 +183,12 @@ extension AKitCLI {
     /// What a skill plan reads besides the brain: every skill the installed harnesses see, and the
     /// projects on this Mac by id (every project a harness or the projects folder knows, main
     /// checkouts first).
-    static func skillContext(brainRoot: URL, env: HarnessEnvironment, projectsRoot: URL, hostName: String,
+    static func skillContext(brainRoot: URL, env: HarnessEnvironment, projectsRoot: URL, projectRoots: [URL], hostName: String,
                              installedTargets: [String]) async -> SkillMove.Context {
         let home = env.homeDirectory
         let machine = MachineProfile.load(home: home)
         let installations = HarnessCatalog.detectAll(in: env)
-        let known = SkillScanner.projects(installations: installations, extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
+        let known = SkillScanner.projects(installations: installations, extraProjects: ProjectFinder.projects(inRoots: projectRoots), in: env)
         let installed = SkillScanner.scan(installations: installations, projects: known, in: env)
         var found: [String: [URL]] = [:]
         for folder in known { found[await ProjectRecords.projectID(for: folder, projectsRoot: projectsRoot, env: env), default: []].append(folder) }

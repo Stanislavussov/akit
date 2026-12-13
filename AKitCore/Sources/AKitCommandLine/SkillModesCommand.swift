@@ -99,7 +99,7 @@ extension AKitCLI {
     }
 
     static func skillModes(_ args: inout Arguments, json: Bool, yes: Bool, brainRoot: URL, env: HarnessEnvironment, cwd: URL,
-                           projectsRoot: URL, hostName: String, installedTargets: [String], out: (String) -> Void,
+                           projectsRoot: URL, projectRoots: [URL], hostName: String, installedTargets: [String], out: (String) -> Void,
                            trash: @escaping (URL) throws -> URL?) async throws -> Int32 {
         let reset = args.flag("--reset"), resetProject = args.flag("--reset-project"), global = args.flag("--global")
         let projectPath = args.value("--project")
@@ -109,7 +109,7 @@ extension AKitCLI {
         if global {
             guard let name, let word, !reset, !resetProject, projectPath == nil else { throw Failure(message: skillModeUsage) }
             if json { throw Failure(message: "--json doesn't go with --global.") }
-            return try await globalMode(name, word: word, yes: yes, brainRoot: brainRoot, env: env, projectsRoot: projectsRoot,
+            return try await globalMode(name, word: word, yes: yes, brainRoot: brainRoot, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots,
                                         hostName: hostName, installedTargets: installedTargets, out: out, trash: trash)
         }
         let folder = projectPath.map { resolve($0, cwd: cwd, env: env) } ?? cwd
@@ -237,13 +237,13 @@ extension AKitCLI {
 
     /// `--global`: the skill's own SKILL.md, through Model invocation (`SkillInvocation`).
     static func globalMode(_ name: String, word: String, yes: Bool, brainRoot: URL, env: HarnessEnvironment, projectsRoot: URL,
-                           hostName: String, installedTargets: [String], out: (String) -> Void,
+                           projectRoots: [URL], hostName: String, installedTargets: [String], out: (String) -> Void,
                            trash: @escaping (URL) throws -> URL?) async throws -> Int32 {
         if word == SkillMode.off.rawValue {
             throw Failure(message: "--global off isn't a skill mode: the skill's file has only Auto and Manual. To turn it off in Pi everywhere: akit skills set \(name) --harness pi --state off")
         }
         guard let mode = SkillMode(rawValue: word) else { throw Failure(message: "--global takes auto or manual.") }
-        let context = await skillContext(brainRoot: brainRoot, env: env, projectsRoot: projectsRoot, hostName: hostName,
+        let context = await skillContext(brainRoot: brainRoot, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName,
                                          installedTargets: installedTargets)
         let matches = context.installed.filter { $0.name == name && $0.scope == .global }
         guard let skill = matches.first else { throw Failure(message: "No skill of yours named \(name) (a global one: ~/.agents/skills, ~/.claude/skills, ~/.pi/agent/skills).") }

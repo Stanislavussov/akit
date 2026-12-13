@@ -784,7 +784,7 @@ extension RecommenderTests {
         try listedSessions(["tdd"], in: try database())
         let listed = try recommendations(await akit("recommend", "--details", "--json")).compactMap { $0["id"] as? String }
         let brain = try #require(Brain.load(from: brainRoot))
-        let loaded = try await Recommender.load(env: env, brain: brain, project: nil, projectsRoot: home.appending(path: "Projects"),
+        let loaded = try await Recommender.load(env: env, brain: brain, project: nil, projectsRoot: home.appending(path: "Projects"), projectRoots: [home.appending(path: "Projects")],
                                                 hostName: "TestMac.local", hardware: "test-hardware")
         #expect(!listed.isEmpty && loaded.report.recommendations.map(\.id) == listed)
         let patch = try #require(loaded.report.recommendations.first?.patch)
@@ -795,7 +795,7 @@ extension RecommenderTests {
         // Its skills table is `akit stats --details` of the same window.
         let stats = try #require(try JSONSerialization.jsonObject(with: Data(await akit("stats", "--details", "--days", "7", "--json").out.utf8))
                                  as? [String: Any])
-        let week = try await Recommender.load(env: env, brain: brain, project: nil, days: 7, projectsRoot: home.appending(path: "Projects"),
+        let week = try await Recommender.load(env: env, brain: brain, project: nil, days: 7, projectsRoot: home.appending(path: "Projects"), projectRoots: [home.appending(path: "Projects")],
                                               hostName: "TestMac.local", hardware: "test-hardware")
         #expect(week.stats.window.days == 7 && loaded.stats.window.days == InsightsStats.defaultDays)
         #expect(!week.stats.skills.isEmpty
@@ -808,7 +808,7 @@ extension RecommenderTests {
         #expect(loaded.changes.changes.map(\.anchor) == anchors, "\(changes)")
         // A mark is Mac-wide: a project's Changes show it next to that project's applies.
         try Spool.mark("Disabled a plugin", at: Date().addingTimeInterval(-60), home: home)
-        let scoped = try await Recommender.load(env: env, brain: brain, project: "home/testmac", projectsRoot: home.appending(path: "Projects"),
+        let scoped = try await Recommender.load(env: env, brain: brain, project: "home/testmac", projectsRoot: home.appending(path: "Projects"), projectRoots: [home.appending(path: "Projects")],
                                                 hostName: "TestMac.local", hardware: "test-hardware")
         #expect(scoped.changes.changes.contains { $0.anchor == "mark" && $0.note == "Disabled a plugin" }, "\(scoped.changes)")
         #expect(scoped.changes.changes.allSatisfy { $0.anchor == "mark" || $0.project == "home/testmac" })

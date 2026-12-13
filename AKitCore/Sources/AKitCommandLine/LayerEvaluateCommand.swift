@@ -117,7 +117,7 @@ extension AKitCLI {
         let environment = try labEnvironment(environmentText, env: env)
         let denied: [String]? = noDeny ? [] : denyText.map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
         if let denied, let problem = ControlSetup.deniedProblem(denied) { throw Failure(message: problem) }
-        let brainRoot = brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+        let brainRoot = try brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
         guard Brain.load(from: brainRoot) != nil else {
             throw Failure(message: "No brain repo at \(brainRoot.path). Create it in AKit (Brain → Create Brain Repo) or pass --brain.")
         }

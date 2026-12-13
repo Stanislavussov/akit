@@ -9,11 +9,11 @@ import Foundation
 /// action; `--yes` carries out the default ones.
 extension AKitCLI {
     static func removeEverywhere(_ name: String, library: Bool, yes: Bool, brainRoot: URL, env: HarnessEnvironment, projectsRoot: URL,
-                                 hostName: String, installedTargets: [String], out: (String) -> Void, err: (String) -> Void,
+                                 projectRoots: [URL], hostName: String, installedTargets: [String], out: (String) -> Void, err: (String) -> Void,
                                  trash: @escaping (URL) throws -> URL?) async throws -> Int32 {
         let brain = Brain.load(from: brainRoot)
         if let problem = MachineProfile.load(home: env.homeDirectory).problem { err("akit: \(problem)") }
-        let context = await skillContext(brainRoot: brainRoot, env: env, projectsRoot: projectsRoot, hostName: hostName,
+        let context = await skillContext(brainRoot: brainRoot, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName,
                                          installedTargets: installedTargets)
         var plan = SkillRemoval.plan(name: name, brain: brain, context: context)
         if library {

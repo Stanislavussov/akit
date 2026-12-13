@@ -270,7 +270,7 @@ extension AKitCLI {
                 throw Failure(message: "--layer makes its own setups (without \(layer), layer \(layer)); leave out --setups, --patch-file, --patch-text and --fix.")
             }
             guard harness == .claudeCode else { throw Failure(message: "Layer evals run Claude Code only for now; leave out --harness pi.") }
-            let brainRoot = brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+            let brainRoot = try brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
             return try await runLayerControl(layer, tasks: tasks, answerTexts: answerTexts, evalID: evalID, brainRoot: brainRoot, agent: agent,
                                              repeats: repeats, sanity: readOnly, environment: environment, keep: keep, noStart: noStart,
                                              maxCost: maxCost, options: options, env: env, projectsRoot: projectsRoot, out: out)

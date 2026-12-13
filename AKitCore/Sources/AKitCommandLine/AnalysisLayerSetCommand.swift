@@ -57,7 +57,7 @@ extension AKitCLI {
                 try args.finish()
                 if action == "add" {
                     // A set is a brain layer's: a typo would make a set no eval ever reads.
-                    let brainRoot = brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+                    let brainRoot = try brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
                     if let brain = Brain.load(from: brainRoot), !brain.layers.contains(where: { $0.name == layer }) {
                         throw Failure(message: "The brain has no layer \(layer) (\(brainRoot.path)).")
                     }
@@ -79,7 +79,7 @@ extension AKitCLI {
                 while let text = args.positional() { texts.append(text) }
                 try args.finish()
                 guard !texts.isEmpty else { throw Failure(message: "Which answer? akit analysis control layer-set \(layer) answer FIELD=VALUE.") }
-                let brainRoot = brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+                let brainRoot = try brainText.map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
                 guard let brain = Brain.load(from: brainRoot) else {
                     throw Failure(message: "No brain repo at \(brainRoot.path); the layer's fields come from it. Pass --brain.")
                 }

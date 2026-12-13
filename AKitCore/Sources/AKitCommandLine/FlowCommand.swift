@@ -80,7 +80,7 @@ extension AKitCLI {
         }
         let json = args.flag("--json")
         let project = resolve(args.value("--project") ?? ".", cwd: cwd, env: env)
-        let brainRoot = args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+        let brainRoot = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
         let command = args.positional()
         // agent-first.md: --json only where the output has a JSON form (schema is JSON already).
         try refuse([(json && command == "export", "--json")], command: "flow export")

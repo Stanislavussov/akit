@@ -5,12 +5,12 @@ import Foundation
 /// What `akit recommend` and the Insights screen share, so both show the same report.
 extension Recommender {
     /// The index, opened and brought up to date, with everything the rule needs besides it.
-    public static func prepare(env: HarnessEnvironment, brain: Brain?, project: String?, projectsRoot: URL, hostName: String,
-                               hardware: String?, run: CommandRunner? = nil) async throws -> (database: IndexDatabase, inputs: Inputs) {
+    public static func prepare(env: HarnessEnvironment, brain: Brain?, project: String?, projectsRoot: URL, projectRoots: [URL],
+                               hostName: String, hardware: String?, run: CommandRunner? = nil) async throws -> (database: IndexDatabase, inputs: Inputs) {
         let database = try IndexSchema.open(InsightsPaths(env: env).database)
         let imported = try await QuickImport.run(env: env, projectsRoot: projectsRoot, database: database)
         var inputs = try await inputs(env: env, database: database, brain: brain, project: project, projectsRoot: projectsRoot,
-                                      hostName: hostName, hardware: hardware, run: run)
+                                      projectRoots: projectRoots, hostName: hostName, hardware: hardware, run: run)
         inputs.stats.importNotes = imported.notes
         return (database, inputs)
     }
@@ -36,11 +36,11 @@ extension Recommender {
     /// its skill stats over the last `days`, or over `range` when set (recommendations keep the rule's own window).
     public static func load(env: HarnessEnvironment, brain: Brain?, project: String?, days: Int = InsightsStats.defaultDays,
                             range: DayRange? = nil,
-                            projectsRoot: URL, projectFolder: URL? = nil,
+                            projectsRoot: URL, projectRoots: [URL], projectFolder: URL? = nil,
                             hostName: String = HostName.current,
                             hardware: String? = MachineProfile.currentHardwareHash(), run: CommandRunner? = nil) async throws -> Loaded {
         let (database, inputs) = try await prepare(env: env, brain: brain, project: project, projectsRoot: projectsRoot,
-                                                   hostName: hostName, hardware: hardware, run: run)
+                                                   projectRoots: projectRoots, hostName: hostName, hardware: hardware, run: run)
         let options = Options(project: project, top: nil)
         // First: it saves the k the anchors give, which the reports below then use.
         let changes = try BeforeAfter.report(database, env: env, descriptions: inputs.stats.descriptions, project: project)

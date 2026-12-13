@@ -313,7 +313,8 @@ extension AKitCLI {
             return 0
         case "init":
             let world = args.value("--world")
-            let brain = args.value("--brain").map { resolve($0, cwd: cwd, env: env) }
+            // The base is refused inside the brain the app and the command use, not only the default one.
+            let brain = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
             try args.finish()
             if json { throw Failure(message: "--json doesn't go with akit kb init.") }
             if world != nil, baseOption != nil { throw Failure(message: "Use --world NAME or --base PATH, not both.") }
@@ -371,7 +372,7 @@ extension AKitCLI {
             }
             return 0
         case "lint":
-            let brain = args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+            let brain = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
             try args.finish()
             guard let base = try await chosen() else { return noBase(json: json, out: out) }
             let projects = KnowledgeLint.Projects.find(home: env.homeDirectory, projectsRoot: projectsRoot, brainRoot: brain)
@@ -506,7 +507,7 @@ extension AKitCLI {
             return 0
         case "pi-template":
             let yes = args.flag("--yes")
-            let root = args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+            let root = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
             try args.finish()
             guard let brain = Brain.load(from: root) else {
                 throw Failure(message: "No brain at \(FileWalk.tilde(root, home: env.homeDirectory)). Create one first: akit init")
@@ -650,7 +651,8 @@ extension AKitCLI {
             try args.finish()
             guard let base = try await chosen() else { return noBase(json: json, out: out) }
             let answer: KnowledgeIndex.ShowAnswer
-            do { answer = try KnowledgeIndex(base: base).show(name, section: section, maxTokens: maxTokens, local: local(env: env, projectsRoot: projectsRoot)) } catch {
+            let systems = try local(env: env, projectsRoot: projectsRoot)
+            do { answer = try KnowledgeIndex(base: base).show(name, section: section, maxTokens: maxTokens, local: systems) } catch {
                 throw Failure(message: error.message)
             }
             if json {
@@ -685,8 +687,8 @@ extension AKitCLI {
     }
 
     /// Where the notes' systems are on this Mac (K27): the projects lint knows, found once per command.
-    private static func local(env: HarnessEnvironment, projectsRoot: URL) -> KnowledgeLocal {
-        let projects = KnowledgeLint.Projects.find(home: env.homeDirectory, projectsRoot: projectsRoot, brainRoot: Brain.defaultRoot(home: env.homeDirectory))
+    private static func local(env: HarnessEnvironment, projectsRoot: URL) throws -> KnowledgeLocal {
+        let projects = KnowledgeLint.Projects.find(home: env.homeDirectory, projectsRoot: projectsRoot, brainRoot: try Brain.root(env: env))
         return KnowledgeLocal(projects: projects, home: env.homeDirectory)
     }
 
@@ -744,7 +746,8 @@ extension AKitCLI {
         case "context":
             let focus = await base.focus(folder: folder, env: env, projectsRoot: projectsRoot)
             let answer: KnowledgeIndex.ContextAnswer
-            do { answer = try index.context(focus: focus.choice.area, maxTokens: maxTokens, local: local(env: env, projectsRoot: projectsRoot)) } catch {
+            let systems = try local(env: env, projectsRoot: projectsRoot)
+            do { answer = try index.context(focus: focus.choice.area, maxTokens: maxTokens, local: systems) } catch {
                 throw Failure(message: error.message)
             }
             if json {
@@ -791,7 +794,7 @@ extension AKitCLI {
                                       out: (String) -> Void) async throws -> Int32 {
         let home = env.homeDirectory
         let set = args.value("--set"), move = args.value("--move"), reset = args.flag("--reset")
-        let brain = args.value("--brain").map { resolve($0, cwd: cwd, env: env) }
+        let brain = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
         let world = args.positional() ?? MachineProfile.load(home: home).kind.rawValue
         try args.finish()
         if [set != nil, move != nil, reset].filter(\.self).count > 1 { throw Failure(message: "Use one of --set PATH, --move PATH and --reset.") }

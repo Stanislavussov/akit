@@ -15,7 +15,7 @@ extension AKitCLI {
         + " | akit mcp login NAME --harness claude|pi [--project PATH] [--yes]"
         + " | akit mcp connectors on|off [--yes] | akit mcp check [NAME] [--harness claude|pi] [--project PATH] | akit mcp approve NAME --project PATH [--yes]"
 
-    static func mcp(_ args: inout Arguments, yes: Bool, json: Bool, includeUnmanaged: Bool, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
+    static func mcp(_ args: inout Arguments, yes: Bool, json: Bool, includeUnmanaged: Bool, env: HarnessEnvironment, cwd: URL, projectRoots: [URL],
                     secrets: any SecretStore, out: (String) -> Void, err: (String) -> Void) async throws -> Int32 {
         let subcommand = args.positional()
         let harnessName = args.value("--harness"), offMode = args.value("--off"), turnOn = args.flag("--on")
@@ -25,7 +25,7 @@ extension AKitCLI {
         try args.finish()
         if json, subcommand != "state" { throw Failure(message: "--json goes only with akit mcp state.") }
         let installations = HarnessCatalog.detectAll(in: env)
-        let projects = SkillScanner.projects(installations: installations, extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
+        let projects = SkillScanner.projects(installations: installations, extraProjects: ProjectFinder.projects(inRoots: projectRoots), in: env)
             + projectPaths.map { resolve($0, cwd: cwd, env: env) }
         let servers = MCPScanner.scan(installations: installations, projects: projects, in: env).servers
             .filter { server in MCPSwitches.harnesses.contains { server.usedBy.contains($0) } }
