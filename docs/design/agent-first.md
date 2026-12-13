@@ -3,8 +3,10 @@
 Status: 2026-12-13, planned with the user; the user accepted this doc and decisions AF1–AF7 the
 same day (all recommended options; AF5's reading for the existing `lab policy allow` and `limit`
 is still open). Steps 0, 1 and 2 built 2026-12-13. The boundary between AKit and the harness and
-AF8–AF10 accepted the same day; of step 4.2, `akit import skills`, `akit layer new` and `akit layer
-skill add` built first (AF7 as changed). Steps 3–5 are not started otherwise. The parity table was
+AF8–AF12 accepted the same day (AF9 and AF10 revised the same evening: the source stays where
+the harness reads it); `akit import skills`, `akit layer new` and `akit layer skill add` were built
+ahead of step 3 on a branch and wait for the Brain screen's fate. Next: the Skills screen shrinks
+(AF11), then code review takes its roles from `.agents` (AF12). Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -49,6 +51,10 @@ So "agent-first" means one path, not an agent behind every click (see [Not doing
    (hidden `.spaces.json` and `notebook/.tabs.json` too) and reads them again within 2 s.
 6. **One base config.** The app and the command find the same brain and the same project folders
    in one file, `~/.akit/config.json` (AF1).
+7. **Simple and minimal, run from any harness.** AKit stays simple, so it is clear how it works
+   (the user, 2026-12-13). Everything is done from any harness (Claude Code, Pi or another)
+   through `akit` and its skills; the app is for looking, with simple switches. Removing or merging
+   a screen, setting or option is preferred to adding one, and nothing is added without a need.
 
 Guardrails, which the rules don't override:
 
@@ -73,9 +79,10 @@ checked in order; the first that fits decides.
    are edited as code, with their own tests and git; AKit doesn't write them. The exception is
    AKit's own integration code (`akit-record.ts`, `akit-flow`, `akit-skill-modes.ts`), which AKit
    installs and removes.
-3. **Text for agents that the user writes has its source in the brain.** Skills, the shared
-   instructions and their references. AKit lays them out into harnesses and projects with `plan` →
-   `apply`; an edit to a copy in a harness's file is a mistake, the next apply reverts it.
+3. **Text for agents that the user writes lives where the harness reads it.** Skills in
+   `~/.agents/skills` or a project's `.agents/skills`, the shared instructions in
+   `~/.agents/AGENTS.md`, under git. AKit doesn't copy or render them: it lists them and switches
+   them (rule 4), and an agent edits them in place.
 4. **What is on where is set in one place, AKit.** Skills on or off and auto or manual, MCP servers
    on or off, Pi packages, for the user's own content and for others'. AKit writes them in the
    harness's format, with a preview and a backup. Others' content (skills.sh, what Herdr or a plugin
@@ -87,23 +94,22 @@ AKit's own data (knowledge bases, notebook, review, lab, flows, Meetings, `confi
 AKit's. MCP server definitions stay in the harness's file by rule 1 (they hold env); AKit edits and
 switches them.
 
-What the boundary moves, with what was found on 2026-12-13:
+What the boundary changes (2026-12-13):
 
-- **The shared instructions** (AF9): `~/.agents/AGENTS.md`, linked today as `~/AGENTS.md` and
-  `~/.claude/CLAUDE.md`, and its references become the core layer's text, which AKit writes as its
-  block (`GlobalInstructions`; `akit instructions global` says "core has no text yet"). The links
-  must become plain files first: AKit writes a block at a file's real path, so the block would land
-  in the source itself and, through `~/.pi/agent/AGENTS.md` → `~/.agents/local/work.md`, in the
-  work rules. Unchecked: whether Pi also reads `~/AGENTS.md` (the core text would come twice), and
-  whether a layer can lay out files other than skills (the references).
-- **The user's own skills** (AF10): 29 skills in `~/.agents/skills` are not in the brain; 8 have a
-  skills.sh lock entry and stay (rule 4). The other 21 go into the brain after each one's origin is
-  checked (`herdr-gpui-browser` is a plain folder in `~/.claude/skills` too, probably Herdr's):
-  shared ones into `core`, work ones into a new `work` layer that only this Mac's home takes.
-  `apply --home --include-unmanaged` then takes the folders over, with a backup.
-- **Claude Code's global skills** (rule 4): the home renders for Pi only, and Claude sees 8 skills
-  through links made by hand in `~/.claude/skills`. A `claude` target for the home replaces them.
-  Unchecked: what the home render does with `~/.claude/skills`.
+- **The Skills screen** (AF11) shows the skills of `.agents` (`~/.agents/skills` and the projects'
+  `.agents/skills`) and switches each between Auto and Manual (`SkillInvocation`); skills.sh
+  becomes a tab of it, not a sidebar item. Its other actions leave the screen (Edit, Show and
+  Import in the brain, Move to Project or Global, Move to Trash, Port to Pi, Remove Everywhere,
+  Resolve Duplicate, Mode Here and its Pi extension, all global skills Auto or Manual, the Claude
+  and Pi switches); their commands stay. Skills of Claude plugins, claude.ai and Pi packages, and
+  real folders in `~/.claude/skills`, are not listed; `akit skills state` still shows them.
+- **Code review** (AF12) takes its roles (`review-*` skills) and the skills they link from
+  `.agents` instead of the brain's `layers/review`. Open: where the scenarios and `review.yaml`
+  go.
+- **The brain's layers and render** (the home's `core`, the one project `col-fe`), the Brain
+  screen, Flows' rendering, layer evals and how `/akit` and `/akit-context` are installed are
+  decided in the review of the other modules; until then they work as before. The shared
+  instructions stay `~/.agents/AGENTS.md`, linked into the harnesses (AF9).
 
 ## Kinds of state
 
@@ -145,16 +151,18 @@ Accepted by the user on 2026-12-13 (the recommended option of each).
   raising the monthly limit (or `none`) person-only; until the user decides, they stay as built.
 - **AF6. Consents** of Ask AKit and Ask Pi get no command.
 - **AF7. Order:** steps 0 → 1 → 2 → 3 → 4 → 5; inside step 4, MCP, layers and Instructions first.
-  Changed 2026-12-13 by AF8–AF10: the commands the move needs come before step 3 (`akit import
-  skills`, `akit layer new`, `akit layer skill add`, from step 4.2), then the move, then step 3.
+  Changed 2026-12-13: AF11 and AF12 come before step 3.
 
 Accepted on 2026-12-13, with the [boundary](#boundary-akit-and-the-harness):
 
 - **AF8. Boundary:** the harness runs, AKit lays out and shows; the five rules of the boundary.
-- **AF9. Shared instructions** have their source in the brain's core layer, not in a file linked
-  into the harnesses by hand.
-- **AF10. The user's own skills** have their source in the brain; work skills go into a separate
-  `work` layer that only this Mac's home takes.
+- **AF9. Shared instructions** stay in `~/.agents/AGENTS.md`, linked into the harnesses; not moved
+  into the brain (revised the same day; the first answer was the brain's core layer).
+- **AF10. The user's own skills** stay in `~/.agents/skills`, not in the brain; no `work` layer
+  (revised the same day).
+- **AF11. The Skills screen** lists the skills of `.agents` and switches Auto or Manual; skills.sh
+  is a tab of it; the other actions leave the screen, their commands stay.
+- **AF12. Code review** takes its roles and the skills they link from `.agents`.
 
 ## Parity table
 
