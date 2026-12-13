@@ -121,12 +121,13 @@ final class KnowledgeSpaceOrderTests {
         #expect(base.areas().map(\.name) == ["payments"])
     }
 
-    @Test func theFileIsNoSpaceNoteOrWatchedChange() async throws {
+    /// No space or note; the watcher follows it like kb.yaml (agent-first.md, step 2).
+    @Test func theFileIsNoSpaceOrNoteButAWatchedChange() async throws {
         let base = try await base(["payments"])
         try await base.reorder(spaces: ["payments"], env: env)
         #expect(base.areas().map(\.name) == ["payments"])
         #expect(try base.notes().isEmpty)
-        #expect(WatchFilter.classify(".spaces.json") == .ignore)
+        #expect(WatchFilter.classify(".spaces.json") == .baseConfig(".spaces.json"))
         #expect(KnowledgeLint.run(base, projects: .init(), home: home).allSatisfy { !$0.file.contains("spaces") })
     }
 }

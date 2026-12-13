@@ -46,6 +46,10 @@ public enum WatchFilter {
         if path == KnowledgeSeed.markerName { return .other(path) }
         // The check model's hidden marks of a proposal (5.2) refresh the Inbox like the proposal.
         if top == "inbox", parts.count == 2, parts[1].hasPrefix("."), parts[1].hasSuffix(".check.json") { return .inbox(path) }
+        // AKit's own hidden orders, followed when they change outside (a hand edit, an agent, a pull;
+        // agent-first.md, step 2): the spaces like kb.yaml, the tabs like a tab.
+        if path == KnowledgeBase.spaceOrderName { return .baseConfig(path) }
+        if path == "\(KnowledgeNotebook.folderName)/\(KnowledgeNotebook.orderName)" { return .notebook(path) }
         if parts.contains(where: { $0.hasPrefix(".") }) { return .ignore }
         if isAtomicSaveFile(path) { return .ignore }
         switch top {

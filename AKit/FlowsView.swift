@@ -74,6 +74,7 @@ struct FlowsView: View {
         }
         // Back from the terminal: a flow `akit flow …` changed is read again, unless it has edits here.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in followDisk() }
+        .onChange(of: model.lastScan) { followDisk() }
         .sheet(item: $applying) { ProjectSetupSheet(initialProject: $0.project, forHome: $0.project == nil) }
     }
 

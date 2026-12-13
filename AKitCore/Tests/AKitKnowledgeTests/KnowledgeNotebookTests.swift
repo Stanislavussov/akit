@@ -152,7 +152,9 @@ final class KnowledgeNotebookTests {
 
     @Test func theWatcherQueuesNotebookEditsWithoutReindexing() {
         #expect(WatchFilter.classify("notebook/Inbox.md") == .notebook("notebook/Inbox.md"))
-        #expect(WatchFilter.classify("notebook/.tabs.json") == .ignore)
+        #expect(WatchFilter.classify("notebook/.tabs.json") == .notebook("notebook/.tabs.json"))
+        #expect(WatchFilter.classify(".spaces.json") == .baseConfig(".spaces.json"))
+        #expect(WatchFilter.classify("notebook/.other.json") == .ignore && WatchFilter.classify("areas/.spaces.json") == .ignore)
         let batch = WatchFilter.batch(["notebook/Inbox.md", "notebook/assets/a.png"], own: ["notebook/assets/a.png": "h"]) { $0.hasSuffix("png") ? "h" : "x" }
         #expect(batch.notebook && !batch.reindex)
         #expect(batch.enqueue == ["notebook/Inbox.md"] && batch.outside == ["notebook/Inbox.md"])

@@ -2,7 +2,7 @@
 
 Status: 2026-12-13, planned with the user; the user accepted this doc and decisions AF1–AF7 the
 same day (all recommended options; AF5's reading for the existing `lab policy allow` and `limit`
-is still open). Steps 0 and 1 built 2026-12-13. Steps 2–5 are not started. The parity table was
+is still open). Steps 0, 1 and 2 built 2026-12-13. Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -345,6 +345,17 @@ this doc and `README.md` say so.
 | 3 | Preferences out of UserDefaults: `LabSettings.models` (AF2) with a one-time move of the old keys; `akit models`; the feature commands take their defaults from it; the screens read and write it; Agent Reports' sections, the skills.sh folder | a search for `@AppStorage` and `UserDefaults` finds only view state and consents |
 | 4 | Commands for UI-only operations, in this order: 4.1 MCP, 4.2 layers and import, 4.3 project answers, 4.4 Instructions, 4.5 Flows, 4.6 skills, 4.7 skills.sh, Usage, Catalog, harnesses (new `AKitCommandLine` dependencies: the user's approval first), 4.8 Activity, 4.9 Knowledge, Notebook, Work Log, Todo, 4.10 Review, 4.11 Meetings (AF3) | no `missing` row in the parity table for the step; each command has a test on a temporary home and calls the core function the app calls |
 | 5 | Parity guarded: a test that every `built` row's command is in the help; the preview sheets show the equivalent `akit … --yes` with a copy button (only with wording the user approved) | the test passes; the copied command gives the same diff |
+
+Step 2 as built (2026-12-13). The watcher also takes `~/.agents/skills`, `~/.claude/skills` and
+the Meetings settings file. In `~/.akit` it skips, besides `index/` and `lab/`, the folders that
+have their own watcher or change all the time (`cache/`, `backups/`, `local/knowledge/`,
+`local/flows/`, `local/review/runs` and `repos`, `local/insights/`), but keeps `lab/settings.json`,
+`lab/evals/verdicts/` and `local/knowledge/bases.json`; Pi's folder counts only for what its scan
+reads, never `sessions/`, packages or sign-ins. Return to the app rescans when the last scan is
+over 10 s old. New Skill… needed nothing: it checks the folder on every keystroke. Not followed
+yet: the Knowledge screen's list of bases, Error Analysis edits made by `akit analysis`, a review
+run `akit review` started while the Review screen is open (its runs folder is skipped; the list
+follows the next scan), skills written straight into a project's `.agents/skills`.
 
 ## How a new feature complies
 

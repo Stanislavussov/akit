@@ -43,7 +43,8 @@ struct SkillModeHereControl: View {
                 Text("Mode Here").foregroundStyle(.secondary).gridColumnAlignment(.trailing)
                 VStack(alignment: .leading, spacing: 4) { content }
             }
-            .task(id: "\(skill.id)|\(folder?.path ?? "")") { await reload() }
+            // A scan after an outside change (`akit skills mode`) reads the modes again (agent-first.md, step 2).
+            .task(id: "\(skill.id)|\(folder?.path ?? "")|\(model.lastScan?.timeIntervalSince1970 ?? 0)") { await reload() }
             .sheet(item: $installing) { plan in
                 SkillModesInstallSheet(plan: plan) { Task { await reload() } }
             }

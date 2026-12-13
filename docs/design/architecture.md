@@ -121,7 +121,9 @@ by `tools/gen-skill-modes-extension.sh`); Doctor reads them for its Skill modes 
 
 2026-12-13 (agent-first step 1, `agent-first.md`): no new dependency. `AKitFoundation/AKitConfig.swift`
 holds `~/.akit/config.json`, the brain folder and the project folders the app and the command share;
-`Brain.root(env:)` (AKitBrain) reads its brain, and the command scans every project folder.
+`Brain.root(env:)` (AKitBrain) reads its brain, and the command scans every project folder. Step 2:
+`AKitHarnesses/SetupWatch.swift` says which changed paths rescan the app (its FSEvents stream is
+`AKit/SetupWatcher.swift`); no new dependency.
 
 ## Goal
 

@@ -9,6 +9,7 @@ import SwiftUI
 /// ones, the ones with a base, and this Mac's kind) with Choose…, Move Base…, Show in Finder and
 /// Reset to Default. A refusal shows under its row.
 struct KnowledgeSettingsSection: View {
+    @Environment(AppModel.self) private var model
     /// The brain folder chosen in Settings: a base is never inside it.
     let brainPath: String
 
@@ -93,6 +94,8 @@ struct KnowledgeSettingsSection: View {
                 .foregroundStyle(.secondary)
         }
         .onAppear(perform: refresh)
+        // `akit kb path` changed a base's folder (agent-first.md, step 2).
+        .onChange(of: model.lastScan) { if working == nil { refresh() } }
     }
 
     private func status(_ row: Row) -> String {

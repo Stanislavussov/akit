@@ -158,6 +158,8 @@ struct ReviewView: View {
             .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
         }
         .task { model.reload(select: DebugSnapshot.options?.select) }
+        // A review or config an agent changed through `akit review` (agent-first.md, step 2); not while one runs.
+        .onChange(of: app.lastScan) { if !model.isBusy { model.reload() } }
     }
 
     private var list: some View {

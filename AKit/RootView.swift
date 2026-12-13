@@ -299,7 +299,15 @@ struct RootView: View {
         .task { if DebugSnapshot.options == nil { await update.watch() } else { await update.check() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await update.checkSoon() }
+            // agent-first.md, step 2: what the watcher missed (the Mac slept, a stream failed) shows on return.
+            if DebugSnapshot.options == nil, model.lastScan.map({ Date.now.timeIntervalSince($0) > 10 }) ?? false {
+                Task { await model.followDisk() }
+            }
         }
+        // Agent changes: a rescan about a second after the setup's files change.
+        .task { model.watchSetup() }
+        // Meetings' settings changed outside (its recorder, a hand edit): the screen reads them again.
+        .onChange(of: model.lastScan) { MeetingsScreen.shared.reloadSettings() }
         // Lab runs start and end outside AKit: keep the badge and the queue current.
         .task { if DebugSnapshot.options == nil { await model.watchLab() } else { await model.reloadLab() } }
         // Attention: runs, reviews and checks end outside AKit; its badge stays current.

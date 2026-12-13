@@ -159,10 +159,16 @@ final class AppModel {
         didSet {
             let brain = brainPath == Self.defaultBrainPath ? nil : brainPath
             saveConfig { $0.brain = brain }
+            // The watched folders follow the brain.
+            if setupWatcher != nil { watchSetup() }
         }
     }
     /// Set when `~/.akit/config.json` can't be read or written; Settings shows it.
     private(set) var configError: String?
+    /// Config writes this app queued; `followDisk` drops a read a newer change here outdates.
+    private var configWrites = 0
+    /// Rescans about a second after the setup's files change (agent-first.md, step 2).
+    private var setupWatcher: SetupWatcher?
     var brainRoot: URL { HarnessEnvironment.current.expand(brainPath) }
     /// The brain repo from the last scan; nil when there is no folder at `brainPath`.
     private(set) var brain: Brain?
@@ -926,6 +932,7 @@ final class AppModel {
     /// never falls back to a stale one. Snapshots never write this Mac's settings.
     private func saveConfig(_ change: @escaping @Sendable (inout AKitConfig) -> Void) {
         guard DebugSnapshot.options == nil else { return }
+        configWrites += 1
         let env = HarnessEnvironment.current, oldKeys = [Self.projectRootsKey, Self.brainPathKey]
         Self.configQueue.async {
             var failure: String?
@@ -937,6 +944,41 @@ final class AppModel {
             }
             Task { @MainActor [weak self] in self?.configError = failure }
         }
+    }
+
+    /// Starts watching what the scan reads, again when the brain moves. Snapshots never watch.
+    func watchSetup() {
+        guard DebugSnapshot.options == nil else { return }
+        let watch = SetupWatch(env: .current, brain: brainRoot)
+        guard setupWatcher?.watch != watch else { return }
+        setupWatcher = SetupWatcher(watch: watch) { [weak self] in
+            Task { await self?.followDisk() }
+        }
+    }
+
+    /// Follows a change made outside the app (an agent's `akit config`, `akit apply`, a harness
+    /// setting): the config's brain and project folders, then a rescan.
+    func followDisk() async {
+        let env = HarnessEnvironment.current, written = configWrites
+        // Queued after this app's own writes, so it never reads a value about to be replaced.
+        let loaded: Result<AKitConfig, any Error> = await withCheckedContinuation { done in
+            Self.configQueue.async { done.resume(returning: Result { try AKitConfig.load(env: env) }) }
+        }
+        if written == configWrites {
+            switch loaded {
+            case .success(let config):
+                configError = nil
+                let defaults = UserDefaults.standard
+                let roots = config.projectRoots.flatMap { $0.isEmpty ? nil : $0 }
+                    ?? defaults.stringArray(forKey: Self.projectRootsKey) ?? ProjectFinder.defaultRoots
+                if roots != projectRoots { projectRoots = roots }
+                let brain = config.brain ?? defaults.string(forKey: Self.brainPathKey) ?? Self.defaultBrainPath
+                if brain != brainPath { brainPath = brain }
+            case .failure(let error):
+                configError = error.localizedDescription
+            }
+        }
+        await refresh()
     }
 
     /// Re-detect harnesses, their versions and skills. Files are only read.

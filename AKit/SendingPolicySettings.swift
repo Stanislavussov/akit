@@ -130,6 +130,11 @@ struct SendingPolicySections: View {
         .onChange(of: hostsText) { lab.scrub.hosts = Self.lines(hostsText) }
         .onChange(of: extraText) { lab.scrub.extra = Self.lines(extraText) }
         .onChange(of: limitText) { if let limit = parsedLimit { lab.monthlyLimit = limit } }
+        .onChange(of: lab) {
+            let typed = Self.lines(hostsText) == lab.scrub.hosts && Self.lines(extraText) == lab.scrub.extra
+                && parsedLimit == .some(lab.monthlyLimit)
+            if !typed { fillTexts() }
+        }
         .task {
             let env = HarnessEnvironment.current
             monthCost = await Task.detached { SendLog.monthCost(SendLog.records(env: env)) }.value

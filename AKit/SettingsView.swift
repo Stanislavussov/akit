@@ -102,6 +102,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             .onAppear { machineName = model.machine.name ?? "" }
+            .onChange(of: model.machine) { machineName = model.machine.name ?? "" }
             .confirmationDialog("Make this a personal Mac?", isPresented: $confirmPersonal) {
                 Button("Make Personal", role: .destructive) { saveMachine(kind: .personal) }
             } message: {
@@ -186,6 +187,11 @@ struct SettingsView: View {
             .onAppear { lab = LabSettings.load(env: .current) }
             // A review sheet added a Pi account or a destination.
             .onReceive(NotificationCenter.default.publisher(for: .labSettingsSaved)) { _ in lab = LabSettings.load(env: .current) }
+            // An agent's `akit lab settings`, `akit lab policy`, `akit config set backup` (agent-first.md, step 2).
+            .onChange(of: model.lastScan) {
+                lab = LabSettings.load(env: .current)
+                backupOn = BrainBackup.isEnabled(home: HarnessEnvironment.current.homeDirectory)
+            }
             .onChange(of: lab) { old, new in
                 do {
                     let saved = try LabSettings.update(env: .current) { $0.apply(from: old, to: new) }
