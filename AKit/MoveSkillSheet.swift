@@ -2,6 +2,7 @@ import AKitBrain
 import AKitFoundation
 import AKitInsights
 import AKitProjectSetup
+import AKitSkills
 import AppKit
 import SwiftUI
 
@@ -15,6 +16,12 @@ struct MoveSkillSheet: View {
     let name: String
     /// Tick only this project (Insights' "Only used in …"); nil: every project that called the skill.
     var preselected: String? = nil
+
+    /// The name the brain knows the skill by: the brain skill a copy was rendered from, else its folder.
+    static func moveName(_ skill: Skill, link: BrainLink?) -> String {
+        if case .rendered(let name, _, _) = link { return name }
+        return skill.folder.lastPathComponent
+    }
 
     private enum Page { case choose, check, preview, done }
 

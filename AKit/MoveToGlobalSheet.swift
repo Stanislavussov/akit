@@ -224,3 +224,10 @@ struct MoveToGlobalSheet: View {
         }
     }
 }
+
+/// A project's skill for Move to Global… (the Brain screen).
+struct GlobalRequest: Identifiable {
+    let name: String
+    let project: String
+    var id: String { name + "|" + project }
+}

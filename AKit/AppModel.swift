@@ -30,8 +30,6 @@ final class AppModel {
     private(set) var piPackages: [PiPackage] = []
     /// What reading them left out (repeated entries, limits), for the Overview.
     private(set) var piPackageNotes: [String] = []
-    /// Per project path: ids of global Pi package skills a session there doesn't load.
-    private(set) var piHiddenSkills: [String: Set<String>] = [:]
     /// Each skill's switch per harness (Claude Code's skillOverrides, Pi's skills entries).
     private(set) var skillStates: [Skill.ID: [HarnessID: SkillSwitchReading]] = [:]
     /// A skill switch change shown in its sheet until Apply or Cancel.
@@ -41,8 +39,6 @@ final class AppModel {
     /// A model invocation change (Auto / Manual) waiting in its sheet, and why one couldn't be planned.
     var skillInvocationRequest: SkillInvocationRequest?
     var skillInvocationError: String?
-    /// Every global skill Manual (or Auto) at once, waiting in its sheet.
-    var globalInvocationRequest: GlobalInvocationRequest?
     /// Saved conversations of all installed harnesses, newest first.
     private(set) var sessions: [SessionSummary] = []
     /// Flow step sessions of the projects (tag `flow`): listed in Sessions behind the Flow Steps
@@ -86,11 +82,8 @@ final class AppModel {
     var revealSkill: Skill.ID?
     /// A session the Sessions screen should select and scroll to (Insights → Stuck Loops → Show).
     var revealSession: SessionReveal?
-    /// Which skills the Skills screen lists: all, only global ones, or what one project sees.
-    var skillsFilter: SkillsFilter = .initial
-    /// Skills screen: only skills this harness sees (`HarnessID.rawValue`); nil = every harness.
-    var skillsHarness: String? = DebugSnapshot.options?.harness
-    /// MCP screen filters, same meaning as the Skills ones.
+    /// MCP screen filters: all servers, only global ones, or what one project sees; only servers
+    /// this harness uses (`HarnessID.rawValue`), nil = every harness.
     var mcpFilter: SkillsFilter = .initial
     var mcpHarness: String? = DebugSnapshot.options?.harness
 
@@ -124,20 +117,9 @@ final class AppModel {
         section = .analysis
     }
 
-    /// Opens the Brain screen on this brain skill.
-    func showBrainSkill(_ name: String) {
-        revealBrainSkill = name
-        section = .brain
-    }
-
     /// Opens the Skills screen on the skill in this folder.
     func showSkill(inFolder folder: URL) {
         guard let skill = skill(inFolder: folder) else { return }
-        if case .project(let url) = skill.scope {
-            skillsFilter = .project(url)
-        } else if skillsFilter == .global, skill.scope != .global {
-            skillsFilter = .all
-        }
         revealSkill = skill.id
         section = .skills
     }
@@ -235,20 +217,6 @@ final class AppModel {
     func importIntoBrain(_ plan: BrainImport.Plan, names: [String]) async throws {
         defer { Task { await refresh() } }
         try await BrainImport.apply(plan, importing: names, env: .current)
-    }
-
-    /// Where AKit's own skills (/akit, /akit-context) stand in the brain. Only reads.
-    func builtInSkillsPlan() async -> BuiltInSkills.Plan? {
-        guard let root = brain?.root else { return nil }
-        return await Task.detached { try? BuiltInSkills.plan(brain: root) }.value
-    }
-
-    /// Adds the chosen AKit skills to core or updates their copies (one brain commit), then rescans.
-    func applyBuiltInSkills(_ plan: BuiltInSkills.Plan, names: [String], modes: [String: LayerSkill.Mode]) async throws {
-        defer { Task { await refresh() } }
-        try await oneLayerEditAtATime { _ in
-            try await BuiltInSkills.apply(plan, names: names, modes: modes, env: .current)
-        }
     }
 
     /// Adds a layer to the brain from the New Layer form and commits it, then rescans.
@@ -1049,42 +1017,6 @@ final class AppModel {
         }
     }
 
-    /// Plans making every global skill Manual or Auto (`SkillInvocation.planAll`, only reads) and
-    /// opens its sheet, or the alert when nothing would change.
-    func requestGlobalInvocation(manual: Bool) {
-        let env = HarnessEnvironment.current, brain = brain, links = brainLinks
-        let candidates = SkillInvocation.globalCandidates(skills, manual: manual)
-        guard !candidates.isEmpty else {
-            skillInvocationError = "Every global skill is already \(SkillInvocationText.title(manual: manual)); there is nothing to change."
-            return
-        }
-        let context = SkillMove.Context(env: env, store: projectStore, homeID: ProjectRecords.homeID(machineName: machine.homeName),
-                                        installed: skills, targets: installedTargets, projectFolders: brainProjectFolders,
-                                        piAgentDirSetting: env.variables["PI_CODING_AGENT_DIR"], rememberPiAgentDir: true)
-        Task {
-            let plan = await Task.detached {
-                SkillInvocation.planAll(candidates, links: links, manual: manual, brain: brain, context: context)
-            }.value
-            globalInvocationRequest = GlobalInvocationRequest(plan: plan)
-        }
-    }
-
-    /// Carries out the planned change of many skills, then rescans. With rendered copies: in line
-    /// with the Brain screen's layer edits, holding the home folder's worktree sync.
-    func applyGlobalInvocation(_ plan: SkillInvocation.BulkPlan) async throws {
-        defer { Task { await refresh() } }
-        let env = HarnessEnvironment.current
-        guard !plan.holds.isEmpty || !plan.layers.isEmpty else {
-            _ = try await SkillInvocation.applyAll(plan, brain: brain, env: env)
-            return
-        }
-        try await oneLayerEditAtATime { [self] brain in
-            _ = try await holdingWorktrees(all: Set(plan.holds)) {
-                try await SkillInvocation.applyAll(plan, brain: brain, env: env)
-            }
-        }
-    }
-
     /// Carries out a planned model invocation change (backup first; refused if a file changed),
     /// then rescans. A rendered copy: one layer edit at a time, holding the home folder's worktree sync.
     func applySkillInvocation(_ plan: SkillInvocation.Plan) async throws {
@@ -1418,7 +1350,6 @@ final class AppModel {
         assign(\.skillStates, states)
         assign(\.piPackages, pi.listing.packages)
         assign(\.piPackageNotes, pi.listing.notes)
-        assign(\.piHiddenSkills, pi.hidden)
         assign(\.projects, projects)
         assign(\.brainProjectFolders, brainProjectFolders)
         assign(\.brainProjectCheckouts, brainProjectCheckouts)

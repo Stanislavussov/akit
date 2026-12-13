@@ -12,8 +12,8 @@ Built 2026-11-25, steps 1–5 (branch `skill-store`): `ProjectRecords.projectID(
 embedded by `tools/gen-skill-modes-extension.sh`, installer `SkillModesExtension`, node tests in
 `make test` as `make test-skill-modes`, the end-to-end `make test-skill-modes-pi` passed on Pi 1.5.2 =
 `minPi`); Doctor's "Skill modes" lines (`AKitDoctor/DoctorSkillModes.swift`); step 7, **Mode Here** on
-the Skills screen (`AKit/SkillModeViews.swift`, Install… for the extension, the guide section
-`skills-mode-here`). Step 6 is not built: a first version was reverted after review (it coupled the
+the Skills screen (Install… for the extension), removed again 2026-12-13 with the Skills screen's
+shrink (agent-first.md, AF11): the command does it. Step 6 is not built: a first version was reverted after review (it coupled the
 home render to other projects' saved answers); it is a proposal below. Not done here: the user's copy
 of `/akit` (the template has the section). Settled while building:
 

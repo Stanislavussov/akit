@@ -5,8 +5,8 @@ same day (all recommended options; AF5's reading for the existing `lab policy al
 is still open). Steps 0, 1 and 2 built 2026-12-13. The boundary between AKit and the harness and
 AF8–AF12 accepted the same day (AF9 and AF10 revised the same evening: the source stays where
 the harness reads it); `akit import skills`, `akit layer new` and `akit layer skill add` were built
-ahead of step 3 on a branch and wait for the Brain screen's fate. Next: the Skills screen shrinks
-(AF11), then code review takes its roles from `.agents` (AF12). Steps 3–5 are not started. The parity table was
+ahead of step 3 on a branch and wait for the Brain screen's fate. The Skills screen shrank (AF11)
+on the same branch 2026-12-13. Next: code review takes its roles from `.agents` (AF12). Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -96,7 +96,7 @@ switches them.
 
 What the boundary changes (2026-12-13):
 
-- **The Skills screen** (AF11) shows the skills of `.agents` (`~/.agents/skills` and the projects'
+- **The Skills screen** (AF11, built 2026-12-13) shows the skills of `.agents` (`~/.agents/skills` and the projects'
   `.agents/skills`) and switches each between Auto and Manual (`SkillInvocation`); skills.sh
   becomes a tab of it, not a sidebar item. Its other actions leave the screen (Edit, Show and
   Import in the brain, Move to Project or Global, Move to Trash, Port to Pi, Remove Everywhere,
@@ -226,7 +226,7 @@ its rows are added here in the same commit.
 | Brain → a layer → remove a skill | `AppModel.removeSkill(_:fromLayer:)` (`AppModel.swift:263`) | `akit remove skill NAME --from LAYER` | built |
 | Brain → Remove layer / skill | `AppModel.removeLayer`, `removeSkill` (`AppModel.swift:249, 256`) | `akit remove layer\|skill NAME` | built |
 | Brain → Import skills | `BrainImport.plan` / `apply` (`AppModel.swift:210-224`) | `akit import skills [NAME…\|--all] [--from DIR] [--layer] [--mode] [--json]` | built |
-| Brain → AKit's own skills | `BuiltInSkills` (`AppModel.swift:226-232`) | `akit skills builtin [--yes]` | built |
+| Skills → AKit Skills… (AKit's own skills in the brain) | `BuiltInSkills.plan` / `apply` | `akit skills builtin [--yes]` | UI removed (AF11), command kept |
 | Sync | `BrainBackup`, `InsightsSync`, `BrainSync` (`AppModel.swift:508`) | `akit sync` | built |
 | Knowledge → Pi Template… | `LayerEditor.FileEdit` (`AppModel.swift:288`) | `akit kb pi-template [--yes]` | person-only (CLI) |
 | Brain → a layer → Evaluate… | layer evals | `akit analysis control evaluate LAYER` | built |
@@ -248,19 +248,19 @@ its rows are added here in the same commit.
 
 | UI action | Core function | Command | Status |
 |---|---|---|---|
-| Skills → Claude / Pi picker | `SkillSwitches.plan` / `apply` (`AppModel.swift:921-937`) | `akit skills set`, `akit skills state [--json]` | built |
+| Insights → Skills → Claude / Pi menu (the Skills screen's picker removed, AF11) | `SkillSwitches.plan` / `apply` (`AppModel.requestSkillSwitch`, `applySkillSwitch`) | `akit skills set`, `akit skills state [--json]` | built |
 | Skills → Model invocation Auto / Manual | `SkillInvocation.plan` / `apply` (`AppModel.swift:941-1010`) | `akit skills mode NAME auto\|manual --global` | built — no way to pick one of duplicates yet (step 4.6, `--project`) |
-| Skills → all global skills Manual / Auto | `SkillInvocation.planAll` / `applyAll` (`AppModel.swift:964-993`) | — | missing — step 4.6 (`akit skills mode --all-global`) |
-| Skills → Mode Here | `SkillModes` | `akit skills mode NAME auto\|manual\|off [--project]` | built |
-| Skills → Mode Here → Install… (the extension) | `SkillModesExtension` | `akit skills extension install\|status\|uninstall` | built |
-| Skills → Delete… (to the Trash) | `SkillRemover.moveToTrash` then `InstalledSkillLock.forget`, two calls in the app (`AppModel.swift:910-915`) | — | missing — step 4.6 (one core function, `akit skills trash PATH`) |
-| Skills → Remove Everywhere… | `SkillRemoval.plan` / `apply` (`AppModel.swift:724-734`) | `akit remove skill NAME --everywhere [--library]` | built |
-| Remove Everywhere… → keep one copy | `SkillRemoval.leaving(_:toKeep:)` (`SkillRemoval.swift:162`, `RemoveEverywhereSheet.swift:339`) | — | missing — step 4.6 (`--keep PATH`) |
+| Skills → all global skills Manual / Auto | `SkillInvocation.planAll` / `applyAll` | — | UI removed (AF11); command missing — step 4.6 (`akit skills mode --all-global`) |
+| Skills → Mode Here | `SkillModes` | `akit skills mode NAME auto\|manual\|off [--project]` | UI removed (AF11), command kept |
+| Skills → Mode Here → Install… (the extension) | `SkillModesExtension` | `akit skills extension install\|status\|uninstall` | UI removed (AF11), command kept |
+| skills.sh → Installed here → Move to Trash… (the Skills screen's Delete… removed, AF11) | `SkillRemover.moveToTrash` then `InstalledSkillLock.forget`, two calls in the app (`AppModel.delete`) | — | missing — step 4.6 (one core function, `akit skills trash PATH`) |
+| Insights → Remove Everywhere… (removed from the Skills screen, AF11) | `SkillRemoval.plan` / `apply` (`AppModel.swift:724-734`) | `akit remove skill NAME --everywhere [--library]` | built |
+| Remove Everywhere… → keep one copy | `SkillRemoval.leaving(_:toKeep:)` (`SkillRemoval.swift:162`, `RemoveEverywhereSheet.swift:339`) | — | UI removed with Resolve Duplicate… (AF11; the sheet's code stays for the module review); command missing — step 4.6 (`--keep PATH`) |
 | Remove Everywhere… → Disable Plugin… | `PluginSwitch.plan` / `apply` (`AppModel.swift:743-752`) | — | missing — step 4.6 (`akit skills plugin disable NAME`) |
-| Skills → Duplicates → Resolve Duplicate… | `SkillDuplicates` (`SkillsView.swift:480`) | — | missing — not in a step yet (unverified: which core calls the sheet makes) |
+| Skills → Duplicates → Resolve Duplicate… | `SkillDuplicates` | — | UI removed (AF11); command missing — not in a step yet |
 | Brain → the project → New Skill… | `ProjectSkills.create` (`NewProjectSkillSheet.swift:56`) | — | missing — step 4.6 (`akit skills new NAME --project PATH`) |
-| Skills → Port to Pi… | `SkillPort` | `akit skills port` | built |
-| skills.sh → search, install | `AKitSkillsSh` | — | missing — step 4.7 (needs the `Package.swift` approval) |
+| Skills → Port to Pi… | `SkillPort` | `akit skills port` | UI removed (AF11), command kept |
+| Skills → skills.sh tab → search, install | `AKitSkillsSh` | — | missing — step 4.7 (needs the `Package.swift` approval) |
 | Insights → Skill Listing → Raise Budget… | `SkillListing.raise` (`AKitInsights/SkillListing.swift:278`) | `akit stats listing` (reads only) | missing — step 4.6 (`--raise F`) |
 | Insights → a recommendation → Apply… / Dismiss | recommendations | `akit recommend apply\|dismiss ID` | built |
 | Insights → Changes → Add Mark… | | `akit stats mark` | built |

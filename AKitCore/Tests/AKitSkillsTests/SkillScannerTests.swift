@@ -88,6 +88,32 @@ struct SkillScannerTests {
         #expect(byName["deploy"]?.scope == .project(projects[0]))
     }
 
+    @Test func skillsWhoseRealFolderIsInAgentsSkills() throws {
+        try fm.createDirectory(at: home.appending(path: ".pi/agent"), withIntermediateDirectories: true)
+        // Own skills, a nested one (Pi recurses) and one Claude Code reaches through a link.
+        try write(".agents/skills/tdd/SKILL.md", skill("tdd"))
+        try write(".agents/skills/group/deep/SKILL.md", skill("deep"))
+        try write(".agents/skills/mine/SKILL.md", skill("mine"))
+        try link(".claude/skills/mine", to: ".agents/skills/mine")
+        // Linked from .agents/skills to a folder elsewhere, and into a look-alike folder.
+        try write(".akit/home/akit/SKILL.md", skill("akit"))
+        try link(".agents/skills/akit", to: ".akit/home/akit")
+        try write(".agents/skills-old/stale/SKILL.md", skill("stale"))
+        try link(".claude/skills/stale", to: ".agents/skills-old/stale")
+        // A harness's own folders.
+        try write(".claude/skills/herdr/SKILL.md", skill("herdr"))
+        try write(".pi/agent/skills/guardrails/SKILL.md", skill("guardrails"))
+        try write("Projects/app/.agents/skills/lint/SKILL.md", skill("lint"))
+        try write("Projects/app/.claude/skills/deploy/SKILL.md", skill("deploy"))
+        try fm.createDirectory(at: home.appending(path: "Projects/app/.git"), withIntermediateDirectories: true)
+
+        let projects = ProjectFinder.projects(inRoots: [home.appending(path: "Projects")])
+        let skills = scan(extraProjects: projects)
+        let listed = Dictionary(uniqueKeysWithValues: skills.map { ($0.name, $0.isInAgentsFolder) })
+        #expect(listed == ["tdd": true, "deep": true, "mine": true, "lint": true,
+                           "akit": false, "stale": false, "herdr": false, "guardrails": false, "deploy": false])
+    }
+
     @Test func projectsFromClaudeHistoryExcludeHome() throws {
         try fm.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
         try write("work/api/.claude/skills/db/SKILL.md", skill("db"))

@@ -161,10 +161,12 @@ struct InsightsUsageTable: View {
                                 .contextMenu {
                                     if let installed = model.installedSkill(named: skill.name) {
                                         SkillSwitchMenu(skill: installed)
-                                        Button("Show in Skills") { model.showSkill(inFolder: installed.folder) }
+                                        if installed.isInAgentsFolder {
+                                            Button("Show in Skills") { model.showSkill(inFolder: installed.folder) }
+                                        }
                                         if movable(installed) {
                                             Button("Move to Project…") {
-                                                moving = .init(name: SkillsView.moveName(installed, link: model.brainLinks[installed.id]))
+                                                moving = .init(name: MoveSkillSheet.moveName(installed, link: model.brainLinks[installed.id]))
                                             }
                                         }
                                     } else {

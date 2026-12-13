@@ -39,7 +39,7 @@ enum SidebarGroup: String, CaseIterable, Identifiable {
     var sections: [SidebarSection] {
         switch self {
         case .now: [.attention]
-        case .installed: [.overview, .skills, .skillsSh, .mcp, .instructions]
+        case .installed: [.overview, .skills, .mcp, .instructions]
         case .setup: [.brain, .flows]
         case .activity: [.sessions, .usage, .runs]
         case .improve: [.insights, .lab, .analysis]
@@ -56,7 +56,6 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
     case attention
     case overview
     case skills
-    case skillsSh
     case mcp
     case instructions
     case sessions
@@ -79,7 +78,6 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         case .attention: "Attention"
         case .overview: "Overview"
         case .skills: "Skills"
-        case .skillsSh: "skills.sh"
         case .mcp: "MCP Servers"
         case .instructions: "Instructions"
         case .sessions: "Sessions"
@@ -104,7 +102,6 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         case .attention: "Failed runs, code reviews, reports and eval verdicts ready to read, MCP servers that don't connect, inbox proposals: Open shows each one's place"
         case .overview: "Installed harnesses, their versions and config folders"
         case .skills: "Every skill the agents see now, by where it lives. Brain skills are edited in Brain"
-        case .skillsSh: "Find a public skill on skills.sh and install it into a folder; Import Skills… in Brain adds it to your library"
         case .mcp: "MCP servers per harness and project; edited in the harness configs, secrets in the Keychain"
         case .instructions: "The AGENTS.md and CLAUDE.md files each harness loads for a session in a project, in order, with their size"
         case .sessions: "Saved conversations, newest first; open one for its tokens and Analysis. Review in Terminal… starts a Lab run"
@@ -128,7 +125,6 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         case .attention: "bell.badge"
         case .overview: "square.grid.2x2"
         case .skills: "book.closed"
-        case .skillsSh: "sparkle.magnifyingglass"
         case .mcp: "server.rack"
         case .instructions: "doc.text"
         case .sessions: "bubble.left.and.bubble.right"
@@ -217,7 +213,6 @@ struct RootView: View {
             case .attention: AttentionView()
             case .overview: OverviewView()
             case .skills: SkillsView()
-            case .skillsSh: SkillsShView()
             case .mcp: MCPView()
             case .instructions: InstructionsView()
             case .sessions: SessionsView()
@@ -351,7 +346,7 @@ struct RootView: View {
     private func badge(for section: SidebarSection) -> Int {
         switch section {
         case .attention: model.attentionShown.filter { $0.level != .ready }.count
-        case .skills: model.skills.count
+        case .skills: model.skills.filter(\.isInAgentsFolder).count
         case .mcp: model.mcpServers.count
         case .lab: model.labRuns.filter { $0.status == .running || $0.status == .queued }.count
         default: 0
