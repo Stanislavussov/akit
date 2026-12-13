@@ -8,6 +8,7 @@ import SwiftUI
 /// skills it links (`docs/design/review.md`, R9–R10, R17).
 struct ReviewConfigView: View {
     @Environment(ReviewModel.self) private var model
+    @Environment(AppModel.self) private var app
     let kind: ReviewConfigEditor.Kind
     let brain: URL
     @State private var catalog: ReviewCatalog?
@@ -97,6 +98,8 @@ struct ReviewConfigView: View {
                 .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
         }
         .task { reload() }
+        // A config changed outside (agent-first.md, step 2), unless this one has edits here.
+        .onChange(of: app.lastScan) { if text == (selected?.text ?? "") { reload() } }
         .onChange(of: selection) { text = selected?.text ?? "" }
         .onChange(of: project) {
             reload()
@@ -650,6 +653,7 @@ struct ReviewNewItemSheet: View {
 
 /// Review → Quality: precision from your verdicts at approval (R16).
 struct ReviewQualityView: View {
+    @Environment(AppModel.self) private var app
     @Environment(ReviewModel.self) private var model
     @State private var entries: [ReviewQuality.Entry] = []
     @State private var outcomes: [ReviewOutcome] = []
@@ -692,7 +696,7 @@ struct ReviewQualityView: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .task {
+        .task(id: app.lastScan) {
             entries = ReviewQuality.entries(home: model.home)
             outcomes = ReviewOutcomes.all(home: model.home)
             evalSet = ReviewEvalSet.load(home: model.home)

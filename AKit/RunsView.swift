@@ -43,7 +43,8 @@ struct RunsView: View {
             selection = run
             model.revealFlowRun = nil
         }
-        .task(id: model.projects) {
+        // Every scan: the projects, and runs `akit flow` started in them (agent-first.md, step 2).
+        .task(id: model.lastScan) {
             reload()
             let env = env
             let old = await Task.detached { () -> [FlowWorktreeCleanup.Worktree] in

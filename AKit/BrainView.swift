@@ -154,8 +154,9 @@ struct BrainView: View {
                 // Its Guide button needs the navigator; sheets inherit it, said here so it never depends on that.
                 .environment(guides)
         }
-        .task(id: "\(model.brain?.layers.map(\.name) ?? []) \(model.labRuns.filter { $0.spec.kind == .control && $0.status == .finished }.count)") {
-            // The badges: verdicts are saved when an eval's comparison is shown or compared.
+        .task(id: "\(model.brain?.layers.map(\.name) ?? []) \(model.labRuns.filter { $0.spec.kind == .control && $0.status == .finished }.count) \(model.lastScan?.timeIntervalSince1970 ?? 0)") {
+            // The badges: verdicts are saved when an eval's comparison is shown or compared (also by
+            // `akit analysis control compare`, which the setup watcher sees).
             let layers = (model.brain?.layers.map(\.name) ?? []).filter { $0 != "core" }
             let read = await Task.detached {
                 Dictionary(uniqueKeysWithValues: layers.map { layer in
