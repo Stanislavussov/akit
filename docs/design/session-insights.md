@@ -591,6 +591,79 @@ folders that name a known repository.
   overwritten. The Insights screen shows a line when capture is off or out of date
   (`CaptureNotice`), and none for what the person said no to.
 
+### After a compaction: the summary saved, the session log linked (built 2026-12-10)
+
+A compaction replaces older messages with a summary, which can leave out a detail the
+agent needs later. Both harnesses keep every entry in the session log (Claude Code starts
+each compaction with a `compact_boundary` line, Pi writes a `compaction` entry), so the
+capture parts give the agent the way back (`CompactLink`):
+
+- `akit compact-save --harness claude|pi` reads the hook input (`session_id`, `cwd`,
+  `transcript_path`, `compact_summary`, `trigger`; from Pi also `compaction_id` and
+  `first_kept_entry_id`) and rewrites `COMPACT.md` in the session's artifacts folder:
+  `<checkout top>/.pi/plans/<session id>-compact/`, or `~/.pi/plans/…` outside git, the
+  user's session-artifacts layout (kind `compact`). The file (mode 600) holds the latest
+  summary, the harness and trigger, the log path and where the summarized part ends:
+  Claude, the log's line count then and the compaction's number; Pi, the lines of the
+  first kept entry and of the compaction entry. `/.pi/plans/` is added to the checkout's
+  `info/exclude` when that file lacks the line. It prints the note for the agent and exits 1
+  with one stderr line when it can't save. The summary is kept as the harness wrote it.
+- `akit compact-note --harness claude` prints the same note without saving.
+- The chain: a Pi session that continues another (a handoff, `/fork`, `newSession({ parentSession })`)
+  names its parent's log in its header line (`parentSession`). The file and the note list those
+  logs, newest first (at most 20, a loop ends the list), so after a compaction the fresh window
+  links back through every earlier session. In Claude Code the log stays one file across
+  compactions, so its boundaries are the chain.
+- Claude plugin 1.1.0: PostCompact → `compact-save` (the note dropped; a failure reaches
+  the person), SessionStart with matcher `compact` → `compact-note` (its output reaches
+  the agent; it can run before PostCompact, so it names the file by its path and the
+  summarized part by the last `compact_boundary` line), PreCompact → one line asking the
+  summary to list the checks run with their outcomes. Claude Code itself already ends its
+  summary with the log path (2.1.311); the note adds the boundary and the saved file.
+- Pi extension: `session_compact` → `compact-save`, then the note as one custom message
+  (`akit-compact`, shown); a failure is one warning. The compaction has just rebuilt the
+  context, so the message costs no cached prefix.
+
+Rules (accepted by the user 2026-12-10):
+
+```gherkin
+Rule: A compaction leaves the agent a way back to the full session
+  Scenario: Journey: the agent recovers a detail the summary dropped
+    Given a Claude Code or Pi session compacts
+    When the agent needs a detail the summary left out
+    Then its context names the session log and where the compacted part ends
+    And the agent reads that part of the log
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · hookScriptsSaveWarnAndGiveTheAgentTheNote
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · theNoteAloneWritesNothing
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · piSaveNamesTheKeptEntryAndTheCompactionByLine
+  Scenario: A continued session links back through every earlier session
+    # the user's requirement 2026-12-10: the fresh window's compact links to the old session, forming a chain
+    Given a Pi session that continues an earlier one, which continues a first one
+    When it compacts
+    Then the note names its own log and the earlier logs, newest first
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · aContinuedPiSessionLinksBackThroughEveryEarlierSession
+
+Rule: Each compaction saves the session's results
+  Scenario: The summary is saved with the session's other artifacts
+    Given a session in a Git worktree compacts
+    Then COMPACT.md in that session's artifacts folder holds the latest summary,
+      the harness, the session id, the log path and the compaction boundary
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · claudeSaveKeepsTheSummaryWithTheLogPositionAndKeepsItOutOfCommits
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · aWorktreeKeepsItsOwnFolderAndTheSharedExclude
+  Scenario: A later compaction replaces the saved summary
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · claudeSaveKeepsTheSummaryWithTheLogPositionAndKeepsItOutOfCommits
+  Scenario: Outside a Git repository the folder is under ~/.pi/plans
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · outsideGitTheFolderIsInTheHomeFolder
+  Scenario: Saving fails
+    Then compaction still finishes and the user sees one warning
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · hookScriptsSaveWarnAndGiveTheAgentTheNote
+    # test: akit · AKitCore/Tests/AKitInsightsTests/CompactLinkTests.swift · refusesBadInputAndSaysWhatItCouldNotWrite
+```
+
+Not verified by a test: a real compaction in Claude Code with the plugin installed, and in
+Pi with the extension loaded (the hook scripts and the extension's handler were run against
+the built `akit`, a fake `pi` and a real Claude Code log).
+
 ### Fingerprint, repo snapshot and failure signals (step 11)
 
 Lab and Error analysis compare sessions "under the same setup" and sample them by what

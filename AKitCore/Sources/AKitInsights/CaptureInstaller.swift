@@ -124,9 +124,11 @@ public struct CaptureInstaller {
     /// shows it in the transcript (AKit reads it there to place the rating after its run).
     /// After a run it also asks `akit loop-check` whether the session ends in a stuck loop (the same ask
     /// 3+ times, almost the same answer) and then shows a line with the advice; ⌥T raises the thinking
-    /// level one step for this session (`docs/design/repeat-loops.md`). Nothing reaches the model: no
-    /// messages, tools or prompt changes, so the next request's cache is untouched; only ⌥T, when
-    /// pressed, changes the thinking of the next request.
+    /// level one step for this session (`docs/design/repeat-loops.md`). After a compaction,
+    /// `akit compact-save` keeps the summary in COMPACT.md and its note (the session log, where the
+    /// summarized part ends, the file) goes to the model as one message; the compaction has just
+    /// rebuilt the context, so no cached request is lost. Nothing else reaches the model: no other
+    /// messages, tools or prompt changes; only ⌥T, when pressed, changes the thinking of the next request.
     static let piExtensionText = """
         // \(marker) (akit insights install); AKit replaces or removes this file.
         // On session start, hands the session id, folder and log path to `akit record-session`,
@@ -136,8 +138,10 @@ public struct CaptureInstaller {
         // Option+U removes it.
         // After a run that ends a stuck loop (the same ask 3+ times, almost the same answer; `akit
         // loop-check`), a line says so; Option+T raises the thinking level one step for this session.
-        // Nothing of this reaches the model: no messages, tools or prompt changes. Only Option+T, when
-        // pressed, changes the thinking level of the next request.
+        // After a compaction, `akit compact-save` keeps the summary in COMPACT.md, and its note (the
+        // session log, where the summarized part ends, the file) goes to the model as one message.
+        // Nothing else reaches the model: no other messages, tools or prompt changes. Only Option+T,
+        // when pressed, changes the thinking level of the next request.
         import { spawn } from "node:child_process";
         import { existsSync } from "node:fs";
         import { homedir } from "node:os";
@@ -146,6 +150,7 @@ public struct CaptureInstaller {
         const RATING = "akit-rating";
         const WIDGET = "akit-rate";
         const LOOP = "akit-loop";
+        const COMPACT = "akit-compact";
         // Pi's thinking levels, low to high; Pi clamps a level to what the model has.
         const LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
         const NEWLINE = String.fromCharCode(10);
@@ -244,6 +249,50 @@ public struct CaptureInstaller {
               child.stdin?.end(JSON.stringify(input));
             } catch {
               done();
+            }
+          });
+        }
+
+        // Runs `akit compact-save` and waits: the note for the model, or the reason it didn't save.
+        function saveCompaction(akit: string, input: object): Promise<{ note?: string; reason?: string }> {
+          return new Promise((resolve) => {
+            let stdout = "";
+            let stderr = "";
+            let finished = false;
+            const done = (result: { note?: string; reason?: string }) => {
+              if (!finished) {
+                finished = true;
+                resolve(result);
+              }
+            };
+            try {
+              const child = spawn(akit, ["compact-save", "--harness", "pi"], { stdio: ["pipe", "pipe", "pipe"] });
+              const timer = setTimeout(() => {
+                child.kill();
+                done({ reason: "akit didn't answer in 10 s" });
+              }, 10000);
+              child.stdout?.on("data", (chunk: any) => {
+                stdout += String(chunk);
+              });
+              child.stderr?.on("data", (chunk: any) => {
+                stderr += String(chunk);
+              });
+              child.on("error", (error: any) => {
+                clearTimeout(timer);
+                done({ reason: String(error?.message ?? error) });
+              });
+              child.on("close", (code: number | null, signal: string | null) => {
+                clearTimeout(timer);
+                if (code === null) return done({ reason: `akit stopped (${signal ?? "signal"})` });
+                // An akit from before compact-save refuses the command line (exit 2).
+                if (code === 2) return done({ reason: "this akit can't save it yet; update it (run the AKit install command again)" });
+                if (code !== 0) return done({ reason: stderr.trim().split(NEWLINE)[0] || `akit exited with ${code}` });
+                done({ note: stdout.trim() || undefined });
+              });
+              child.stdin?.on("error", () => {});
+              child.stdin?.end(JSON.stringify(input));
+            } catch (error: any) {
+              done({ reason: String(error?.message ?? error) });
             }
           });
         }
@@ -354,6 +403,27 @@ public struct CaptureInstaller {
             rated = undefined;
             show(ctx);
             ctx?.ui?.setWidget?.(LOOP, undefined);
+          });
+
+          // After a compaction: the summary saved, and the note naming the full log for the model.
+          pi.on("session_compact", async (event: any, ctx: any) => {
+            const entry = event?.compactionEntry;
+            // Without a session file (pi --no-session) there is no log to point to.
+            if (!entry?.summary || !ctx?.sessionManager?.getSessionFile?.()) return;
+            const akit = findAkit();
+            if (!akit) return;
+            const startedSession = sessions;
+            const result = await saveCompaction(akit, {
+              ...session(ctx),
+              trigger: event?.reason,
+              compact_summary: entry.summary,
+              compaction_id: entry.id,
+              first_kept_entry_id: entry.firstKeptEntryId,
+            });
+            // Another session meanwhile: the note would land in it.
+            if (sessions !== startedSession) return;
+            if (result.reason) return ctx?.ui?.notify?.(`⚠️ Compaction summary not saved: ${result.reason}`, "warning");
+            if (result.note) pi.sendMessage({ customType: COMPACT, content: result.note, display: true });
           });
 
           // /tree moves to another point of the session: the run that just ended is no longer the last.

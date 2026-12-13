@@ -466,6 +466,16 @@ public enum AKitCLI {
                 return 1
             }
         }
+        // Run by the compaction hooks; the akit binary also runs them first (main.swift).
+        if let command = arguments.first, command == "compact-save" || command == "compact-note" {
+            do {
+                out(try CompactLink.run(save: command == "compact-save", arguments: Array(arguments.dropFirst()), stdin: input(), env: env))
+                return 0
+            } catch {
+                err("akit \(command): \(error.message)")
+                return 1
+            }
+        }
         let projectsRoot = projectsRoot ?? env.homeDirectory.appending(path: "Projects")
         // Run by the Pi skill modes extension before each run; the akit binary also runs it first (main.swift).
         if arguments.first == "skills", arguments.dropFirst().first == "resolve" {
