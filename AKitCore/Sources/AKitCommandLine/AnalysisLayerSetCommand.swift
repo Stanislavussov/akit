@@ -41,6 +41,7 @@ extension AKitCLI {
         guard let layer = args.positional() else { throw Failure(message: "Which layer? akit analysis control layer-set LAYER ….") }
         if let problem = LayerSets.problem(layer, env: env) { throw Failure(message: problem) }
         let action = args.positional()
+        if json, let action { throw Failure(message: "--json doesn't go with akit analysis control layer-set LAYER \(action).") }
         do {
             switch action {
             case nil:

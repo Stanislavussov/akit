@@ -22,6 +22,13 @@ The `akit` command reads the brain and writes projects. Always go through it for
 edit brain files directly.
 
 ```sh
+akit setup [--repo REPO] [--yes] [--skip-home]
+                                # a new Mac: clone or create the brain, remember the projects
+                                # folder, put core into ~, set up session capture
+akit init                       # a new empty brain: core layer with /akit and /akit-context, git repo
+akit machine                    # personal or work Mac
+akit machine work [--name NAME] # project answers and locks stay on this Mac, never in the brain
+akit machine personal           # back to committing them in the brain (the default)
 akit check                      # problems in layers/skills (exit 1 if any)
 akit layers [--json]            # what exists: fields, skills, files per layer
 akit skills                     # skills in the brain
@@ -34,10 +41,19 @@ akit attention [--all] [--json] # what needs the user now, from every AKit scree
                                 # sends, code reviews, reports and eval verdicts ready to read, MCP servers
                                 # that don't connect, inbox proposals; each with an akit:// link that opens
                                 # its place in AKit. Reads only; dismissing is on the Attention screen
-akit doctor                     # when AKit doesn't behave, run this first: what it sees, what's wrong
+akit skills state [NAME] [--json]  # each skill Claude Code or Pi sees, its switch in each harness
+akit skills set NAME --harness claude|pi --state on|name-only|manual|off [--project PATH] [--yes]
+                                # the harness's own switch, the skill's files stay: name-only lists
+                                # only the name (Claude Code), manual = only /NAME runs it (Claude
+                                # Code), Pi has on and off; shows the diff, --yes writes it
+akit doctor [--json]            # when AKit doesn't behave, run this first: what it sees, what's wrong
+                                # (--json: sections of lines, each ok or a problem)
 akit doctor pi [--live] [--json] # when Pi misbehaves: install, settings, env, MCP, packages, skills, context
                                 # (exit 1 on a problem); --live also connects MCP servers, checks sign-in;
                                 # + lines: what recent Pi sessions say is extra, each with its akit command
+akit instructions [FOLDER] [--harness claude|pi|codex|opencode] [--global] [--json]
+                                # the instruction files each harness loads there, in the order the
+                                # model gets them, with sizes and sections the model gets twice
 akit instructions remove FILE (--line N | --section HEADING) [--yes]  # drop one section (a repeated one)
 akit instructions global [--json]   # the global instructions: core's AGENTS.md text, its block in each global file
 akit instructions global set FILE|- [--yes]  # new global text: diff; --yes commits it to the brain, writes the blocks
@@ -47,11 +63,12 @@ akit instructions analyze [--part size|review|sessions] [--days N] [--agent clau
                                 # rules broken / asked by hand in recorded sessions (model; send policy applies)
 akit pi packages [install [SOURCE] | remove SOURCE] [--yes]  # Pi's packages; pi does the install
 akit answers [PROJECT]          # saved answers of a project
-akit plan  [PROJECT] [ANSWERS]  # every change with a diff; never writes
+akit plan  [PROJECT] [ANSWERS] [--json]  # every change with a diff; never writes
 akit apply [PROJECT] [ANSWERS] [--include PATH]
 # ANSWERS: --layers a,b  --set field=value (repeat)  --unset field  --targets claude,pi
 #          --local-only yes|no|auto  (keep AKit's files out of git; auto: a work Mac yes)
-akit worktrees [sync] [PROJECT] # a local-only project's files linked into its git worktrees
+akit worktrees [PROJECT] [--json]  # a local-only project's files: the links each git worktree lacks
+akit worktrees sync [PROJECT]   # make the missing links (never removes anything)
 akit move skill NAME --to PROJECT  # a global skill into the projects that use it (see below)
 ```
 
@@ -131,6 +148,11 @@ Folders go to the Trash and each removal is one commit (then `akit sync`).
 - A skill from a layer: `akit remove skill NAME --from LAYER`; re-apply the projects
   using that layer (`akit apply --home` for core).
 - A skill from the brain: `akit remove skill NAME` (refused while a layer lists it).
+- A skill from this whole Mac: `akit remove skill NAME --everywhere [--library]` lists every
+  place a harness loads it from: own copies go to the Trash, layers and project answers that
+  render it are committed and applied, other Macs' answers too. Copies git tracks, plugin,
+  claude.ai and Pi package skills stay, with what to do. `--library` also deletes
+  `skills/NAME` from the brain (git history keeps it).
 - A layer: `akit remove layer NAME` (refused while other layers require it; it is dropped
   from saved project answers; re-apply those projects to take its files out).
 - A project: `akit remove project [PROJECT|--home] [--keep-files]` trashes the files AKit
@@ -186,6 +208,22 @@ extension's live check; don't run it yourself.) `akit stats changes [--project X
 compares first-request context before and after each `akit apply` and each
 `akit stats mark "<note>" [--at DATE]` (a change made by hand, e.g. a plugin disabled; mark
 it when the user makes one). Sizes marked ≈ are estimates; never talk about money.
+
+`akit stats listing [--project ID|PATH] [--days N] [--json]` compares Claude Code's skill
+listing per session with its budget (skillListingBudgetFraction, default 1%): the share over
+budget and the fraction that would keep every description. Use it when descriptions get cut.
+`akit stats bindings [--days N] [--json]` shows how sessions are bound to projects (method,
+confidence, unbound folders, suggested path templates for `~/.akit/insights.json`); use it when
+a project's stats look empty.
+
+Session capture: `akit sessions import [--json] [--quiet]` reads new Claude Code and Pi session
+lines into `~/.akit/index` (counts, sizes and skill use, never message text); the stats commands
+run it themselves. `akit insights install [--only claude|pi|launchd] [--dry-run]` shows every
+write of the capture setup (the akit Claude plugin, a Pi extension, an hourly import); after a
+yes, `--yes` does it. `akit insights status [--json]` shows the versions and the last import;
+`akit insights uninstall [--yes]` removes them (files to the Trash). `akit insights publish
+[--dry-run]` commits this Mac's usage summaries to the brain (a work Mac only brain skills'
+counts under a pseudonym); `akit sync` does it too.
 
 ## Corrections
 
@@ -246,6 +284,11 @@ core or the home folder when a project fails. Blocked lines: a project with its 
 (`--keep-own` keeps it), a home copy edited by hand (bring the edits into `skills/NAME`
 first), a claude.ai, plugin or Pi package skill (use `akit skills set` instead). For 3+
 projects suggest a layer instead.
+
+The reverse, when a project skill should be everywhere: `akit move skill NAME --to-global
+[--from PROJECT[,PROJECT…]] [--mode auto|manual]` puts it into the core layer (committed),
+applies the home folder, then takes it out of each project's answers with its Apply (default
+`--from`: every project whose answers list it). The same preview first, then `--yes`.
 
 ## Port a Claude Code skill to Pi
 
@@ -331,8 +374,13 @@ fine). It starts the servers (npx, docker), so run it when asked, not in a loop.
   `akit mcp approve NAME --project PATH` shows the one key it adds
   (`enabledMcpjsonServers` of `.claude/settings.local.json`); after a yes, `--yes` writes it
   with a backup. Never show or read the rest of that file.
-- Off without deleting: `akit mcp state [NAME]`, `akit mcp set NAME --harness claude|pi
+- Off without deleting: `akit mcp state [NAME] [--json]`, `akit mcp set NAME --harness claude|pi
   --off everywhere | --off project --project PATH | --on` (shows the change; `--yes` writes).
+  `--on` removes only what AKit added; `--on --include-unmanaged` also removes entries made by
+  `/mcp` or by hand. `--json` gives each server's switches, Pi's exposure, the variables it
+  needs (names only, and whether AKit's Keychain has each) and its last check.
+- All claude.ai connectors in Claude Code: `akit mcp connectors on|off` (shows the change;
+  `--yes` writes `disableClaudeAiConnectors` in `~/.claude/settings.json`).
 - Pi's tools cost too much context: `akit mcp set NAME --harness pi --exposure deferred`
   (also `direct`, `codemode` = Pi's default, `hidden`; shows the change; `--yes` writes).
   `akit doctor pi` suggests it for a direct server Pi rarely calls.
@@ -346,7 +394,7 @@ answer is the handoff; it has no skills of its own, only its step's, from Pi's o
 skill folders, plus the project's AGENTS.md; its bash only reads; the check refuses it unless the
 sending policy allows Claude Code for code worked on with Pi). Pi runs it with `/flow [name] <task>`; akit reads and checks the files Pi runs
 (the project's `.pi/flows/*.yaml`, then `~/.pi/agent/flows/`) and edits the brain's flows.
-There is no `akit flow run`.
+There is no `akit flow run`. `akit flow --help` lists every flow command with its `--json` shape.
 
 - `akit flow list [--project PATH] [--json]`: the flows and their steps, or why a file can't be read.
 - `akit flow show NAME [--json]`: a flow's steps, models, skills, tools and routes.
@@ -396,6 +444,67 @@ handoff and check evidence; a step opens in Lab (Open in Lab…), Corrections, o
 Flow Steps filter; step sessions stay out of Insights). Run worktrees
 (`~/.akit/local/flows/runs/<run>/worktree`) unused for 14 days are removed when the run's lock is
 dead and the worktree is clean; a dirty one is kept and flagged there.
+
+## Lab: session reviews, replays and error analysis
+
+Lab runs measure agent sessions; files in `~/.akit/lab`. Every run that sends session data or
+code to a model goes through the sending policy (`akit lab policy`), the scrub and the monthly
+limit, and shows what it sends first. `akit lab --help` lists every option.
+
+```sh
+akit lab analyze SESSION [--json]      # one session's numbers: calls, fresh tokens, context rent,
+                                       # tool errors, re-reads, interrupts, commits. No model call
+akit lab new review SESSION [--harness claude-code|pi] [--model M] [--language LANG] [--no-start]
+                                       # a model reads the session: one paragraph, up to 3 improvements
+akit lab new replay COMMIT [--repo DIR] [--setups full,lean] [--repeats N] [--no-start]
+                                       # redo a commit from its parent in an isolated clone; its tests judge
+akit lab new analysis [--project ID|DIR] [--size N] [--yes]
+                                       # error analysis over N sessions: shows the sample, reviewer
+                                       # and ≈ cost; --yes queues it
+akit lab task COMMIT [--repo DIR]      # check a commit as a task: its tests on the parent and the commit
+akit lab compare COMMIT [--json]       # a commit's replays per setup: passed, tokens, calls, time
+akit lab list [--json]                 # runs, newest first
+akit lab show ID [--json]              # one run: state, metrics, test results, review
+akit lab start                        # start the next queued run, if none is running
+akit lab cancel ID                     # stop a running run, or drop a queued one
+akit lab remove ID                     # move a run's folder to the Trash
+akit lab sends [--json]                # the send log: what went where, tokens, recorded cost
+```
+
+Ask before `--yes` or a run without `--no-start`: it spends tokens. `akit lab run ID` is what the
+run's tab executes; don't run it yourself.
+
+Error analysis (`akit analysis --help` for every option; files in `~/.akit/lab/analysis`) finds
+failure, success and efficiency modes across many sessions:
+
+- Notes and signals: `akit analysis notes [SESSION] [--json]`, `akit analysis signals [--json]`
+  (cheap signals, no model), `akit analysis check [MODE…] [--json]` (the modes' code checks).
+- Modes: `akit analysis modes [--all] [--json]`; `akit analysis mode show|rename|edit|merge|split|
+  reject|restore|confirm|scope|exemplar|history ID …` (each change is a commit in the modes
+  repository; split keeps the old mode's kind).
+- The model side (sends notes; cost first, then `--yes`): `akit analysis route SESSION`,
+  `akit analysis cluster`, `akit analysis retro MODE`; batches: `akit analysis batch
+  list|show|pause|resume`.
+- The user's side: `akit analysis queue [--json]` (what waits for the user), `akit analysis
+  accept|reject|spot|unclear SESSION#NOTE`, `akit analysis bootstrap …` (the user's own labels
+  before the model's), `akit analysis tough MODE SESSION present|absent`. These are the user's
+  judgments: run them with the user's answer, never on your own.
+- Reports and checks: `akit analysis report [BATCH] [--compare BATCH] [--json]`, `akit analysis
+  judge enable|disable|run MODE`, `akit analysis validate MODE dev|test`, `akit analysis
+  validation [MODE] [--json]`.
+- Fixes (AKit never applies them): `akit analysis fix draft|applied|show|status MODE …`.
+- Controlled evals (did a fix help on fixed tasks?): `akit analysis control tasks|task|run|
+  compare|evaluate|layer-sets|layer-set …`.
+
+## Translate
+
+`akit translate --to LANG FILE|- --origin code|claude|pi:PROVIDER|merge-request [--json]`
+translates model-written output with the translation model; the original never changes.
+`--notes SESSION`, `--lab-run ID` and `--review RUN` translate a reviewed session's notes, a Lab
+review or an AKit Review run (kept next to them, so asking again costs nothing). `--origin` says
+where the text came from, for the sending policy. `akit translate model [HARNESS [MODEL
+[EFFORT]]]` shows or sets the model (Settings → Translation model). `akit translate --help`
+lists the languages.
 
 ## Merge request review
 
@@ -487,6 +596,32 @@ roughly, then review with `akit review local [PATH] --base NAME --head NAME`: `-
 range at another branch or commit than HEAD (without the uncommitted changes), e.g.
 `--base v1.4.0 --head v1.5.0` for what a release added. In the app: New Review… → Local
 Workspace → Find… next to Base and Head.
+
+Working with a run's requests (the Review screen does the same):
+
+```sh
+akit review runs                       # every run on this Mac, newest first
+akit review show RUN                   # passes, requests with their decisions, what stays in AKit
+akit review approve RUN REQ… [--text FILE]  # approve requests (r1 r2 …); --text replaces one's text
+akit review reject RUN REQ --reason TAG [--comment TEXT]
+                                       # TAG: false-positive, no-context, style-nit, wrong-anchor,
+                                       # already-handled, wrong-requirement, out-of-scope
+akit review inline RUN FINDING         # an "only in AKit" finding becomes a request
+akit review missed RUN TEXT [--file F --line N]  # what the reviewer missed; stays in AKit
+akit review passes RUN [--anyway]      # run the passes again on a gathered run
+akit review discuss RUN                # write the Discuss in Pi… script and print how to start it
+akit review apply RUN                  # a new version of the findings from what Pi submitted there
+akit review check [--project P] [--extra-server NAME]…
+                                       # Pi's MCP servers and what review may do with each tool
+akit review pi                         # Pi subagents, prompt templates and skills a step can run
+akit review eval [list] | eval add RUN [--clean] [--finding ID]… | eval remove ID
+                                       # the eval set: merge requests with the findings a good review reports
+akit review outcomes [RUN] [--sync]    # what became of the posted threads, accepted share by role and model
+akit review quality                    # precision by role, scenario and model from your verdicts
+```
+
+Approvals and rejections are the user's verdicts (`akit review quality` learns from them): run
+them when the user gives them.
 
 ### Review roles and configuration
 

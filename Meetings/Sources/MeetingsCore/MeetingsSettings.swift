@@ -167,6 +167,16 @@ public struct MeetingsSettings: Codable, Equatable, Sendable {
         try encoder.encode(self).write(to: url, options: .atomic)
     }
 
+    /// The file as saved now with `change` on top, saved when that changed it: an edit made
+    /// since this host read the file (the other host, an agent, a text editor) stays.
+    public static func update(at url: URL = defaultFile, _ change: (inout MeetingsSettings) -> Void) throws -> MeetingsSettings {
+        let saved = load(from: url)
+        var next = saved
+        change(&next)
+        if next != saved { try next.save(to: url) }
+        return next
+    }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = MeetingsSettings()

@@ -226,19 +226,13 @@ private struct SplitModeSheet: View {
     @State private var parts = [Part(), Part()]
 
     var body: some View {
-        let id = mode.id, kind = mode.kind
-        let filled = parts.map { ($0.name.trimmingCharacters(in: .whitespaces), $0.definition.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        let id = mode.id
+        let filled = parts.map { (name: $0.name.trimmingCharacters(in: .whitespaces),
+                                  definition: $0.definition.trimmingCharacters(in: .whitespacesAndNewlines)) }
         ModeForm(title: "Split \(mode.name)",
                  detail: "Narrower modes replace it. They start at v1 as candidates; this one is kept, rejected as \"split into …\".",
-                 button: "Split", enabled: filled.count >= 2 && filled.allSatisfy { !$0.0.isEmpty && !$0.1.isEmpty }) { env in
-            let store = ModeStore(env: env)
-            var taken = Set(try await store.list().map(\.id))
-            let modes = filled.map { name, definition in
-                let slug = Clustering.slug(name, taken: taken)
-                taken.insert(slug)
-                return Mode(id: slug, name: name, kind: kind, definition: definition)
-            }
-            let change = try await store.split(id, into: modes)
+                 button: "Split", enabled: filled.count >= 2 && filled.allSatisfy { !$0.name.isEmpty && !$0.definition.isEmpty }) { env in
+            let change = try await ModeStore(env: env).split(id, named: filled)
             return "Split \(id) into \(change.modes.filter { $0.id != id }.map(\.name).joined(separator: ", "))."
         } content: {
             ScrollView {

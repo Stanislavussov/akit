@@ -10,19 +10,20 @@ import Foundation
 /// `akit mcp state`, `akit mcp set`, `akit mcp connectors`: MCP servers off without deleting them,
 /// in each harness's own setting (docs/design/harness-support.md, "MCP switches").
 extension AKitCLI {
-    static let mcpUsage = "Use: akit mcp state [NAME] | akit mcp set NAME --harness claude|pi (--off everywhere | --off project --project PATH... | --on [--project PATH...]) [--yes]"
+    static let mcpUsage = "Use: akit mcp state [NAME] [--json] | akit mcp set NAME --harness claude|pi (--off everywhere | --off project --project PATH... | --on [--project PATH...]) [--yes]"
         + " | akit mcp set NAME --harness pi --exposure direct|deferred|codemode|hidden [--project PATH] [--yes]"
         + " | akit mcp login NAME --harness claude|pi [--project PATH] [--yes]"
         + " | akit mcp connectors on|off [--yes] | akit mcp check [NAME] [--harness claude|pi] [--project PATH] | akit mcp approve NAME --project PATH [--yes]"
 
-    static func mcp(_ args: inout Arguments, yes: Bool, includeUnmanaged: Bool, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
-                    out: (String) -> Void, err: (String) -> Void) async throws -> Int32 {
+    static func mcp(_ args: inout Arguments, yes: Bool, json: Bool, includeUnmanaged: Bool, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
+                    secrets: any SecretStore, out: (String) -> Void, err: (String) -> Void) async throws -> Int32 {
         let subcommand = args.positional()
         let harnessName = args.value("--harness"), offMode = args.value("--off"), turnOn = args.flag("--on")
         let exposure = args.value("--exposure")
         let projectPaths = args.values("--project")
         let name = args.positional()
         try args.finish()
+        if json, subcommand != "state" { throw Failure(message: "--json goes only with akit mcp state.") }
         let installations = HarnessCatalog.detectAll(in: env)
         let projects = SkillScanner.projects(installations: installations, extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
             + projectPaths.map { resolve($0, cwd: cwd, env: env) }
@@ -64,7 +65,8 @@ extension AKitCLI {
             if harnessName != nil || offMode != nil || turnOn || !projectPaths.isEmpty || yes || includeUnmanaged { throw Failure(message: mcpUsage) }
             let shown = name.map { name in servers.filter { $0.name == name } } ?? servers
             if let name, shown.isEmpty { throw Failure(message: "No MCP server named \(name) that Claude Code or Pi uses.") }
-            out(mcpStatesText(shown, projects: projects, details: name != nil, env: env))
+            out(json ? mcpStatesJSON(shown, projects: projects, secrets: secrets, env: env)
+                : mcpStatesText(shown, projects: projects, details: name != nil, env: env))
             return 0
         case "connectors":
             guard harnessName == nil, offMode == nil, !turnOn, projectPaths.isEmpty, !includeUnmanaged, let name, name == "on" || name == "off" else {
@@ -283,5 +285,51 @@ extension AKitCLI {
             }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// `akit mcp state --json`: each server's switches, Pi's exposure, the variables it needs
+    /// (names only, and whether AKit's Keychain has each; never a value) and its last saved check.
+    static func mcpStatesJSON(_ servers: [MCPServer], projects: [URL], secrets: any SecretStore, env: HarnessEnvironment) -> String {
+        struct Switch: Encodable {
+            let noSwitch: String?, unknown: String?, offEverywhere: Bool, offIn: [String], outsideAKit: [String], partlyDenied: [String]
+            let exposure: String?
+        }
+        struct Variable: Encodable { let name: String, inKeychain: Bool }
+        struct Check: Encodable { let harness: String, folder: String, state: String, detail: String?, missingVariables: [String], checkedAt: Date }
+        struct Server: Encodable {
+            let name: String, file: String, transport: String, harnesses: [String: Switch], variables: [Variable], checks: [Check], warnings: [String]
+        }
+        struct Output: Encodable { let connectorsOff: Bool?, servers: [Server] }
+        let home = env.homeDirectory
+        let statuses = MCPSwitches.statuses(of: servers, projects: projects, in: env)
+        let saved = MCPCheckStore.load(home: home)
+        let tilde = { (path: String) in
+            URL(filePath: path).standardizedFileURL.path == home.standardizedFileURL.path ? "~" : FileWalk.tilde(URL(filePath: path), home: home)
+        }
+        let entries = servers.sorted { ($0.name, $0.file.path) < ($1.name, $1.file.path) }.map { server in
+            var harnesses: [String: Switch] = [:]
+            for harness in MCPSwitches.harnesses {
+                guard let options = MCPSwitches.options(for: server, harness: harness, in: env) else { continue }
+                let status = statuses[server.id]?[harness]
+                harnesses[harness.rawValue] = Switch(noSwitch: options.unavailable, unknown: status?.unknown,
+                                                     offEverywhere: status?.offEverywhere ?? false, offIn: (status?.offIn ?? []).map(tilde),
+                                                     outsideAKit: status?.outsideAKit ?? [], partlyDenied: status?.partlyDenied ?? [],
+                                                     exposure: harness == .pi ? MCPSwitches.piExposure(of: server, in: env) : nil)
+            }
+            let checks = MCPCheck.requests(for: [server], context: nil, home: home).compactMap { request in
+                saved[MCPCheckResult.key(harness: request.harness.rawValue, name: server.name, folder: request.folder.standardizedFileURL.path)]
+            }.map {
+                Check(harness: $0.harness, folder: tilde($0.folder), state: $0.state.rawValue, detail: $0.detail, missingVariables: $0.missingVariables,
+                      checkedAt: $0.checkedAt)
+            }
+            return Server(name: server.name, file: FileWalk.tilde(server.file, home: home), transport: server.transport.title, harnesses: harnesses,
+                          variables: server.variables.map { Variable(name: $0, inKeychain: secrets.contains($0)) }, checks: checks,
+                          warnings: server.warnings)
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        let output = Output(connectorsOff: MCPSwitches.connectorsOff(in: env), servers: entries)
+        return (try? encoder.encode(output)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
 }

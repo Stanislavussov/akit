@@ -13,9 +13,9 @@ import Foundation
 /// session in the folder, in order, with the skipped ones and why, and the sections the model gets
 /// twice or in two versions (docs/design/instructions.md).
 extension AKitCLI {
-    static let instructionsUsage = "Use: akit instructions [FOLDER] [--harness claude|pi|codex|opencode] [--global]"
+    static let instructionsUsage = "Use: akit instructions [FOLDER] [--harness claude|pi|codex|opencode] [--global] [--json]"
 
-    static func instructions(_ args: inout Arguments, env: HarnessEnvironment, cwd: URL,
+    static func instructions(_ args: inout Arguments, json: Bool, env: HarnessEnvironment, cwd: URL,
                              out: (String) -> Void) throws -> Int32 {
         let harnessName = args.value("--harness"), global = args.flag("--global")
         let folder = args.positional()
@@ -33,9 +33,42 @@ extension AKitCLI {
         }
         let project = global ? nil : resolve(folder ?? ".", cwd: cwd, env: env)
         if let project, !FileWalk.isDirectory(project) { throw Failure(message: "No folder at \(project.path).") }
-        out(harnesses.map { instructionsText(InstructionScanner.view(harness: $0, project: project, env: env), home: env.homeDirectory) }
-            .joined(separator: "\n\n"))
+        let views = harnesses.map { InstructionScanner.view(harness: $0, project: project, env: env) }
+        out(json ? instructionsJSON(views, home: env.homeDirectory)
+            : views.map { instructionsText($0, home: env.homeDirectory) }.joined(separator: "\n\n"))
         return 0
+    }
+
+    /// `akit instructions --json`: what `instructionsText` shows for each harness, as data.
+    static func instructionsJSON(_ views: [InstructionView], home: URL) -> String {
+        struct Entry: Encodable {
+            let file: String, level: String, status: String, detail: String?, bytes: Int, sentBytes: Int, sections: Int, note: String?
+        }
+        struct Place: Encodable { let file: String, line: Int }
+        struct Duplicate: Encodable { let kind: String, heading: String?, places: [Place] }
+        struct View: Encodable { let harness: String, project: String?, loadedBytes: Int, entries: [Entry], duplicates: [Duplicate] }
+        return encode(views.map { view in
+            View(harness: view.harness.rawValue, project: view.project.map { FileWalk.tilde($0, home: home) }, loadedBytes: view.loadedBytes,
+                 entries: view.entries.map { entry in
+                     let level = switch entry.level {
+                     case .global: "global"
+                     case .above: "above"
+                     case .project: "project"
+                     }
+                     let (status, detail): (String, String?) = switch entry.status {
+                     case .loaded: ("loaded", nil)
+                     case .imported(let file): ("imported", FileWalk.tilde(file, home: home))
+                     case .onDemand(let when): ("on-demand", when)
+                     case .skipped(let reason): ("skipped", reason)
+                     }
+                     return Entry(file: FileWalk.tilde(entry.file, home: home), level: level, status: status, detail: detail, bytes: entry.bytes,
+                                  sentBytes: entry.sentBytes, sections: entry.sections.count, note: entry.note)
+                 },
+                 duplicates: view.duplicates.map { group in
+                     Duplicate(kind: group.kind == .same ? "same" : "differs", heading: group.heading,
+                               places: group.places.map { Place(file: FileWalk.tilde($0.file, home: home), line: $0.section.line) })
+                 })
+        })
     }
 
     static let instructionsSeenUsage = "Use: akit instructions seen [--days N] [--json]"

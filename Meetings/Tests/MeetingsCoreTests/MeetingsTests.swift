@@ -204,6 +204,21 @@ func chat(_ content: String, cost: Double = 0.01) -> String {
         #expect((try? String(contentsOf: bad, encoding: .utf8)) == "not json")
     }
 
+    /// A change made here keeps what another host or an agent saved since this host read the file.
+    @Test func settingsUpdateKeepsAnOutsideEdit() throws {
+        let root = TempRoot()
+        let file = root.url.appending(path: "settings.json")
+        try MeetingsSettings().save(to: file)
+        var outside = MeetingsSettings.load(from: file)
+        outside.model = "openai/gpt-4o-audio-preview"
+        try outside.save(to: file)
+        let next = try MeetingsSettings.update(at: file) { $0.language = "English" }
+        let saved = MeetingsSettings.load(from: file)
+        #expect(saved.model == "openai/gpt-4o-audio-preview")
+        #expect(saved.language == "English")
+        #expect(next == saved)
+    }
+
     /// An older meeting.json without newer keys still loads; a wrong type does not.
     @Test func olderMeetingFileStillLoads() throws {
         let store = TempRoot().store
