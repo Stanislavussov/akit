@@ -18,7 +18,26 @@ final class TodoDelegate: NSObject, NSApplicationDelegate {
         let delegate = TodoDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
+        app.mainMenu = editMenu()
         app.run()
+    }
+
+    /// ⌘V, ⌘C, ⌘Z … in the window: AppKit sends them only through a main menu's items, even when an
+    /// app without a Dock icon never shows its menu bar. Without one ⌘V pasted nothing.
+    private static func editMenu() -> NSMenu {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem()
+        item.submenu = edit
+        let menu = NSMenu()
+        menu.addItem(item)
+        return menu
     }
 
     let model = TodoModel()
@@ -118,8 +137,11 @@ final class TodoDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// ⌃⌥T, the button, `akit-todo://toggle`: the window in sight hides, one under other windows
+    /// comes forward. In sight, not only active: macOS may leave AKit Todo inactive after `show()`,
+    /// and then the same keys showed it again and again.
     func toggle() {
-        if window?.isVisible == true && NSApp.isActive { window?.close() } else { show() }
+        if let window, window.isVisible, NSApp.isActive || window.occlusionState.contains(.visible) { window.close() } else { show() }
     }
 
     func show() {
