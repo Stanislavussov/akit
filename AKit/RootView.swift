@@ -101,7 +101,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         switch self {
         case .attention: "Failed runs, code reviews, reports and eval verdicts ready to read, MCP servers that don't connect, inbox proposals: Open shows each one's place"
         case .overview: "Installed harnesses, their versions and config folders"
-        case .skills: "Every skill the agents see now, by where it lives. Brain skills are edited in Brain"
+        case .skills: "Skills in .agents, by where they live: Auto or Manual; skills.sh finds more"
         case .mcp: "MCP servers per harness and project; edited in the harness configs, secrets in the Keychain"
         case .instructions: "The AGENTS.md and CLAUDE.md files each harness loads for a session in a project, in order, with their size"
         case .sessions: "Saved conversations, newest first; open one for its tokens and Analysis. Review in Terminal… starts a Lab run"
