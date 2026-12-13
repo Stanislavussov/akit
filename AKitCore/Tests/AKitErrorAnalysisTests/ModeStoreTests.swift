@@ -188,6 +188,15 @@ struct ModeStoreTests {
         await #expect(throws: ModeStore.Failure.self) { try await store.split("false-premise", into: [mode("only-one")]) }
     }
 
+    @Test func splitByNameKeepsTheKindAndMakesFreeIDs() async throws {
+        try await store.create(mode("asks-first", kind: .success))
+        try await store.create(mode("asks-early"))
+        let change = try await store.split("asks-first", named: [("Asks early", "Before the first edit."), ("Asks once", "One question.")])
+        let parts = change.modes.filter { $0.id != "asks-first" }
+        #expect(parts.map(\.id) == ["asks-early-2", "asks-once"])
+        #expect(parts.map(\.name) == ["Asks early", "Asks once"] && parts.allSatisfy { $0.kind == .success })
+    }
+
     @Test func rejectKeepsTheReasonAndRestoreBringsItBack() async throws {
         try await store.create(mode("a"))
         try await store.confirm("a")

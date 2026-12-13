@@ -118,6 +118,10 @@ extension AKitCLI {
         let repeatsText = args.value("--repeats")
         let keep = args.flag("--keep")
         let command = args.positional()
+        // agent-first.md: --json only where the output has a JSON form (policy: only its bare form).
+        let policyAction = command == "policy" ? args.peek : nil
+        try refuse([(json && (!["analyze", "compare", "list", "show", "policy", "sends"].contains(command ?? "") || policyAction != nil), "--json")],
+                   command: ["lab", command, policyAction].compactMap { $0 }.joined(separator: " "))
         let repo = repoText.map { resolve($0, cwd: cwd, env: env) } ?? cwd
         switch command {
         case "analyze":

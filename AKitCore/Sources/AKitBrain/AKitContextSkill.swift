@@ -205,6 +205,7 @@ double click); the scene is `notebook/drawings/NAME.excalidraw`. Don't edit them
 What the user did, one line per entry with the day and time added by AKit, one file per day in
 the base's `worklog/` folder (the Work Log screen). Read it when the user asks what they did or
 how long something took; add an entry only when the user asked ("log that I fixed the bug").
+`akit worklog --help` lists every option.
 
 ```
 akit worklog show [today|yesterday|YYYY-MM-DD] [--days N] [--json]

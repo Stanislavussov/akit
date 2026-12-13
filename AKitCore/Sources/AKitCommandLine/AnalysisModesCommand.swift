@@ -353,16 +353,11 @@ extension AKitCLI {
         case "split":
             let parts = args.values("--into")
             try args.finish()
-            var taken = Set(try await store.list().map(\.id))
-            let modes = try parts.map { text -> Mode in
+            let named = try parts.map { text -> (name: String, definition: String) in
                 guard let colon = text.firstIndex(of: ":") else { throw Failure(message: "--into takes \"NAME: DEFINITION\".") }
-                let name = text[..<colon].trimmingCharacters(in: .whitespaces)
-                let definition = text[text.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-                let slug = Clustering.slug(name, taken: taken)
-                taken.insert(slug)
-                return Mode(id: slug, name: name, definition: definition)
+                return (text[..<colon].trimmingCharacters(in: .whitespaces), text[text.index(after: colon)...].trimmingCharacters(in: .whitespaces))
             }
-            let change = try await store.split(id, into: modes)
+            let change = try await store.split(id, named: named)
             out("Split \(id) into \(change.modes.filter { $0.id != id }.map(\.id).joined(separator: ", ")).")
         case "reject":
             var words: [String] = []

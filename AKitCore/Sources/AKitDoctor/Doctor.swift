@@ -36,6 +36,35 @@ public enum Doctor {
         }
     }
 
+    /// `akit doctor --json`: the report's sections, in the shape of `akit doctor pi --json`.
+    public struct Report: Codable, Sendable {
+        public let sections: [PiDoctor.Section]
+        public let problems: Int
+
+        /// Read from the text, so both forms say the same: a title after each empty line,
+        /// then its lines, a problem when it starts with `!`.
+        public init(text: String) {
+            var sections: [PiDoctor.Section] = []
+            var titleNext = false
+            for line in text.split(separator: "\n", omittingEmptySubsequences: false).dropFirst() {
+                if line.isEmpty {
+                    titleNext = true
+                } else if titleNext || sections.isEmpty {
+                    sections.append(PiDoctor.Section(title: String(line), lines: []))
+                    titleNext = false
+                } else {
+                    sections[sections.count - 1].lines.append(PiDoctor.Line(line.hasPrefix("!") ? .problem : .ok, String(line.dropFirst(2))))
+                }
+            }
+            self.sections = sections
+            problems = sections.reduce(0) { $0 + $1.lines.filter { $0.level == .problem }.count }
+        }
+    }
+
+    public static func structured(_ input: Input) async -> Report {
+        Report(text: await report(input))
+    }
+
     /// The whole report, plain text. Only reads; runs git and the harnesses' `--version`.
     public static func report(_ input: Input) async -> String {
         let env = input.env

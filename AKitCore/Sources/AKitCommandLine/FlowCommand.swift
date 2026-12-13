@@ -82,6 +82,8 @@ extension AKitCLI {
         let project = resolve(args.value("--project") ?? ".", cwd: cwd, env: env)
         let brainRoot = args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
         let command = args.positional()
+        // agent-first.md: --json only where the output has a JSON form (schema is JSON already).
+        try refuse([(json && command == "export", "--json")], command: "flow export")
         let tilde = { (url: URL) in FileWalk.tilde(url, home: env.homeDirectory) }
         switch command {
         case "schema":

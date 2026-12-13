@@ -1327,13 +1327,19 @@ public final class MeetingsModel {
     public var settingsFolder: URL { settingsFile.deletingLastPathComponent() }
 
     public func update(_ change: (inout MeetingsSettings) -> Void) {
-        var next = settings
-        change(&next)
+        var next: MeetingsSettings
+        do {
+            next = try MeetingsSettings.update(at: settingsFile, change)
+        } catch {
+            problem = "Could not save the settings: \(error.localizedDescription)"
+            return
+        }
+        // As in reloadSettings: a recording keeps the folder it started in.
+        if isRecording { next.rootPath = settings.rootPath }
         guard next != settings else { return }
         let rootChanged = next.root != settings.root
         let couldProcess = canProcess
         settings = next
-        do { try settings.save(to: settingsFile) } catch { problem = "Could not save the settings: \(error.localizedDescription)" }
         if rootChanged {
             select(nil)
             refresh()

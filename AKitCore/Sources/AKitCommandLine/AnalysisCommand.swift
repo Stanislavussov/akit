@@ -36,6 +36,13 @@ extension AKitCLI {
         let options = AnalysisOptions(json: json, yes: args.flag("--yes"), harness: args.value("--harness"), model: args.value("--model"),
                                       effort: args.value("--effort"))
         let command = args.positional()
+        // agent-first.md: --json only where the output has a JSON form.
+        let jsonForms: Set<String> = ["notes", "signals", "check", "modes", "queue", "report", "validation", "mode show", "batch list", "batch show",
+                                      "bootstrap list", "bootstrap metrics", "fix show", "control tasks", "control compare", "control layer-sets",
+                                      "control layer-set", "control evaluate"]
+        if let command, json, !jsonForms.contains(command), !jsonForms.contains("\(command) \(args.peek ?? "")") {
+            throw Failure(message: "--json doesn't go with akit analysis \([command, args.peek].compactMap { $0 }.joined(separator: " ")).")
+        }
         if let command, let code = try await analysisModes(command, &args, options: options, env: env, cwd: cwd, out: out) {
             return code
         }

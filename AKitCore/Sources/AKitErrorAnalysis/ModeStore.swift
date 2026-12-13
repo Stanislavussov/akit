@@ -218,31 +218,49 @@ public struct ModeStore: Sendable {
     /// Returns the new modes, then the old one.
     @discardableResult
     public func split(_ id: String, into parts: [Mode]) async throws -> ModeChange {
+        try await change { modes in try Self.split(id, into: parts, modes: &modes) }
+    }
+
+    /// Splits by name and definition, as the app and `akit analysis mode split` do: each new
+    /// mode's id is a slug of its name, and it keeps the old mode's kind.
+    @discardableResult
+    public func split(_ id: String, named parts: [(name: String, definition: String)]) async throws -> ModeChange {
         try await change { modes in
-            let index = try Self.index(of: id, in: modes)
-            guard modes[index].isCurrent else { throw Failure(message: "Mode \(id) is merged or rejected; it can't be split.") }
-            guard parts.count >= 2 else { throw Failure(message: "Split \(id) into at least two modes.") }
-            var created: [Mode] = []
-            for part in parts {
-                try Self.validate(new: part, among: modes + created)
-                var mode = part
-                mode.version = 1
-                mode.mergedInto = nil
-                mode.origin = modes[index].origin
-                if mode.status == .rejected { mode.status = .candidate }
-                if !mode.kind.takesFixes { mode.fix = nil }
-                created.append(mode)
+            let kind = modes[try Self.index(of: id, in: modes)].kind
+            var taken = Set(modes.map(\.id))
+            let created = parts.map { part in
+                let slug = Clustering.slug(part.name, taken: taken)
+                taken.insert(slug)
+                return Mode(id: slug, name: part.name, kind: kind, definition: part.definition)
             }
-            let list = created.map(\.id).joined(separator: ", ")
-            modes[index].status = .rejected
-            modes[index].rejectedReason = "split into \(list)"
-            modes[index].version += 1
-            modes += created
-            let old = modes[index]
-            return (ModeChange(modes: created + [old],
-                               invalidations: [Invalidation(modeID: id, version: old.version, reason: "split into \(list)")]),
-                    "Split mode \(id) into \(list)")
+            return try Self.split(id, into: created, modes: &modes)
         }
+    }
+
+    private static func split(_ id: String, into parts: [Mode], modes: inout [Mode]) throws -> (ModeChange, String?) {
+        let index = try index(of: id, in: modes)
+        guard modes[index].isCurrent else { throw Failure(message: "Mode \(id) is merged or rejected; it can't be split.") }
+        guard parts.count >= 2 else { throw Failure(message: "Split \(id) into at least two modes.") }
+        var created: [Mode] = []
+        for part in parts {
+            try validate(new: part, among: modes + created)
+            var mode = part
+            mode.version = 1
+            mode.mergedInto = nil
+            mode.origin = modes[index].origin
+            if mode.status == .rejected { mode.status = .candidate }
+            if !mode.kind.takesFixes { mode.fix = nil }
+            created.append(mode)
+        }
+        let list = created.map(\.id).joined(separator: ", ")
+        modes[index].status = .rejected
+        modes[index].rejectedReason = "split into \(list)"
+        modes[index].version += 1
+        modes += created
+        let old = modes[index]
+        return (ModeChange(modes: created + [old],
+                           invalidations: [Invalidation(modeID: id, version: old.version, reason: "split into \(list)")]),
+                "Split mode \(id) into \(list)")
     }
 
     /// Keeps the mode with the reason, so the model isn't offered it again.

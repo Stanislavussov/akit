@@ -149,7 +149,7 @@ struct LocalOnlyCLITests {
         #expect(json.code == 1)
         let decoded = try JSONDecoder().decode(PiDoctor.Report.self, from: Data(json.out.utf8))
         #expect(decoded.problems >= 1 && !decoded.live)
-        #expect(await akit("doctor", "--json").code == 2)
+        #expect(await akit("doctor", "--json").code == 0)
         #expect(AKitCLI.usage.contains("akit doctor pi [--live] [--json]"))
     }
 

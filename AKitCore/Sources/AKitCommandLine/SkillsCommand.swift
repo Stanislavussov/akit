@@ -7,14 +7,15 @@ import Foundation
 /// `akit skills state` and `akit skills set`: turning installed skills on or off per harness
 /// through the harness's own settings (docs/design/harness-support.md, "Skill switches").
 extension AKitCLI {
-    static let skillSwitchUsage = "Use: akit skills state [NAME] | akit skills set NAME --harness claude|pi "
+    static let skillSwitchUsage = "Use: akit skills state [NAME] [--json] | akit skills set NAME --harness claude|pi "
         + "--state on|name-only|manual|off [--project PATH] [--yes]"
 
-    static func skillSwitches(_ subcommand: String, _ args: inout Arguments, yes: Bool, env: HarnessEnvironment, cwd: URL,
+    static func skillSwitches(_ subcommand: String, _ args: inout Arguments, yes: Bool, json: Bool, env: HarnessEnvironment, cwd: URL,
                               projectsRoot: URL, out: (String) -> Void) throws -> Int32 {
         let harnessName = args.value("--harness"), stateName = args.value("--state"), projectPath = args.value("--project")
         let name = args.positional()
         try args.finish()
+        if json, subcommand != "state" { throw Failure(message: "--json goes only with akit skills state.") }
         let skills = SkillScanner.scan(installations: HarnessCatalog.detectAll(in: env),
                                        extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
             .filter { skill in SkillSwitches.harnesses.contains { skill.visibleTo.contains($0) } }
@@ -23,7 +24,7 @@ extension AKitCLI {
             if harnessName != nil || stateName != nil || projectPath != nil || yes { throw Failure(message: skillSwitchUsage) }
             let shown = name.map { name in skills.filter { skill in skill.name == name || SkillSwitches.harnesses.contains { folderName(skill, $0) == name } } } ?? skills
             if let name, shown.isEmpty { throw Failure(message: "No skill named \(name) that Claude Code or Pi sees.") }
-            out(skillStatesText(shown, env: env))
+            out(json ? skillStatesJSON(shown, env: env) : skillStatesText(shown, env: env))
             return 0
         }
 
@@ -111,5 +112,22 @@ extension AKitCLI {
             return (["\(padded)  \(parts.joined(separator: ", "))  \(FileWalk.tilde(skill.file, home: env.homeDirectory))"]
                     + skill.warnings.map { "  ! \($0)" }).joined(separator: "\n")
         }.joined(separator: "\n")
+    }
+
+    /// `akit skills state --json`: each skill with its switch in each harness that sees it
+    /// (`state` is the word `akit skills set --state` takes; neither it nor `unknown`: no switch).
+    static func skillStatesJSON(_ skills: [Skill], env: HarnessEnvironment) -> String {
+        struct Switch: Encodable { let state: String?, unknown: String?, name: String? }
+        struct Entry: Encodable { let name: String, file: String, harnesses: [String: Switch], warnings: [String] }
+        let states = SkillSwitches.states(of: skills, in: env)
+        return encode(skills.sorted { ($0.name, $0.file.path) < ($1.name, $1.file.path) }.map { skill in
+            var harnesses: [String: Switch] = [:]
+            for harness in SkillSwitches.harnesses where skill.visibleTo.contains(harness) {
+                let reading = states[skill.id]?[harness]
+                let unknown: String? = if case .unknown(let reason)? = reading { reason } else { nil }
+                harnesses[harness.rawValue] = Switch(state: reading?.state?.argument, unknown: unknown, name: folderName(skill, harness))
+            }
+            return Entry(name: skill.name, file: FileWalk.tilde(skill.file, home: env.homeDirectory), harnesses: harnesses, warnings: skill.warnings)
+        })
     }
 }

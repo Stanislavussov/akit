@@ -32,7 +32,8 @@ public enum AKitCLI {
                                           them (one brain commit); then akit apply --home
 
         Installed skills, on or off per harness (the harness's own setting; the skill's files stay):
-          akit skills state [NAME]        Each skill Claude Code or Pi sees, with its state in each
+          akit skills state [NAME] [--json]
+                                          Each skill Claude Code or Pi sees, with its state in each
           akit skills set NAME --harness claude|pi --state on|name-only|manual|off [--project PATH] [--yes]
                                           Claude Code: skillOverrides in ~/.claude/settings.json, by
                                           name (manual = user-invocable-only: only /NAME runs it;
@@ -77,7 +78,8 @@ public enum AKitCLI {
 
         Projects (PROJECT is a folder; default: the current one):
           akit answers [PROJECT]          Saved answers for the project (JSON)
-          akit plan [PROJECT] [ANSWERS]   What would change, with diffs (exit 1 if it can't apply)
+          akit plan [PROJECT] [ANSWERS] [--json]
+                                          What would change, with diffs (exit 1 if it can't apply)
           akit apply [PROJECT] [ANSWERS] [--include PATH]... [--exclude PATH]... [--include-unmanaged]
                                           Write it: backup first, removals to the Trash, answers
                                           saved in the brain (work Mac: locally). Files AKit didn't write, or edited
@@ -91,8 +93,10 @@ public enum AKitCLI {
                                           isn't added back, env/headers values are shown masked.
 
         MCP servers, off without deleting them (the harness's own setting; On removes exactly that):
-          akit mcp state [NAME]           Each server Claude Code or Pi uses, with its state in each (with
-                                          NAME: the folders it is off in), and the claude.ai connectors
+          akit mcp state [NAME] [--json]  Each server Claude Code or Pi uses, with its state in each (with
+                                          NAME: the folders it is off in), and the claude.ai connectors.
+                                          --json adds Pi's exposure, the variables each needs (names, and
+                                          whether AKit's Keychain has each; never a value), the last check
           akit mcp set NAME --harness claude|pi --off everywhere [--yes]
                                           Claude Code: mcp__NAME in permissions.deny of
                                           ~/.claude/settings.json (its tools leave the context; the
@@ -147,7 +151,8 @@ public enum AKitCLI {
                                           pi remove SOURCE: the package and its entry in the settings
 
         Worktrees (a local-only project's AKit files, linked into its other git worktrees):
-          akit worktrees [PROJECT]        Each worktree of the repository and the links it lacks
+          akit worktrees [PROJECT] [--json]
+                                          Each worktree of the repository and the links it lacks
           akit worktrees sync [PROJECT]   Make the missing links (only where nothing is; never
                                           removes anything: Apply removes the links of the files it
                                           drops). PROJECT may be a worktree: its main checkout is
@@ -386,7 +391,7 @@ public enum AKitCLI {
                                           the rules). review and sessions need --agent and --model;
                                           the call goes through the send policy and shows in Lab →
                                           Sends. Findings are kept in ~/.akit/lab/analysis
-          akit instructions [FOLDER] [--harness claude|pi|codex|opencode] [--global]
+          akit instructions [FOLDER] [--harness claude|pi|codex|opencode] [--global] [--json]
                                           The instruction files each harness loads for a session in
                                           FOLDER (default: here), in the order the model gets them,
                                           with sizes, the files it skips with the reason, and
@@ -397,7 +402,7 @@ public enum AKitCLI {
                                           reviews and evals ready to read, MCP servers that don't
                                           connect, inbox proposals; each with an akit:// link that
                                           opens its place in AKit (the Attention screen). Reads only
-          akit doctor                     What AKit sees on this Mac and what is wrong (lines with !,
+          akit doctor [--json]            What AKit sees on this Mac and what is wrong (lines with !,
                                           each with what to do). Only reads, never shows a secret.
                                           Run it first when AKit doesn't behave
           akit doctor pi [--live] [--json]
@@ -440,7 +445,8 @@ public enum AKitCLI {
                            trash: (URL) throws -> URL? = Trash.move,
                            ask: ((String) -> String?)? = nil, preferences: Onboarding.Preferences? = nil,
                            input: () -> Data = { Data() }, runner: CommandRunner? = nil,
-                           hardwareHash: () -> String? = MachineProfile.currentHardwareHash) async -> Int32 {
+                           hardwareHash: () -> String? = MachineProfile.currentHardwareHash,
+                           secrets: any SecretStore = KeychainSecretStore()) async -> Int32 {
         // Hidden; the akit binary runs it before everything else (main.swift). Silent, exit 0.
         if arguments.first == "record-session" {
             RecordSession.run(harness: RecordSession.harness(in: arguments), stdin: input(), env: env)
@@ -545,6 +551,7 @@ public enum AKitCLI {
             }
             if command == "insights" {
                 try refuseProjectOptions(options, command: "insights")
+                try refuse([(options.json && args.peek != "status", "--json")], command: ["insights", args.peek].compactMap { $0 }.joined(separator: " "))
                 return try await insights(&args, options: options, env: env, cwd: cwd,
                                           projectsRoot: projectsRoot, hostName: hostName,
                                           hardwareHash: hardwareHash, out: out, err: err, trash: trash, runner: runner)
@@ -573,9 +580,9 @@ public enum AKitCLI {
                     }
                     return report.problems > 0 ? 1 : 0
                 }
-                if options.json { throw Failure(message: "--json goes only with akit doctor pi.") }
                 try args.finish()
-                out(await Doctor.report(.init(env: env, brainRoot: brainRoot(options, cwd: cwd, env: env), projectRoots: [projectsRoot])))
+                let input = Doctor.Input(env: env, brainRoot: brainRoot(options, cwd: cwd, env: env), projectRoots: [projectsRoot])
+                out(options.json ? encode(await Doctor.structured(input)) : await Doctor.report(input))
                 return 0
             }
             if command == "pi" {
@@ -586,6 +593,7 @@ public enum AKitCLI {
                 try refuseProjectOptions(options, command: "instructions")
                 if args.peek == "remove" {
                     _ = args.positional()
+                    try refuse([(options.json, "--json")], command: "instructions remove")
                     // Files AKit rendered from the brain change there, not here (InstructionEdit).
                     let context = await skillContext(brainRoot: brainRoot(options, cwd: cwd, env: env), env: env, projectsRoot: projectsRoot,
                                                      hostName: hostName, installedTargets: installedTargets)
@@ -609,7 +617,7 @@ public enum AKitCLI {
                     return try await instructionsGlobal(&args, json: options.json, yes: options.yes, brain: brain, context: context,
                                                         env: env, cwd: cwd, input: input, out: out)
                 }
-                return try instructions(&args, env: env, cwd: cwd, out: out)
+                return try instructions(&args, json: options.json, env: env, cwd: cwd, out: out)
             }
             if command == "corrections" {
                 try refuseProjectOptions(options, command: "corrections")
@@ -622,7 +630,8 @@ public enum AKitCLI {
                 let sync = first == "sync"
                 let folder = resolve((sync ? args.positional() : first) ?? ".", cwd: cwd, env: env)
                 try args.finish()
-                return try worktrees(sync: sync, folder: folder, env: env, out: out, err: err)
+                try refuse([(sync && options.json, "--json")], command: "worktrees sync")
+                return try worktrees(sync: sync, json: options.json, folder: folder, env: env, out: out, err: err)
             }
             if command == "skills", args.peek == "builtin" {
                 try refuseProjectOptions(options, command: "skills builtin")
@@ -654,14 +663,15 @@ public enum AKitCLI {
             if command == "skills", let subcommand = args.peek, subcommand == "state" || subcommand == "set" {
                 try refuseProjectOptions(options, command: "skills \(subcommand)")
                 _ = args.positional()
-                return try skillSwitches(subcommand, &args, yes: options.yes, env: env, cwd: cwd, projectsRoot: projectsRoot, out: out)
+                return try skillSwitches(subcommand, &args, yes: options.yes, json: options.json, env: env, cwd: cwd, projectsRoot: projectsRoot,
+                                         out: out)
             }
             if command == "mcp" {
                 var checked = options
                 checked.includeUnmanaged = false
                 try refuseProjectOptions(checked, command: "mcp")
-                return try await mcp(&args, yes: options.yes, includeUnmanaged: options.includeUnmanaged, env: env, cwd: cwd,
-                                     projectsRoot: projectsRoot, out: out, err: err)
+                return try await mcp(&args, yes: options.yes, json: options.json, includeUnmanaged: options.includeUnmanaged, env: env, cwd: cwd,
+                                     projectsRoot: projectsRoot, secrets: secrets, out: out, err: err)
             }
             if command == "move" {
                 var checked = options
@@ -692,11 +702,16 @@ public enum AKitCLI {
                                                    out: out, err: err, trash: trash)
                     }
                 }
+                try refuse([(options.json, "--json")], command: "remove")
                 return try await remove(kind: kind, name: name, options: options, env: env, cwd: cwd, projectsRoot: projectsRoot,
                                         hostName: hostName, installedTargets: installedTargets, out: out, trash: trash)
             }
             let projectArgument = args.positional()
             try args.finish()
+            // agent-first.md: --json only where the output has a JSON form.
+            if let command, ["machine", "setup", "init", "check", "skills", "sync", "apply"].contains(command) {
+                try refuse([(options.json, "--json")], command: command)
+            }
             let brainRoot = brainRoot(options, cwd: cwd, env: env)
             if options.name != nil, command != "machine" { throw Failure(message: "--name only goes with akit machine.") }
             if command != "machine", let problem = MachineProfile.load(home: env.homeDirectory).problem { err("akit: \(problem)") }
@@ -793,7 +808,7 @@ public enum AKitCLI {
                 let include = Set(options.include), exclude = Set(options.exclude)
                 let plan = ProjectSetup.plan(project: project, id: id, answers: answers, brain: brain, store: store, forHome: options.home,
                                              piAgentDirSetting: env.variables["PI_CODING_AGENT_DIR"], env: env)
-                out(planText(plan))
+                out(options.json ? planJSON(plan) : planText(plan))
                 guard plan.canApply else { return 1 }
                 guard command == "apply" else { return 0 }
                 let skipped = Set(plan.changes.filter { change in
@@ -828,7 +843,7 @@ public enum AKitCLI {
 
     /// `akit worktrees [sync] [PROJECT]`: the status of each worktree, or a sync. A folder inside
     /// a checkout, or a linked worktree, stands for its main checkout.
-    private static func worktrees(sync: Bool, folder: URL, env: HarnessEnvironment, out: (String) -> Void,
+    private static func worktrees(sync: Bool, json: Bool, folder: URL, env: HarnessEnvironment, out: (String) -> Void,
                                   err: (String) -> Void) throws -> Int32 {
         guard FileManager.default.fileExists(atPath: folder.path) else { throw Failure(message: "No folder at \(folder.path).") }
         guard let checkout = GitCheckout.containing(folder), let main = checkout.mainFolder else {
@@ -839,7 +854,7 @@ public enum AKitCLI {
             throw Failure(message: "\(main.path) is not the top of a git checkout.")
         }
         guard sync else {
-            out(worktreesText(status))
+            out(json ? worktreesJSON(status) : worktreesText(status))
             return 0
         }
         // Pi MCP servers turned off in this project reach new worktrees too (any project, local-only or not).
@@ -881,6 +896,18 @@ public enum AKitCLI {
         }
         if status.needsSync { lines.append("Run akit worktrees sync to fix the lines marked !.") }
         return lines.joined(separator: "\n")
+    }
+
+    /// `akit worktrees --json`: what `worktreesText` shows, as data.
+    static func worktreesJSON(_ status: ProjectWorktrees.Status) -> String {
+        struct Tree: Encodable {
+            let folder: String, branch: String?, linked: [String], lacks: [String], stale: [String], conflicts: [String], needsSync: Bool
+        }
+        struct Output: Encodable { let main: String, units: [String], worktrees: [Tree], needsSync: Bool }
+        return encode(Output(main: status.main.path, units: status.units, worktrees: status.worktrees.map { tree in
+            Tree(folder: tree.folder.path, branch: tree.branch, linked: tree.links.filter { $0.state == .linked }.map(\.path), lacks: tree.lacks,
+                 stale: tree.stale, conflicts: tree.conflicts, needsSync: tree.needsSync)
+        }, needsSync: status.needsSync))
     }
 
     // MARK: - Machine
@@ -1977,6 +2004,40 @@ public enum AKitCLI {
         let same = plan.changes.count - changed.count - own.count
         if same > 0 { lines.append("\n\(same) file\(same == 1 ? "" : "s") unchanged.") }
         return lines.joined(separator: "\n")
+    }
+
+    /// `akit plan --json`: what `planText` shows, as data; every path but the unchanged ones,
+    /// each changed one with its unified diff.
+    static func planJSON(_ plan: ProjectSetup.Plan) -> String {
+        struct Change: Encodable {
+            let path: String, kind: String, layers: [String], replacesUnmanaged: Bool, editedSinceRender: Bool, mergesJSON: Bool, block: Bool
+            let blockNote: String?, diff: [String]
+        }
+        struct Output: Encodable {
+            let project: String, id: String, store: String, record: String, layers: [String], targets: [String], errors: [String]
+            let blockers: [String], warnings: [String], notes: [String], canApply: Bool, changes: [Change], unchanged: Int
+        }
+        let changes = plan.changes.filter { $0.kind != .same }.map { change in
+            let kind = switch change.kind {
+            case .create: "create"
+            case .update: "update"
+            case .same: "same"
+            case .remove: "remove"
+            case .keepEdited: "keep-edited"
+            case .suggest: "suggest"
+            case .own: "own"
+            }
+            let new = change.kind == .remove || change.kind == .keepEdited ? "" : change.newText ?? ""
+            let diff = change.kind != .own && (change.oldText != nil || change.newText != nil)
+                ? TextDiff.unified(TextDiff.lines(from: change.oldText ?? "", to: new)) : []
+            return Change(path: change.path, kind: kind, layers: change.layers, replacesUnmanaged: change.replacesUnmanaged,
+                          editedSinceRender: change.editedSinceRender, mergesJSON: change.mergesJSON, block: change.block,
+                          blockNote: change.blockNote, diff: diff)
+        }
+        return encode(Output(project: plan.project.path, id: plan.id, store: plan.store.isLocal ? "local" : "brain",
+                             record: plan.store.describe(id: plan.id), layers: plan.render.layers, targets: plan.answers.targets,
+                             errors: plan.render.errors, blockers: plan.blockers, warnings: plan.render.warnings, notes: plan.notes,
+                             canApply: plan.canApply, changes: changes, unchanged: plan.changes.count - changes.count))
     }
 
     private static func label(_ kind: ProjectSetup.Change.Kind) -> String {
