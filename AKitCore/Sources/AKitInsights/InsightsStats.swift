@@ -558,11 +558,11 @@ public enum InsightsStats {
 
     /// Owners from the skills installed on this Mac and, with a brain, which of them AKit rendered
     /// from it (`BrainLinks`); window starts of layer skills from the brain's git history.
-    public static func inputs(env: HarnessEnvironment, database: IndexDatabase, brain: Brain?, projectsRoot: URL, hostName: String,
-                       hardware: String?, run: CommandRunner? = nil) async throws -> Inputs {
+    public static func inputs(env: HarnessEnvironment, database: IndexDatabase, brain: Brain?, projectsRoot: URL,
+                       projectRoots: [URL], hostName: String, hardware: String?, run: CommandRunner? = nil) async throws -> Inputs {
         let names = try database.rows("SELECT DISTINCT skill FROM skill_listings").compactMap { $0[0].text }
         let installed = SkillScanner.scan(installations: HarnessCatalog.detectAll(in: env),
-                                          extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
+                                          extraProjects: ProjectFinder.projects(inRoots: projectRoots), in: env)
         let links = try brain.map { brain in
             BrainLinks.links(for: installed, brain: brain,
                              folders: try projectFolders(database, env: env, projectsRoot: projectsRoot, hostName: hostName),

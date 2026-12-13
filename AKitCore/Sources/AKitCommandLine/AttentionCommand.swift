@@ -40,7 +40,7 @@ extension AKitCLI {
         let items: [Item]
     }
 
-    static func attention(_ arguments: [String], env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
+    static func attention(_ arguments: [String], env: HarnessEnvironment, cwd: URL, projectRoots: [URL],
                           out: (String) -> Void, now: Date = .now) throws -> Int32 {
         var args = Arguments(arguments)
         if args.flag("--help") || args.flag("-h") {
@@ -49,11 +49,11 @@ extension AKitCLI {
         }
         let json = args.flag("--json")
         let all = args.flag("--all")
-        let brainFolder = args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+        let brainFolder = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
         let projects = args.values("--project").map { resolve($0, cwd: cwd, env: env) }
         try args.finish()
         let items = Attention.collect(env: env, brain: Brain.load(from: brainFolder),
-                                      projects: projects.isEmpty ? ProjectFinder.projects(inRoots: [projectsRoot]) : projects, now: now)
+                                      projects: projects.isEmpty ? ProjectFinder.projects(inRoots: projectRoots) : projects, now: now)
         let dismissals = AttentionDismissals.load(home: env.homeDirectory)
         let shown = all ? items : items.filter { !dismissals.hides($0) }
         if json {

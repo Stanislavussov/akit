@@ -29,6 +29,11 @@ akit init                       # a new empty brain: core layer with /akit and /
 akit machine                    # personal or work Mac
 akit machine work [--name NAME] # project answers and locks stay on this Mac, never in the brain
 akit machine personal           # back to committing them in the brain (the default)
+akit config [--json]            # the brain folder, the project folders and the knowledge backup,
+                                # the same for the app and the command (~/.akit/config.json)
+akit config set brain DIR | project-roots DIR [DIR…] | backup on|off [--yes]
+akit config reset brain|project-roots [--yes]
+                                # change them as Settings does; without --yes only shown
 akit check                      # problems in layers/skills (exit 1 if any)
 akit layers [--json]            # what exists: fields, skills, files per layer
 akit skills                     # skills in the brain
@@ -476,9 +481,18 @@ akit lab start                        # start the next queued run, if none is ru
 akit lab cancel ID                     # stop a running run, or drop a queued one
 akit lab remove ID                     # move a run's folder to the Trash
 akit lab sends [--json]                # the send log: what went where, tokens, recorded cost
+akit lab settings [--json]             # the review language (Settings → Lab)
+akit lab settings language LANG [--yes]
+                                       # the language of reviews and analyses without --language
+akit lab policy scrub                  # what is masked before a send: host names, other patterns, e-mails
+akit lab policy scrub host|pattern add REGEX [--yes]
+akit lab policy scrub emails mask [--yes]
+                                       # mask more before a send; only widens the protection
 ```
 
-Ask before `--yes` or a run without `--no-start`: it spends tokens. `akit lab run ID` is what the
+Removing a scrub pattern or keeping e-mails is for the user, in Settings → Sending policy: the
+command has no way to do it. Ask before `akit lab new … --yes` or a run without `--no-start`: it spends
+tokens. `akit lab run ID` is what the
 run's tab executes; don't run it yourself.
 
 Error analysis (`akit analysis --help` for every option; files in `~/.akit/lab/analysis`) finds

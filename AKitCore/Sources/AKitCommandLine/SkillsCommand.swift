@@ -11,13 +11,13 @@ extension AKitCLI {
         + "--state on|name-only|manual|off [--project PATH] [--yes]"
 
     static func skillSwitches(_ subcommand: String, _ args: inout Arguments, yes: Bool, json: Bool, env: HarnessEnvironment, cwd: URL,
-                              projectsRoot: URL, out: (String) -> Void) throws -> Int32 {
+                              projectRoots: [URL], out: (String) -> Void) throws -> Int32 {
         let harnessName = args.value("--harness"), stateName = args.value("--state"), projectPath = args.value("--project")
         let name = args.positional()
         try args.finish()
         if json, subcommand != "state" { throw Failure(message: "--json goes only with akit skills state.") }
         let skills = SkillScanner.scan(installations: HarnessCatalog.detectAll(in: env),
-                                       extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
+                                       extraProjects: ProjectFinder.projects(inRoots: projectRoots), in: env)
             .filter { skill in SkillSwitches.harnesses.contains { skill.visibleTo.contains($0) } }
 
         if subcommand == "state" {

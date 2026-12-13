@@ -30,26 +30,37 @@ if getuid() == 0 {
     exit(2)
 }
 let env = HarnessEnvironment.current
-// The app's projects folder (Settings), so a project gets the same id in both;
-// AKIT_PROJECTS_ROOT overrides it.
+// The project folders of ~/.akit/config.json, the same as the app's, so a project gets the same id
+// in both; AKIT_PROJECTS_ROOT overrides them. The app's setting from before config.json counts for
+// one release (agent-first.md, step 1).
 let appDefaults = UserDefaults(suiteName: "dev.ussov.akit")
-let projectsOverride = env.variables["AKIT_PROJECTS_ROOT"].flatMap { $0.isEmpty ? nil : $0 }
-let projectsRoot = env.expand(projectsOverride
-    ?? appDefaults?.stringArray(forKey: "projectRoots")?.first
-    ?? ProjectFinder.defaultRoots[0])
-// The Pi skill modes extension's ask before each run: before the harness detection, read only.
+let folders = Result {
+    try AKitConfig.projectRoots(env: env, app: appDefaults?.stringArray(forKey: "projectRoots"), defaults: ProjectFinder.defaultRoots)
+}
+// The Pi skill modes extension's ask before each run: before the harness detection, read only. A hook,
+// so a config.json it can't read leaves it with the default folders instead of failing the run.
 if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "skills", CommandLine.arguments[2] == "resolve" {
+    let projectsRoot = env.expand((try? folders.get().roots[0]) ?? ProjectFinder.defaultRoots[0])
     exit(AKitCLI.skillsResolve(Array(CommandLine.arguments.dropFirst(3)), env: env, projectsRoot: projectsRoot,
                                input: { (try? FileHandle.standardInput.readToEnd()) ?? Data() },
                                out: { print($0) }, err: { FileHandle.standardError.write(Data(($0 + "\n").utf8)) }))
 }
+let projectRoots: [URL]
+do {
+    projectRoots = try folders.get().roots.map(env.expand)
+} catch {
+    FileHandle.standardError.write(Data("akit: \(error.localizedDescription)\n".utf8))
+    exit(2)
+}
 let installed = HarnessCatalog.detectAll(in: env).compactMap { ProjectAnswers.target(for: $0.id) }
 let preferences = Onboarding.Preferences(
-    projectsRoot: { projectsOverride ?? appDefaults?.stringArray(forKey: "projectRoots")?.first },
-    // The app's settings belong to the real home; a script with another $HOME doesn't change them.
+    projectsRoot: { (try? folders.get()).flatMap { $0.source == .defaults ? nil : $0.roots[0] } },
     setProjectsRoot: { folder in
-        guard env.homeDirectory.standardizedFileURL == FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL else { return }
-        appDefaults?.set([folder], forKey: "projectRoots")
+        do {
+            try AKitConfig.update(env: env) { $0.projectRoots = [folder] }
+        } catch {
+            FileHandle.standardError.write(Data("akit: \(error.localizedDescription)\n".utf8))
+        }
     })
 // Questions only when a person is typing (not in scripts or CI).
 let ask: ((String) -> String?)? = isatty(0) != 0 ? { question in
@@ -59,7 +70,7 @@ let ask: ((String) -> String?)? = isatty(0) != 0 ? { question in
 } : nil
 let code = await AKitCLI.run(Array(CommandLine.arguments.dropFirst()), env: env,
                              cwd: URL(filePath: FileManager.default.currentDirectoryPath, directoryHint: .isDirectory),
-                             projectsRoot: projectsRoot,
+                             projectRoots: projectRoots,
                              installedTargets: installed,
                              out: { print($0) },
                              err: { FileHandle.standardError.write(Data(($0 + "\n").utf8)) },

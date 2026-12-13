@@ -27,7 +27,7 @@ public enum Onboarding {
         }
     }
 
-    /// Where the app keeps the projects folder; `akit` reads the same setting.
+    /// The projects folder in `~/.akit/config.json`, which the app reads too.
     public struct Preferences {
         public var projectsRoot: () -> String?
         public var setProjectsRoot: (String) -> Void

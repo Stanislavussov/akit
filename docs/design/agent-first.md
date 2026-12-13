@@ -2,7 +2,7 @@
 
 Status: 2026-12-13, planned with the user; the user accepted this doc and decisions AF1–AF7 the
 same day (all recommended options; AF5's reading for the existing `lab policy allow` and `limit`
-is still open). Step 0 built 2026-12-13. Steps 1–5 are not started. The parity table was
+is still open). Steps 0 and 1 built 2026-12-13. Steps 2–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -72,9 +72,11 @@ AKit's own bookkeeping, like the installed release tag (`AppUpdate.swift:65, 127
 processing time estimates (`MeetingsCore/ProcessingEstimate.swift:46-52`), is not a choice and is
 treated as view state.
 
-Settings that are in UserDefaults today and move to files: the brain folder and the project
-folders (`AppModel.swift:149-157, 881-891`, step 1), the model, thinking and language of each
-feature (step 3, listed in the table), Agent Reports' sections and the skills.sh folder (step 3).
+Settings that were in UserDefaults and move to files: the brain folder and the project folders
+(step 1, built: `~/.akit/config.json`; the app moves its old keys there once and then removes them,
+and the command reads the old keys only while the config lacks them), the model, thinking and
+language of each feature (step 3, listed in the table), Agent Reports' sections and the skills.sh
+folder (step 3).
 
 ## Decisions
 
@@ -117,19 +119,19 @@ its rows are added here in the same commit.
 
 | UI action | Core function | Command | Status |
 |---|---|---|---|
-| Settings → Brain repo → Choose… / Reset to Default | `AppModel.brainPath` → UserDefaults (`AppModel.swift:155, 891`) | `--brain DIR` per call only | missing — step 1 (`akit config set brain`) |
-| Settings → project folders: Add Folder… / Remove / Reset to Default | `AppModel.projectRoots` → UserDefaults (`AppModel.swift:150, 890`) | `AKIT_PROJECTS_ROOT`; the command scans one folder | missing — step 1 (`akit config set project-roots`) |
+| Settings → Brain repo → Choose… / Reset to Default | `AppModel.brainPath` → `AKitConfig.update` (`AppModel.saveConfig`) | `akit config set brain DIR`, `akit config reset brain`; `--brain DIR` per call | built — every command's brain is `Brain.root(env:)` |
+| Settings → project folders: Add Folder… / Remove / Reset to Default | `AppModel.projectRoots` → `AKitConfig.update` (`AppModel.saveConfig`) | `akit config set project-roots DIR…`, `akit config reset project-roots`; `AKIT_PROJECTS_ROOT` for one run | built — the command scans every folder (`AKitConfig.projectRoots`) |
 | Settings → This Mac is / Make Personal | `AppModel.setMachine` → `MachineProfile` (`AppModel.swift:173`) | `akit machine [work [--name NAME] \| personal]` | built |
 | Settings → Commit name / Commit email | `AppModel.setBrainIdentity` (`AppModel.swift:186`), the brain's git config | — (`git -C <brain> config` works) | missing — not in a step yet |
-| Settings → Back up knowledge and meetings to the brain | `BrainBackup.setEnabled` (`SettingsView.swift:140`) | — | missing — step 1 (`akit config set backup on\|off`) |
+| Settings → Back up knowledge and meetings to the brain | `BrainBackup.setEnabled` (`SettingsView.swift:140`) | `akit config set backup on\|off` | built |
 | Settings → Knowledge base folder: Choose… / Move Base… / Reset to Default | `KnowledgeBase.setFolder` / `move` / `resetFolder` (`Knowledge/KnowledgeSettingsSection.swift:107-142`) | `akit kb path [WORLD] --set\|--move\|--reset` | person-only (CLI) — moves the base |
 | Settings → Knowledge check model | `LabSettings.knowledgeCheckAgent`, `knowledgeCheckModels` | `akit kb check-model [MODEL [THINKING]] [--harness]` | person-only (CLI) — marked so (`KnowledgeCommand.swift:1025`) |
-| Settings → Lab → Review language | `LabSettings.update` → `reportLanguage` (`SettingsView.swift:169, 186-189`) | `akit lab new review --language` per run only | missing — step 1 (`akit lab settings language LANG`) |
+| Settings → Lab → Review language | `LabSettings.update` → `reportLanguage` (`SettingsView.swift:169, 186-189`) | `akit lab settings language LANG`; `--language` per run | built |
 | Settings → Translation model | `LabSettings.update` → `translationAgent` | `akit translate model [HARNESS [MODEL [EFFORT]]]` (`TranslateCommand.swift:134-149`) | built |
 | Settings → Sending policy: allowed destinations | `LabSettings.allowedDestinations` | `akit lab policy allow\|remove HARNESS PROVIDER ACCOUNT ORG` | built — whether AF5 makes `allow` person-only is open |
 | Settings → Sending policy: Pi accounts | `LabSettings.piAccounts` | `akit lab policy pi-account PROVIDER ACCOUNT ORG` | built |
 | Settings → Sending policy: monthly limit | `LabSettings.monthlyLimit` | `akit lab policy limit DOLLARS\|none` | built — whether AF5 makes raising it and `none` person-only is open |
-| Settings → Sending policy: scrub hosts, mask e-mails, extra patterns | `LabSettings.scrub` (`AKitFoundation/Scrubber.swift:17-22`) | `akit lab policy` shows them | missing — step 1 (`akit lab policy scrub … add`; removing is person-only, AF5) |
+| Settings → Sending policy: scrub hosts, mask e-mails, extra patterns | `LabSettings.update` → `scrub` (`AKitFoundation/Scrubber.swift:17-22`) | `akit lab policy scrub`, `scrub host\|pattern add REGEX`, `scrub emails mask` | built — adding only; removing a pattern and keeping e-mails are person-only (UI), AF5 |
 | Settings → Ask before Ask AKit sends | UserDefaults `AskAKitModel.confirmKey`, `skipConfirmKey` (`SettingsView.swift:23, 198-211`) | — | person-only (UI) — consent, AF6 |
 | Ask Pi → Don't ask again | UserDefaults `KnowledgeAskModel.skipConfirmKey` (`Knowledge/KnowledgeAskPanel.swift:189-201`) | — | person-only (UI) — consent, AF6 |
 | Overview → custom harnesses (harness editor) | `CustomHarnessStore.update` (`AppModel.swift:1259`) | — | missing — step 4.7 (`akit harness list\|add\|remove`) |

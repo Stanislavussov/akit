@@ -90,6 +90,20 @@ extension AKitCLI {
                                           only to put Pi on the allowed list
           akit lab policy limit DOLLARS|none
                                           Monthly limit on recorded cost
+          akit lab policy scrub           The scrub patterns: host names and other text masked before
+                                          a send, and whether e-mails are masked
+          akit lab policy scrub host|pattern add REGEX [--yes]
+          akit lab policy scrub emails mask [--yes]
+                                          Mask more before a send: a host name pattern, any other
+                                          pattern (case-insensitive regexes), or e-mails. Only widens
+                                          the protection; removing a pattern or keeping e-mails is
+                                          for a person (Settings → Sending policy)
+
+        Settings (Settings → Lab):
+          akit lab settings [--json]      The review language
+          akit lab settings language LANG [--yes]
+                                          The language of reviews and analyses when a run doesn't
+                                          give --language: a code such as en, ru or cs
           akit lab sends [--json]         The send log: what went where, tokens, recorded cost
         """
 
@@ -118,9 +132,9 @@ extension AKitCLI {
         let repeatsText = args.value("--repeats")
         let keep = args.flag("--keep")
         let command = args.positional()
-        // agent-first.md: --json only where the output has a JSON form (policy: only its bare form).
-        let policyAction = command == "policy" ? args.peek : nil
-        try refuse([(json && (!["analyze", "compare", "list", "show", "policy", "sends"].contains(command ?? "") || policyAction != nil), "--json")],
+        // agent-first.md: --json only where the output has a JSON form (policy and settings: only their bare form).
+        let policyAction = command == "policy" || command == "settings" ? args.peek : nil
+        try refuse([(json && (!["analyze", "compare", "list", "show", "policy", "sends", "settings"].contains(command ?? "") || policyAction != nil), "--json")],
                    command: ["lab", command, policyAction].compactMap { $0 }.joined(separator: " "))
         let repo = repoText.map { resolve($0, cwd: cwd, env: env) } ?? cwd
         switch command {
@@ -330,6 +344,8 @@ extension AKitCLI {
             return 0
         case "policy":
             return try await policy(&args, json: json, model: modelText, env: env, out: out)
+        case "settings":
+            return try labSettings(&args, json: json, env: env, out: out)
         case "sends":
             try args.finish()
             let records = SendLog.records(env: env)
@@ -447,8 +463,91 @@ extension AKitCLI {
             }
             try LabSettings.update(env: env) { $0.monthlyLimit = limit }
             out("Monthly limit: " + (limit.map { String(format: "$%.2f", $0) } ?? "none") + ".")
+        case "scrub":
+            return try scrub(&args, settings: settings, env: env, out: out)
         case let other:
             throw Failure(message: "Unknown “akit lab policy \(other ?? "")”. Run akit lab --help.")
+        }
+        return 0
+    }
+
+    /// `akit lab policy scrub …`: the agent may only widen the protection (agent-first.md, AF5).
+    private static func scrub(_ args: inout Arguments, settings: LabSettings, env: HarnessEnvironment, out: (String) -> Void) throws -> Int32 {
+        let yes = args.flag("--yes")
+        let kind = args.positional()
+        guard let kind else {
+            try args.finish()
+            let own = settings.scrub
+            var lines = ["E-mails: " + (own.maskEmails ? "masked" : "kept"), "Host patterns: " + (own.hosts.isEmpty ? "none" : "")]
+            lines += own.hosts.map { "  \($0)" }
+            lines.append("Other patterns: " + (own.extra.isEmpty ? "none" : ""))
+            lines += own.extra.map { "  \($0)" }
+            out(lines.joined(separator: "\n"))
+            return 0
+        }
+        let change: (label: String, apply: (inout Scrubber.OwnPatterns) -> Void, done: Bool)
+        switch kind {
+        case "host", "pattern":
+            guard args.positional() == "add", let pattern = args.positional() else {
+                throw Failure(message: "akit lab policy scrub \(kind) add REGEX. Removing one is for a person, in Settings → Sending policy.")
+            }
+            guard (try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])) != nil else {
+                throw Failure(message: "\(pattern) is not a regular expression.")
+            }
+            let isHost = kind == "host"
+            let present = isHost ? settings.scrub.hosts.contains(pattern) : settings.scrub.extra.contains(pattern)
+            change = ("\(isHost ? "host pattern" : "pattern") \(pattern)",
+                      { own in if isHost { own.hosts.append(pattern) } else { own.extra.append(pattern) } }, present)
+        case "emails":
+            guard args.positional() == "mask" else {
+                throw Failure(message: "akit lab policy scrub emails mask. Keeping e-mails is for a person, in Settings → Sending policy.")
+            }
+            change = ("masking e-mails", { $0.maskEmails = true }, settings.scrub.maskEmails)
+        default:
+            throw Failure(message: "akit lab policy scrub host|pattern add REGEX, or akit lab policy scrub emails mask.")
+        }
+        try args.finish()
+        guard !change.done else {
+            out("Already \(change.label).")
+            return 0
+        }
+        out("Scrub: add \(change.label).")
+        guard yes else {
+            out("Run again with --yes to do it.")
+            return 0
+        }
+        try LabSettings.update(env: env) { change.apply(&$0.scrub) }
+        out("Saved.")
+        return 0
+    }
+
+    /// `akit lab settings …`: Settings → Lab.
+    private static func labSettings(_ args: inout Arguments, json: Bool, env: HarnessEnvironment, out: (String) -> Void) throws -> Int32 {
+        let yes = args.flag("--yes")
+        let settings = LabSettings.load(env: env)
+        switch args.positional() {
+        case nil:
+            try args.finish()
+            out(json ? encode(["reportLanguage": settings.reportLanguage.rawValue])
+                : "Review language: \(settings.reportLanguage.rawValue) (\(settings.reportLanguage.name))")
+        case "language":
+            guard let text = args.positional(), let language = LabLanguage(rawValue: text) else {
+                throw Failure(message: "akit lab settings language LANG: one of \(LabLanguage.codes).")
+            }
+            try args.finish()
+            guard language != settings.reportLanguage else {
+                out("The review language is already \(language.rawValue).")
+                return 0
+            }
+            out("Review language: \(settings.reportLanguage.rawValue) → \(language.rawValue) (\(language.name))")
+            guard yes else {
+                out("Run again with --yes to do it.")
+                return 0
+            }
+            try LabSettings.update(env: env) { $0.reportLanguage = language }
+            out("Saved.")
+        case let other:
+            throw Failure(message: "Unknown “akit lab settings \(other ?? "")”. Run akit lab --help.")
         }
         return 0
     }

@@ -186,7 +186,7 @@ extension AKitCLI {
             out(reviewUsage)
             return 0
         }
-        let brain = args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.defaultRoot(home: env.homeDirectory)
+        let brain = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
         let project = args.value("--project")
         let scenario = args.value("--scenario")
         let wis = try args.values("--wi").map { text -> Int in

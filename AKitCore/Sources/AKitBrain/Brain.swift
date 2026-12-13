@@ -50,9 +50,17 @@ public struct Brain: Sendable {
     public let problems: [Problem]
     public var projects: [Project] = []
 
-    /// Default location; overridable in Settings.
+    /// Default location; overridable in Settings and `akit config`.
+    public static let defaultPath = "~/.akit/registry"
+
     public static func defaultRoot(home: URL) -> URL {
         home.appending(path: ".akit/registry", directoryHint: .isDirectory)
+    }
+
+    /// The brain the app and the command use: `brain` in `~/.akit/config.json`, else the default.
+    /// A `--brain` option comes before it.
+    public static func root(env: HarnessEnvironment) throws -> URL {
+        try AKitConfig.load(env: env).brain.map(env.expand) ?? defaultRoot(home: env.homeDirectory)
     }
 
     /// Fields every layer can use without declaring them.

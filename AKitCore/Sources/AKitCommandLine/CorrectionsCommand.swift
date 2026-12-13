@@ -19,7 +19,7 @@ extension AKitCLI {
         """
 
     static func corrections(_ args: inout Arguments, options: Options, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
-                            hostName: String, installedTargets: [String], out: (String) -> Void) async throws -> Int32 {
+                            projectRoots: [URL], hostName: String, installedTargets: [String], out: (String) -> Void) async throws -> Int32 {
         let daysText = args.value("--days"), projectArgument = args.value("--project"), to = args.value("--to")
         let model = args.value("--model"), thinking = args.value("--thinking"), show = args.flag("--show")
         let subcommand = args.positional()
@@ -108,9 +108,9 @@ extension AKitCLI {
             break
         }
         // apply and remove write files: the brain and the projects' folders.
-        let root = brainRoot(options, cwd: cwd, env: env)
+        let root = try brainRoot(options, cwd: cwd, env: env)
         let brain = Brain.load(from: root)
-        let context = await skillContext(brainRoot: root, env: env, projectsRoot: projectsRoot, hostName: hostName, installedTargets: installedTargets)
+        let context = await skillContext(brainRoot: root, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName, installedTargets: installedTargets)
         let rendered = InstructionEdit.renderedFiles(projects: context.projectFolders, store: context.store)
         var state: CorrectionsState
         do { state = try CorrectionsState.load(env: env) } catch { throw failure(error) }

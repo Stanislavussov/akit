@@ -74,7 +74,7 @@ extension AKitCLI {
         let rules: String
     }
 
-    static func skillPort(_ args: inout Arguments, json: Bool, yes: Bool, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
+    static func skillPort(_ args: inout Arguments, json: Bool, yes: Bool, env: HarnessEnvironment, cwd: URL, projectRoots: [URL],
                           out: (String) -> Void, trash: (URL) throws -> URL?) async throws -> Int32 {
         if args.flag("--help") || args.flag("-h") || args.isEmpty {
             out(skillPortUsage)
@@ -149,7 +149,7 @@ extension AKitCLI {
             throw Failure(message: "--change and other: answers need the model, which turns them into rules: leave out --no-model.")
         }
         if yes, target == nil { throw Failure(message: "--yes writes the port: say where with --to global or --to project PATH.") }
-        let source = try portSource(skillText, env: env, cwd: cwd, projectsRoot: projectsRoot)
+        let source = try portSource(skillText, env: env, cwd: cwd, projectRoots: projectRoots)
 
         // Questions: the detectors' (and, asked for, the model's); answers from --answer, then the preset's.
         var draft: SkillPort.Draft
@@ -307,12 +307,12 @@ extension AKitCLI {
     }
 
     /// A folder with a SKILL.md, else the one skill of that name (or folder name) Claude Code sees.
-    static func portSource(_ text: String, env: HarnessEnvironment, cwd: URL, projectsRoot: URL) throws -> URL {
+    static func portSource(_ text: String, env: HarnessEnvironment, cwd: URL, projectRoots: [URL]) throws -> URL {
         let folder = resolve(text, cwd: cwd, env: env)
         if FileManager.default.fileExists(atPath: folder.appending(path: SkillPort.skillFile).path) { return folder }
         if text.contains("/") { throw Failure(message: "\(folder.path) has no \(SkillPort.skillFile).") }
         let skills = SkillScanner.scan(installations: HarnessCatalog.detectAll(in: env),
-                                       extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
+                                       extraProjects: ProjectFinder.projects(inRoots: projectRoots), in: env)
             .filter { $0.visibleTo.contains(.claudeCode) && !$0.isSingleFile && ($0.name == text || $0.folder.lastPathComponent == text) }
         let global = skills.filter { $0.scope == .global }
         let picked = global.count == 1 ? global : skills

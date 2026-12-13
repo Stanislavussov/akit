@@ -693,7 +693,7 @@ extension UsageSummaryTests {
         file.days[later] = .init(sessions: 1, firstContextSum: 0, firstContextN: 0, skills: ["review": [1, 0, 0]])
         try write(".akit/registry/insights/machines/\(original).json", String(decoding: UsageSummary.encode(file), as: UTF8.self))
         func others(hardware: String?) async throws -> UsageSummary.Others {
-            try await Recommender.inputs(env: env, database: db, brain: brain, project: nil, projectsRoot: home.appending(path: "Projects"),
+            try await Recommender.inputs(env: env, database: db, brain: brain, project: nil, projectsRoot: home.appending(path: "Projects"), projectRoots: [home.appending(path: "Projects")],
                                          hostName: "TestMac.local", hardware: hardware).others
         }
 
@@ -788,7 +788,7 @@ extension UsageSummaryTests {
         #expect(others.projects == [Self.project: ["fedcba9876543210": UsageSummary.File(version: 1, machine: "fedcba9876543210", days: other.days)]])
 
         // Their description hashes feed the description window; this Mac's own file doesn't.
-        let inputs = try await InsightsStats.inputs(env: env, database: db, brain: brain, projectsRoot: home.appending(path: "Projects"),
+        let inputs = try await InsightsStats.inputs(env: env, database: db, brain: brain, projectsRoot: home.appending(path: "Projects"), projectRoots: [home.appending(path: "Projects")],
                                                     hostName: "TestMac.local", hardware: "hw-1")
         #expect(inputs.otherMacHashes["tdd"] == [.init(fromDay: day(40), hash: "h-other")])
     }

@@ -10,7 +10,7 @@ import Foundation
 extension AKitCLI {
     static let piUsage = "Use: akit pi packages [--json] | akit pi packages install [SOURCE] [--project PATH] [--yes] | akit pi packages remove SOURCE [--project PATH] [--yes]"
 
-    static func pi(_ args: inout Arguments, yes: Bool, json: Bool, env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
+    static func pi(_ args: inout Arguments, yes: Bool, json: Bool, env: HarnessEnvironment, cwd: URL, projectRoots: [URL],
                    out: (String) -> Void) async throws -> Int32 {
         let projectPath = args.value("--project")
         guard args.positional() == "packages" else { throw Failure(message: piUsage) }
@@ -22,7 +22,7 @@ extension AKitCLI {
         switch action {
         case nil:
             if yes || project != nil { throw Failure(message: piUsage) }
-            return piPackagesList(json: json, env: env, projectsRoot: projectsRoot, out: out)
+            return piPackagesList(json: json, env: env, projectRoots: projectRoots, out: out)
         case "install":
             if json { throw Failure(message: "--json goes only with akit pi packages.") }
             if source == nil, project != nil { throw Failure(message: "akit pi packages install without SOURCE installs every missing package; it takes no --project.") }
@@ -37,10 +37,10 @@ extension AKitCLI {
     }
 
     /// Every package in Pi's settings (global, then projects Pi or the projects folder knows), installed or not.
-    static func piPackagesList(json: Bool, env: HarnessEnvironment, projectsRoot: URL, out: (String) -> Void) -> Int32 {
+    static func piPackagesList(json: Bool, env: HarnessEnvironment, projectRoots: [URL], out: (String) -> Void) -> Int32 {
         let home = env.homeDirectory
         let installations = HarnessCatalog.detectAll(in: env)
-        let projects = SkillScanner.projects(installations: installations, extraProjects: ProjectFinder.projects(inRoots: [projectsRoot]), in: env)
+        let projects = SkillScanner.projects(installations: installations, extraProjects: ProjectFinder.projects(inRoots: projectRoots), in: env)
         let listing = PiPackages.list(configRoot: env.piAgentDirectory, projects: projects, in: env)
         struct Row: Encodable {
             let source: String, name: String, version: String?, installed: Bool, settings: String, project: String?
