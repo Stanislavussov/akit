@@ -30,6 +30,12 @@ public enum AKitCLI {
                                           AKit's own skills (akit, akit-context) in this brain:
                                           missing, outdated or not in core. --yes adds or updates
                                           them (one brain commit); then akit apply --home
+          akit import skills [NAME…|--all] [--from DIR] [--layer LAYER] [--mode auto|manual] [--json] [--yes]
+                                          Copy skills (from ~/.agents/skills by default) into the
+                                          brain and list them in a layer (core, manual); one commit
+          akit layer new NAME [--description TEXT] [--requires LAYER[,LAYER…]] [--yes]
+          akit layer skill add LAYER SKILL… --mode auto|manual [--yes]
+                                          Make an empty layer; list brain skills in a layer (committed)
 
         Installed skills, on or off per harness (the harness's own setting; the skill's files stay):
           akit skills state [NAME] [--json]
@@ -500,6 +506,12 @@ public enum AKitCLI {
         do {
             if arguments.first == "config" {
                 return try config(Array(arguments.dropFirst()), env: env, cwd: cwd, projectRoots: projectRoots, out: out)
+            }
+            if arguments.first == "import" {
+                return try await importSkills(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out)
+            }
+            if arguments.first == "layer" {
+                return try await layerCommand(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out)
             }
             // Lab has its own options (--repo, --json, …); none of the brain's apply.
             if arguments.first == "lab" {
@@ -2094,7 +2106,7 @@ public enum AKitCLI {
         return (try? encoder.encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
 
-    private static func list(_ text: String) -> [String] {
+    static func list(_ text: String) -> [String] {
         text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 

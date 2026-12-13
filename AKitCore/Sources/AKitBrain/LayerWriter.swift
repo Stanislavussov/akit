@@ -44,8 +44,8 @@ public enum LayerWriter {
 
     static let agentsTemplate = "AGENTS.md"
 
-    /// The layer.yaml text for a draft.
-    static func manifest(_ draft: Draft) throws(Failure) -> String {
+    /// The layer.yaml text for a draft, as `create` writes it (`akit layer new` shows it first).
+    public static func manifest(_ draft: Draft) throws(Failure) -> String {
         var lines = ["name: \(try scalar(draft.name))"]
         let description = draft.description.trimmingCharacters(in: .whitespacesAndNewlines)
         if !description.isEmpty { lines.append("description: \(try scalar(description))") }

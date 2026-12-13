@@ -2,7 +2,9 @@
 
 Status: 2026-12-13, planned with the user; the user accepted this doc and decisions AF1–AF7 the
 same day (all recommended options; AF5's reading for the existing `lab policy allow` and `limit`
-is still open). Steps 0, 1 and 2 built 2026-12-13. Steps 3–5 are not started. The parity table was
+is still open). Steps 0, 1 and 2 built 2026-12-13. The boundary between AKit and the harness and
+AF8–AF10 accepted the same day; of step 4.2, `akit import skills`, `akit layer new` and `akit layer
+skill add` built first (AF7 as changed). Steps 3–5 are not started otherwise. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -59,6 +61,50 @@ Guardrails, which the rules don't override:
 - **Person-only.** `kb accept` and `kb reject` stay person-only (K22, `knowledge.md`); Accept of a
   map proposal gets the same person-only command, never an agent's auto-accept.
 
+## Boundary: AKit and the harness
+
+Accepted by the user on 2026-12-13 (AF8). The harness runs; AKit lays out and shows. The rules are
+checked in order; the first that fits decides.
+
+1. **Secrets, accounts and work data stay on the machine.** Keys, `auth.json`, MCP env and headers
+   live only in the harness's files or the Keychain; AKit never copies them. Work rules and data
+   live only in what doesn't leave this Mac: `~/.agents/local/` or a local layer.
+2. **Code the harness runs is the harness's.** Pi extensions, Claude Code hooks and the guardrails
+   are edited as code, with their own tests and git; AKit doesn't write them. The exception is
+   AKit's own integration code (`akit-record.ts`, `akit-flow`, `akit-skill-modes.ts`), which AKit
+   installs and removes.
+3. **Text for agents that the user writes has its source in the brain.** Skills, the shared
+   instructions and their references. AKit lays them out into harnesses and projects with `plan` →
+   `apply`; an edit to a copy in a harness's file is a mistake, the next apply reverts it.
+4. **What is on where is set in one place, AKit.** Skills on or off and auto or manual, MCP servers
+   on or off, Pi packages, for the user's own content and for others'. AKit writes them in the
+   harness's format, with a preview and a backup. Others' content (skills.sh, what Herdr or a plugin
+   installs) stays where it was installed; its lock is its source.
+5. **The harness's other settings are the harness's.** Model, permissions, hooks, theme, sessions:
+   AKit shows them and doesn't write them.
+
+AKit's own data (knowledge bases, notebook, review, lab, flows, Meetings, `config.json`) is all
+AKit's. MCP server definitions stay in the harness's file by rule 1 (they hold env); AKit edits and
+switches them.
+
+What the boundary moves, with what was found on 2026-12-13:
+
+- **The shared instructions** (AF9): `~/.agents/AGENTS.md`, linked today as `~/AGENTS.md` and
+  `~/.claude/CLAUDE.md`, and its references become the core layer's text, which AKit writes as its
+  block (`GlobalInstructions`; `akit instructions global` says "core has no text yet"). The links
+  must become plain files first: AKit writes a block at a file's real path, so the block would land
+  in the source itself and, through `~/.pi/agent/AGENTS.md` → `~/.agents/local/work.md`, in the
+  work rules. Unchecked: whether Pi also reads `~/AGENTS.md` (the core text would come twice), and
+  whether a layer can lay out files other than skills (the references).
+- **The user's own skills** (AF10): 29 skills in `~/.agents/skills` are not in the brain; 8 have a
+  skills.sh lock entry and stay (rule 4). The other 21 go into the brain after each one's origin is
+  checked (`herdr-gpui-browser` is a plain folder in `~/.claude/skills` too, probably Herdr's):
+  shared ones into `core`, work ones into a new `work` layer that only this Mac's home takes.
+  `apply --home --include-unmanaged` then takes the folders over, with a backup.
+- **Claude Code's global skills** (rule 4): the home renders for Pi only, and Claude sees 8 skills
+  through links made by hand in `~/.claude/skills`. A `claude` target for the home replaces them.
+  Unchecked: what the home render does with `~/.claude/skills`.
+
 ## Kinds of state
 
 | Kind | What it is | Where it lives | Who changes it | Examples |
@@ -99,6 +145,16 @@ Accepted by the user on 2026-12-13 (the recommended option of each).
   raising the monthly limit (or `none`) person-only; until the user decides, they stay as built.
 - **AF6. Consents** of Ask AKit and Ask Pi get no command.
 - **AF7. Order:** steps 0 → 1 → 2 → 3 → 4 → 5; inside step 4, MCP, layers and Instructions first.
+  Changed 2026-12-13 by AF8–AF10: the commands the move needs come before step 3 (`akit import
+  skills`, `akit layer new`, `akit layer skill add`, from step 4.2), then the move, then step 3.
+
+Accepted on 2026-12-13, with the [boundary](#boundary-akit-and-the-harness):
+
+- **AF8. Boundary:** the harness runs, AKit lays out and shows; the five rules of the boundary.
+- **AF9. Shared instructions** have their source in the brain's core layer, not in a file linked
+  into the harnesses by hand.
+- **AF10. The user's own skills** have their source in the brain; work skills go into a separate
+  `work` layer that only this Mac's home takes.
 
 ## Parity table
 
@@ -155,13 +211,13 @@ its rows are added here in the same commit.
 |---|---|---|---|
 | Brain → Create Brain Repo | `BrainSetup.create` (`AppModel.swift:204-207`) | `akit init` | built |
 | Brain → layers, skills, check | `Brain.load` | `akit layers [--json]`, `akit skills`, `akit check` | built |
-| Brain → New Layer… | `LayerWriter.create` (`AppModel.swift:240-245`) | — (the skill says to write `layer.yaml` and commit, `AKitSkill.swift:90-102`) | missing — step 4.2 (`akit layer new`) |
+| Brain → New Layer… | `LayerWriter.create` (`AppModel.swift:240-245`) | `akit layer new NAME [--description] [--requires]` (an empty layer; fields and templates still by hand) | built |
 | Brain → a layer → edit its details | `LayerEditor.update` (`AppModel.swift:281-283`) | — | missing — step 4.2 (`akit layer set NAME key=value`) |
-| Brain → a layer → add skills | `LayerEditor.addSkills` (`AppModel.swift:269-271`) | — | missing — step 4.2 (`akit layer skill add`) |
+| Brain → a layer → add skills | `LayerEditor.addSkills` (`AppModel.swift:269-271`) | `akit layer skill add LAYER SKILL… --mode auto\|manual` | built |
 | Brain → a layer → a skill's Auto / Manual | `LayerEditor.setMode` (`AppModel.swift:275-277`) | — | missing — step 4.2 (`--mode auto\|manual`) |
 | Brain → a layer → remove a skill | `AppModel.removeSkill(_:fromLayer:)` (`AppModel.swift:263`) | `akit remove skill NAME --from LAYER` | built |
 | Brain → Remove layer / skill | `AppModel.removeLayer`, `removeSkill` (`AppModel.swift:249, 256`) | `akit remove layer\|skill NAME` | built |
-| Brain → Import skills | `BrainImport.plan` / `apply` (`AppModel.swift:210-224`) | — | missing — step 4.2 (`akit import skills PATH…`) |
+| Brain → Import skills | `BrainImport.plan` / `apply` (`AppModel.swift:210-224`) | `akit import skills [NAME…\|--all] [--from DIR] [--layer] [--mode] [--json]` | built |
 | Brain → AKit's own skills | `BuiltInSkills` (`AppModel.swift:226-232`) | `akit skills builtin [--yes]` | built |
 | Sync | `BrainBackup`, `InsightsSync`, `BrainSync` (`AppModel.swift:508`) | `akit sync` | built |
 | Knowledge → Pi Template… | `LayerEditor.FileEdit` (`AppModel.swift:288`) | `akit kb pi-template [--yes]` | person-only (CLI) |

@@ -41,6 +41,14 @@ akit skills builtin [NAME…] [--mode auto|manual] [--json] [--yes]
                                 # AKit's own skills (akit, akit-context) in an older brain:
                                 # missing, outdated or not in core; --yes adds or updates them
                                 # (one brain commit), then akit apply --home
+akit import skills [NAME…|--all] [--from DIR] [--layer LAYER] [--mode auto|manual] [--json] [--yes]
+                                # copy skills (from ~/.agents/skills by default) into the brain's
+                                # skills/ and list them in a layer (core, manual by default); one
+                                # commit. Without names it lists what it found and each one's state
+akit layer new NAME [--description TEXT] [--requires LAYER[,LAYER…]] [--yes]
+                                # an empty layer, committed
+akit layer skill add LAYER SKILL… --mode auto|manual [--yes]
+                                # list brain skills in a layer, committed; then apply where it renders
 akit sync                       # pull other Macs' brain commits, push this one's
 akit attention [--all] [--json] # what needs the user now, from every AKit screen: failed runs, reviews and
                                 # sends, code reviews, reports and eval verdicts ready to read, MCP servers
@@ -114,15 +122,28 @@ non-Markdown file from two layers needs `override: true` on the one that wins.
 1. `akit layers` and `akit skills` to see what exists; reuse layers through `requires`.
 2. Ask what the layer is for, which skills (auto or manual), what the project's AGENTS.md
    should say, and which questions differ per project (those become fields).
-3. Write `layers/<name>/layer.yaml` and `templates/…`. Keep AGENTS.md sections short.
-4. `akit check` until it reports no problems.
-5. Show the user the files, then commit in the brain:
-   `git -C ~/.akit/registry add layers/<name> && git -C ~/.akit/registry commit -m "Add layer <name>"`.
+3. `akit layer new <name> [--description …] [--requires core]`, show the user the preview, then
+   `--yes` (one commit). Skills the same way: `akit layer skill add <name> SKILL… --mode
+   auto|manual`; a skill that isn't in the brain yet: `akit import skills NAME… --layer <name>`.
+4. Fields, templates and the AGENTS.md section have no command yet: write them in
+   `layers/<name>/layer.yaml` and `templates/…`, keep AGENTS.md sections short, `akit check` until
+   it reports no problems, show the user the files, then commit in the brain:
+   `git -C ~/.akit/registry add layers/<name> && git -C ~/.akit/registry commit -m "Change layer <name>: …"`.
 
 ## Edit a layer
 
-Read `layers/<name>/layer.yaml` and its templates, change them, `akit check`, commit
-("Change layer <name>: …"). Projects pick the change up on their next `akit apply`.
+Skills go in with `akit layer skill add` (above). For the rest, read `layers/<name>/layer.yaml`
+and its templates, change them, `akit check`, commit ("Change layer <name>: …"). Projects pick
+the change up on their next `akit apply`.
+
+## Bring a skill into the brain
+
+A skill the user wrote that lives only in `~/.agents/skills` (or a project's folder) has no
+history and is not laid out by AKit. `akit import skills` lists what it finds and each one's
+state; `akit import skills NAME… [--layer L] [--mode auto|manual]` shows the copy and the layer
+change; `--yes` after a yes. Skills installed from skills.sh or by another tool stay where they
+are. Then `akit plan --home` (or the project's plan): the original folder shows as replaced, and
+`akit apply --home --include PATH` (or `--include-unmanaged`) takes it over, with a backup.
 
 ## Set up or update a project
 

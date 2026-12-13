@@ -95,7 +95,7 @@ struct BrainImportSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
                             Text(candidate.name).fontWeight(.medium)
-                            Text(status(candidate)).font(.caption).foregroundStyle(candidate.state == .different ? .orange : .secondary)
+                            Text(candidate.status(layer: layer)).font(.caption).foregroundStyle(candidate.state == .different ? .orange : .secondary)
                             Spacer()
                             if let source = candidate.source {
                                 Text(source).font(.caption.monospaced()).foregroundStyle(.secondary)
@@ -117,14 +117,6 @@ struct BrainImportSheet: View {
                     ContentUnavailableView("No skills to import", systemImage: "tray")
                 }
             }
-        }
-    }
-
-    private func status(_ candidate: BrainImport.Candidate) -> String {
-        switch candidate.state {
-        case .new: candidate.inLayer ? "copy (already in \(layer))" : "copy"
-        case .same: candidate.inLayer ? "already imported" : "same copy in the brain; add to \(layer)"
-        case .different: "a different copy is in the brain; skipped"
         }
     }
 
