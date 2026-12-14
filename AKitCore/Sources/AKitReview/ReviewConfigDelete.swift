@@ -1,11 +1,10 @@
-import AKitBrain
 import AKitFoundation
 import Foundation
 
 /// Delete… on Review → Roles and Scenarios (`akit review role|scenario delete`): the item goes to
-/// the Trash with what is bound to it. At the brain level that is every project's own copy, the
+/// the Trash with what is bound to it. At the global level that is every project's own copy, the
 /// profiles' `default_scenario` that names it, and for a scenario the roles no other scenario or
-/// profile uses; the id goes to `removed:` of the brain's review.yaml, so a built-in one stays
+/// profile uses; the id goes to `removed:` of the global review.yaml, so a built-in one stays
 /// hidden and what still names it skips it. At a project level only the project's own items go.
 extension ReviewConfigEditor {
     /// A file whose text changes with the delete.
@@ -36,7 +35,7 @@ extension ReviewConfigEditor {
 
     /// What a delete would do. Nothing is changed.
     public static func planDelete(_ kind: Kind, id: String, level: Level, withRoles: Bool = true, catalog: ReviewCatalog,
-                                  home: URL, brain: URL) throws -> Removal {
+                                  home: URL) throws -> Removal {
         guard kind == .role || kind == .scenario else { throw Failure(message: "Only a role or a scenario can be deleted here.") }
         guard ReviewYAML.isID(id) else { throw Failure(message: "\(id): use a-z, 0-9 and -.") }
         let name = kind.rawValue
@@ -50,7 +49,7 @@ extension ReviewConfigEditor {
         let fileManager = FileManager.default
         /// The file or folder of an item at a level, when it exists.
         func own(_ kind: Kind, _ id: String, _ level: Level) -> URL? {
-            let url = file(kind, id: id, level: level, home: home, brain: brain)
+            let url = file(kind, id: id, level: level, home: home)
             guard fileManager.fileExists(atPath: url.path) else { return nil }
             return kind == .role ? url.deletingLastPathComponent() : url
         }
@@ -65,12 +64,12 @@ extension ReviewConfigEditor {
         }
 
         switch level {
-        case .brain:
-            let inBrain = kind == .role ? catalog.roles.contains { $0.id == id } : catalog.scenarios.contains { $0.id == id }
+        case .global:
+            let isGlobal = kind == .role ? catalog.roles.contains { $0.id == id } : catalog.scenarios.contains { $0.id == id }
             let copies = catalog.profiles.map(\.slug).filter { slug in
                 kind == .role ? (catalog.projectRoles[slug] ?? []).contains { $0.id == id } : (catalog.projectScenarios[slug] ?? []).contains { $0.id == id }
             }
-            guard inBrain else {
+            guard isGlobal else {
                 guard copies.isEmpty else {
                     throw Failure(message: "\(name.capitalized) \(id) is only a project's own (\(copies.joined(separator: ", "))): delete it at that project's level (--project P).")
                 }
@@ -78,9 +77,9 @@ extension ReviewConfigEditor {
             }
             var deleteRoles: [String] = kind == .role ? [id] : []
             if kind == .scenario {
-                removal.trash += [own(.scenario, id, .brain)].compactMap { $0 } + copies.compactMap { own(.scenario, id, .project($0)) }
+                removal.trash += [own(.scenario, id, .global)].compactMap { $0 } + copies.compactMap { own(.scenario, id, .project($0)) }
                 for profile in catalog.profiles { try profileEdit(profile) }
-                // Its roles: in the brain's scenario and in the projects' copies.
+                // Its roles: in the global scenario and in the projects' copies.
                 var candidates: [String] = []
                 for scenario in catalog.scenarios.filter({ $0.id == id }) + catalog.projectScenarios.values.flatMap({ $0.filter { $0.id == id } }) {
                     for role in scenario.roleIDs where !candidates.contains(role) { candidates.append(role) }
@@ -94,7 +93,7 @@ extension ReviewConfigEditor {
                 removal.roles = deleteRoles
             }
             for role in deleteRoles {
-                removal.trash += [own(.role, role, .brain)].compactMap { $0 }
+                removal.trash += [own(.role, role, .global)].compactMap { $0 }
                 for slug in catalog.profiles.map(\.slug) {
                     // A role deleted with a scenario: only in the projects whose copy of it named the role.
                     if kind == .scenario, role != id,
@@ -103,7 +102,7 @@ extension ReviewConfigEditor {
                 }
             }
             // The ids go to removed: so built-in ones stay hidden.
-            let url = file(.defaults, id: "", level: .brain, home: home, brain: brain)
+            let url = file(.defaults, id: "", level: .global, home: home)
             let old = try? String(contentsOf: url, encoding: .utf8)
             var new = old ?? ""
             let roles = (catalog.removedRoles.union(deleteRoles)).sorted()
@@ -123,10 +122,10 @@ extension ReviewConfigEditor {
         case .project(let slug):
             guard let profile = catalog.profiles.first(where: { $0.slug == slug }) else { throw Failure(message: "There is no project profile \(slug).") }
             guard let target = own(kind, id, level) else { throw Failure(message: "\(slug) has no own \(name) \(id).") }
-            let inBrain = kind == .role ? catalog.roles.contains { $0.id == id } : catalog.scenarios.contains { $0.id == id }
-            if inBrain {
-                throw Failure(message: "\(slug)'s \(name) \(id) is its copy of the brain's: Reset to Brain moves the copy to the Trash. "
-                              + "To delete \(id) everywhere, delete it at the Brain level.")
+            let isGlobal = kind == .role ? catalog.roles.contains { $0.id == id } : catalog.scenarios.contains { $0.id == id }
+            if isGlobal {
+                throw Failure(message: "\(slug)'s \(name) \(id) is its copy of the global one: Reset to Global moves the copy to the Trash. "
+                              + "To delete \(id) everywhere, delete it at the Global level.")
             }
             if kind == .role {
                 // A project's own role its scenarios or profile still name would stop their runs.
@@ -142,7 +141,7 @@ extension ReviewConfigEditor {
                 let scenario = (catalog.projectScenarios[slug] ?? []).first { $0.id == id }
                 let others = catalog.scenarios(for: profile).filter { $0.id != id }
                 let used = Set(others.flatMap(\.roleIDs) + profile.rolesAdd)
-                // Only the project's own roles: the brain's belong to every project.
+                // Only the project's own roles: the global ones belong to every project.
                 let ownRoles = Set((catalog.projectRoles[slug] ?? []).map(\.id)).subtracting(catalog.roles.map(\.id))
                 let candidates = (scenario?.roleIDs ?? []).filter(ownRoles.contains)
                 removal.kept = candidates.filter(used.contains)
@@ -155,46 +154,20 @@ extension ReviewConfigEditor {
         return removal
     }
 
-    /// Does it: the edits are written, the files go to the Trash, and what is in the brain is
-    /// committed there in one commit.
-    public static func applyDelete(_ removal: Removal, brain: URL, env: HarnessEnvironment,
-                                   trash: (URL) throws -> URL? = Trash.move) async throws {
-        let root = brain.resolvingSymlinksInPath().path
-        func inBrain(_ url: URL) -> String? {
-            let path = url.resolvingSymlinksInPath().path
-            return path.hasPrefix(root + "/") ? String(path.dropFirst(root.count + 1)) : nil
-        }
+    /// Does it: the edits are written and the files go to the Trash.
+    public static func applyDelete(_ removal: Removal, home: URL, trash: (URL) throws -> URL? = Trash.move) throws {
         // The files may have changed since the user saw the list: plan again and compare.
-        let home = env.homeDirectory
         let fresh = try planDelete(removal.kind, id: removal.id, level: removal.level, withRoles: removal.withRoles,
-                                   catalog: ReviewCatalog.load(home: home, brain: brain), home: home, brain: brain)
+                                   catalog: ReviewCatalog.load(home: home), home: home)
         guard fresh.trash.map(\.path).sorted() == removal.trash.map(\.path).sorted(),
               fresh.edits.map({ $0.file.path + "\n" + $0.new }).sorted() == removal.edits.map({ $0.file.path + "\n" + $0.new }).sorted() else {
             throw Failure(message: "The review files changed since this list was made. Nothing was deleted; open Delete… again.")
-        }
-        let brainPaths = (removal.edits.map(\.file) + removal.trash).compactMap(inBrain)
-        if !brainPaths.isEmpty, let problem = await BrainGit.commitProblem(brain: brain, env: env) { throw Failure(message: problem) }
-        // Only what git knows can be committed as deleted.
-        var tracked = Set<String>()
-        if let git = env.findExecutable("git"), !brainPaths.isEmpty,
-           let listed = await ProcessRunner.run(git, arguments: ["ls-files", "--"] + brainPaths, directory: brain, environment: env.gitVariables, timeout: 30) {
-            let files = listed.output.split(separator: "\n").map(String.init)
-            tracked = Set(brainPaths.filter { path in files.contains { $0 == path || $0.hasPrefix(path + "/") } })
         }
         // The Trash first: a move that fails leaves the files as they were.
         for url in removal.trash { _ = try trash(url) }
         for edit in removal.edits {
             try FileManager.default.createDirectory(at: edit.file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(edit.new.utf8).write(to: edit.file, options: .atomic)
-        }
-        let commitPaths = brainPaths.filter { path in tracked.contains(path) || removal.edits.contains { inBrain($0.file) == path } }
-        guard !commitPaths.isEmpty else { return }
-        let with = removal.roles.filter { $0 != removal.id }
-        let message = "Review: delete \(removal.kind.rawValue) \(removal.id)" + (with.isEmpty ? "" : " and roles " + with.joined(separator: ", "))
-        do {
-            try await BrainRemove.commit(commitPaths, message, in: brain, env: env)
-        } catch {
-            throw Failure(message: error.message)
         }
     }
 
@@ -209,7 +182,7 @@ extension ReviewConfigEditor {
         }
         lines += removal.trash.map { "To the Trash: \($0.path)" }
         for edit in removal.edits { lines.append("Changes: \(edit.file.path)") }
-        if removal.level == .brain {
+        if removal.level == .global {
             lines.append("Built-in items with these ids stay hidden (removed: in review.yaml); scenarios and profiles that still name them skip them.")
         }
         return lines

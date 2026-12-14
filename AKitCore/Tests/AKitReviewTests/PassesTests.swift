@@ -33,7 +33,7 @@ struct ReviewRunFixture {
         let (home, head) = try ReviewProcessTests.GatherTests().setUp()
         var choices = choices
         choices.settings.capCredits = cap
-        let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+        let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
         if !allowed { try prepare(home, allowed: false) }
         return ReviewRunFixture(home: home, head: head, folder: ReviewPaths(home: home.url).run(result.spec.id))
     }

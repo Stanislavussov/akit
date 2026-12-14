@@ -708,3 +708,28 @@ struct KeychainSecretSheet: View {
         }
     }
 }
+
+/// Which servers the MCP screen lists.
+enum SkillsFilter: Hashable {
+    case all
+    /// Servers every project sees.
+    case global
+    /// What a session in this project sees: its own servers plus the global ones.
+    case project(URL)
+
+    /// `--project <folder name>` in snapshot mode picks that project.
+    static var initial: SkillsFilter {
+        guard let name = DebugSnapshot.options?.project else { return .all }
+        let root = HarnessEnvironment.current.homeDirectory.appending(path: "Projects/\(name)")
+        return .project(root)
+    }
+
+    func includes(_ scope: SkillScope) -> Bool {
+        switch (self, scope) {
+        case (.all, _): true
+        case (_, .project(let url)), (_, .package(_, let url?)):
+            if case .project(let chosen) = self { url.standardizedFileURL.path == chosen.standardizedFileURL.path } else { false }
+        default: true
+        }
+    }
+}

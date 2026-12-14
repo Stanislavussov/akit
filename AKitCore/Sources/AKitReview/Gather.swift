@@ -552,14 +552,14 @@ public enum ReviewGather {
         for role in roles {
             let url = folder.appending(path: "roles/\(role.skillName)/SKILL.md")
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(role.text.utf8).write(to: url)
+            try Data(role.runText.utf8).write(to: url)
         }
         // The skills the scenario and the roles link, scrubbed like the context pack.
         for skill in spec.skills ?? [] {
             guard let file = skill.file else {
                 gap("skills", "The skill \(skill.name) (\(skill.linkedBy.joined(separator: ", ")))",
                     "No skill of that name is on this Mac, so the passes run without it.",
-                    how: "Put it in the brain's skills/, ~/.claude/skills, ~/.pi/agent/skills or ~/.agents/skills, or unlink it.")
+                    how: "Put it in ~/.agents/skills, or unlink it.")
                 continue
             }
             if let problem = ReviewSkillLinks.copy(URL(filePath: file).deletingLastPathComponent(), to: folder.appending(path: "skills/\(skill.name)"),
@@ -694,7 +694,7 @@ public enum ReviewGather {
     static func knownClones(run folder: URL, env: HarnessEnvironment) -> [URL] {
         let spec = ReviewJSON.read(ReviewRunSpec.self, from: folder.appending(path: "run.json"))
         var clones = [spec?.repository?.clone, spec?.local?.path].compactMap { $0 }.map { URL(filePath: $0) }
-        clones += ReviewCatalog.load(home: env.homeDirectory, brain: nil).profiles.compactMap { $0.checkout.map(env.expand) }
+        clones += ReviewCatalog.load(home: env.homeDirectory).profiles.compactMap { $0.checkout.map(env.expand) }
         return clones
     }
 

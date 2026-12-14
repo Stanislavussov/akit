@@ -11,7 +11,7 @@ extension ReviewProcessTests {
         func again(_ run: ReviewRunFixture) async throws -> URL {
             try await Task.sleep(for: .seconds(1.1))   // a new run id (seconds)
             try? FileManager.default.removeItem(at: run.home.url.appending(path: "fake/args-fetch.txt"))
-            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: run.home.env, brain: nil)
+            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: run.home.env)
             return ReviewPaths(home: run.home.url).run(second.spec.id)
         }
 
@@ -33,7 +33,7 @@ extension ReviewProcessTests {
                 try? FileManager.default.removeItem(at: home.url.appending(path: "fake/args-fetch.txt"))
                 var choices = ReviewRunFixture.choices
                 choices.fullReview = full
-                let run = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+                let run = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
                 return ReviewPaths(home: home.url).run(run.spec.id)
             }
             let first = try await start()

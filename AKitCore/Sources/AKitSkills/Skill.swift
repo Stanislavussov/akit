@@ -57,4 +57,10 @@ public struct Skill: Identifiable, Hashable, Sendable {
     /// The skill folder with symlinks resolved on the folder itself (a symlinked
     /// SKILL.md does not move the folder somewhere else).
     public var realFolder: URL { isSingleFile ? realFile : folder.resolvingSymlinksInPath() }
+    /// The real folder lies in a `.agents/skills` folder (the home's or a project's), where the
+    /// harnesses read shared skills: the Skills screen lists only these (agent-first.md, AF11).
+    public var isInAgentsFolder: Bool {
+        let parts = realFolder.deletingLastPathComponent().pathComponents
+        return zip(parts, parts.dropFirst()).contains { $0 == (".agents", "skills") }
+    }
 }

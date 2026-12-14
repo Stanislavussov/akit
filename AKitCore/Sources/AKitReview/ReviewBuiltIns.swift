@@ -1,7 +1,7 @@
 import Foundation
 
-/// The first roles, scenarios and defaults (`docs/design/review.md`, step 5). They are what a
-/// new brain layer `review` starts from, and what a review uses while the brain has none.
+/// The first roles, scenarios and defaults (`docs/design/review.md`, step 5): what a review uses
+/// where there is no global item with the same id.
 public enum ReviewBuiltIns {
     public static let defaultsYAML = """
     # AKit review defaults. A project profile's `review:` block and a single run override them.

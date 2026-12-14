@@ -149,7 +149,7 @@ public enum ReviewCleanup {
         guard let spec = ReviewJSON.read(ReviewRunSpec.self, from: folder.appending(path: "run.json")), let head = spec.headSHA else {
             return "\(folder.lastPathComponent) has no gathered run.json."
         }
-        let profiles = ReviewCatalog.load(home: env.homeDirectory, brain: nil).profiles
+        let profiles = ReviewCatalog.load(home: env.homeDirectory).profiles
         func profile(_ slug: String?) -> ReviewProfile? { slug.flatMap { slug in profiles.first { $0.slug == slug } } }
         var problems: [String] = []
         // Entries made again (with their setup) leave the record: a later call doesn't redo them.

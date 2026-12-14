@@ -9,40 +9,7 @@ struct SkillSwitchRequest: Identifiable {
     let plan: SkillSwitches.Plan
 }
 
-/// Skill detail: one picker per harness that sees the skill, showing its state there.
-/// Choosing another state opens the change as a diff with Apply.
-struct SkillSwitchControls: View {
-    @Environment(AppModel.self) private var model
-    let skill: Skill
-
-    var body: some View {
-        ForEach(SkillSwitches.harnesses, id: \.self) { harness in
-            if let options = SkillSwitches.options(for: skill, harness: harness, in: .current) {
-                GridRow {
-                    Text(harness.displayName).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-                    if let reason = options.unavailable {
-                        Text("No switch").foregroundStyle(.secondary).help(reason)
-                    } else if case .unknown(let reason)? = model.skillStates[skill.id]?[harness] {
-                        Label("Unknown", systemImage: "questionmark.circle").foregroundStyle(.orange)
-                            .help("\(reason) \(SkillSwitchText.help(options, home: HarnessEnvironment.current.homeDirectory))")
-                    } else {
-                        Picker(harness.displayName, selection: Binding(
-                            get: { model.skillStates[skill.id]?[harness]?.state ?? SkillSwitches.defaultState(of: skill, harness: harness) },
-                            set: { model.requestSkillSwitch(skill, harness: harness, to: $0) }
-                        )) {
-                            ForEach(options.states, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                        .help(SkillSwitchText.help(options, home: HarnessEnvironment.current.homeDirectory))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Context menus (Skills list, Insights → Skills): a submenu per harness with its states.
+/// Insights → Skills context menu: a submenu per harness with its states.
 struct SkillSwitchMenu: View {
     @Environment(AppModel.self) private var model
     let skill: Skill
@@ -67,36 +34,6 @@ struct SkillSwitchMenu: View {
                         }
                     }
                     .help(SkillSwitchText.help(options, home: HarnessEnvironment.current.homeDirectory))
-                }
-            }
-        }
-    }
-}
-
-/// Skills list: a small mark per harness where a switch changed the skill's state (a skill that
-/// is Manual by its own SKILL.md gets none).
-struct SkillSwitchMarks: View {
-    @Environment(AppModel.self) private var model
-    let skill: Skill
-
-    var body: some View {
-        let marks = SkillSwitches.harnesses.compactMap { harness -> (harness: HarnessID, state: SkillSwitchState)? in
-            guard let state = model.skillStates[skill.id]?[harness]?.state, state != SkillSwitches.defaultState(of: skill, harness: harness) else { return nil }
-            return (harness, state)
-        }
-        if !marks.isEmpty {
-            HStack(spacing: 4) {
-                ForEach(marks, id: \.harness) { mark in
-                    let tint = mark.state == .off ? Color.red : Color.orange
-                    Text("\(mark.harness.displayName) · \(mark.state.title.lowercased())")
-                        .font(.caption2.weight(.medium))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .foregroundStyle(tint)
-                        .background(tint.opacity(0.12), in: Capsule())
-                        .help("\(mark.harness.displayName): \(SkillSwitchText.meaning(mark.state)) Set in \(SkillSwitches.settingsFile(for: skill, harness: mark.harness, in: .current)?.tildePath ?? "its settings").")
                 }
             }
         }

@@ -123,7 +123,7 @@ struct ChecksTests {
     }
 
     @Test func maxChangedLinesComesFromTheLevels() throws {
-        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
         var choices = ReviewRunChoices()
         #expect(try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: choices, mergeRequest: FakeMergeRequest.ref, id: "x").spec
             .maxChangedLines == Sourced(6000, .builtIn))

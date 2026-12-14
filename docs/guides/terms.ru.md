@@ -10,12 +10,12 @@
 ### Группы и числа бокового меню
 <!-- section: terms-sidebar-groups -->
 
-- **On This Mac**: группа экранов про то, что у агентов есть на этом Mac прямо сейчас. В ней Overview, Skills, skills.sh, MCP Servers и Instructions. Эти экраны показывают факт с диска. Подробнее: [Боковое меню](screens#menus-sidebar)
+- **On This Mac**: группа экранов про то, что у агентов есть на этом Mac прямо сейчас. В ней Overview, Skills (с вкладкой skills.sh), MCP Servers и Instructions. Эти экраны показывают факт с диска. Подробнее: [Боковое меню](screens#menus-sidebar)
 - **Setup**: группа про то, что у агентов должно быть. В ней один экран, Brain: ваш git-репозиторий со скиллами и слоями, которые AKit ставит в проекты («rendered into projects»). Подробнее: [Боковое меню](screens#menus-sidebar)
 - **Activity**: группа про то, как агенты работали. В ней Sessions (сохранённые сессии) и Usage (токены и деньги по дням). Подробнее: [Боковое меню](screens#menus-sidebar)
 - **Improve**: группа про то, что в настройке лишнее, почему сессии идут плохо и помог ли фикс. В ней Insights, Lab и Error Analysis. Подробнее: [Боковое меню](screens#menus-sidebar)
 - **Work**: группа агентов, которые помогают в ежедневной работе. В ней Review (ИИ-ревью merge request'ов GitLab) и Knowledge (база знаний, которую читают агенты). Подробнее: [Боковое меню](screens#menus-sidebar)
-- **Число справа от Skills**: сколько скиллов AKit нашёл всего, во всех группах экрана Skills. Фильтры экрана это число не меняют. Подробнее: [Боковое меню](screens#menus-sidebar)
+- **Число справа от Skills**: сколько скиллов в списке экрана Skills: скиллы из `.agents`, во всех группах. Подробнее: [Боковое меню](screens#menus-sidebar)
 - **Число справа от MCP Servers**: сколько записей MCP-серверов AKit нашёл во всех файлах настроек всех агентов. Фильтры экрана это число не меняют. Подробнее: [Боковое меню](screens#menus-sidebar)
 - **Число справа от Lab**: сколько запусков Lab сейчас идёт или ждёт в очереди. Если таких нет, числа нет. Пример: «2» значит, что два разбора ещё не закончены. Подробнее: [Боковое меню](screens#menus-sidebar)
 - **What Is … For?**: пункт в меню правого щелчка по пункту бокового меню. Он открывает руководство по экранам на разделе этого экрана. Подробнее: [Боковое меню](screens#menus-sidebar)
@@ -94,38 +94,26 @@
 ## Skills
 <!-- section: terms-skills -->
 
-### Панель: счётчик и фильтры
+### Панель: вкладки и счётчик
 <!-- section: terms-skills-toolbar -->
 
-- **12 skills / 5 of 12 skills / 2 found · 12 skills** (под заголовком): сколько скиллов показано. «12 skills» — фильтров нет. «5 of 12 skills» — фильтры оставили 5 из 12. «2 found · 12 skills» — поиск нашёл 2. Подробнее: [Что на экране](screens#skills-screen)
-- **All Skills / Global Only / Project · имя**: первый фильтр. **Global Only** оставляет только глобальные скиллы. Проект показывает то, что получит сессия в этом проекте: его собственные скиллы и глобальные. Число рядом с проектом в меню — сколько у него собственных скиллов. Подробнее: [Посмотреть скиллы агента в проекте](screens#skills-view)
-- **All Harnesses**: фильтр по агенту. С одним агентом остаются только скиллы, которые он видит. Подробнее: [Посмотреть скиллы агента в проекте](screens#skills-view)
-- **Any Origin / From Brain / Not in Brain**: фильтр по связи с brain. **From Brain** — копии, которые поставил AKit из слоя. **Not in Brain** — ваши скиллы, которых в brain нет. Фильтр есть, только если brain подключён. Подробнее: [Посмотреть скиллы агента в проекте](screens#skills-view)
-- **Duplicates (N)**: N — сколько имён скиллов лежит в двух и более местах, которые один агент загружает вместе. Кнопка оставляет в списке только такие скиллы. Кнопки нет, если дублей нет. Подробнее: [Убрать дубль скилла](screens#skills-duplicates)
-- **Model Invocation → Make All Global Skills Manual…**: сделать все глобальные скиллы ручными одним окном. Модель перестаёт видеть их описания, работает только `/имя`. **Make All Global Skills Auto…** делает обратное. Подробнее: [Все глобальные скиллы — Manual](screens#skills-invocation-all)
+- **Skills / skills.sh** (переключатель слева вверху): ваши скиллы из `.agents` или поиск по каталогу skills.sh. Подробнее: [Что на экране](screens#skills-screen)
+- **12 skills / 2 found · 12 skills** (под заголовком): сколько скиллов в списке. «2 found · 12 skills» — поиск нашёл 2. Подробнее: [Что на экране](screens#skills-screen)
+- **Name or description**: поиск по имени и описанию скилла. Подробнее: [Посмотреть, какие скиллы видит агент](screens#skills-view)
 
 ### Группы списка
 <!-- section: terms-skills-groups -->
 
-- **Global**: ваши глобальные скиллы, например из `~/.agents/skills` или `~/.claude/skills`. Их видит сессия в любом проекте. Подробнее: [Что на экране](screens#skills-screen)
-- **Project · имя**: скиллы внутри папки этого проекта. Их видит только сессия в этом проекте. Наведите курсор на заголовок, чтобы увидеть путь. Подробнее: [Что на экране](screens#skills-screen)
-- **claude.ai (synced)**: скиллы, которые Claude Code получил из вашей учётной записи claude.ai. AKit их не меняет; выключить можно переключателем **Claude**. Подробнее: [Что на экране](screens#skills-screen)
-- **Plugin · имя**: скиллы плагина Claude Code. Они только для чтения и уходят только вместе с плагином. Подробнее: [Тонкости](screens#skills-details)
-- **Pi package · имя** (или **Pi package · имя · проект**): скиллы из пакета Pi; второй вид — пакет из настроек проекта. Только для чтения. Сам пакет виден на экране Overview. Подробнее: [Тонкости](screens#skills-details)
-- **Built into имя агента**: скиллы, встроенные в самого агента, например системные скиллы Codex. Только для чтения. Подробнее: [Что на экране](screens#skills-screen)
-- **Read-only** (метка с замком в карточке): AKit этот скилл не меняет и не удаляет. Так у скиллов плагинов, пакетов Pi, claude.ai и встроенных. Подробнее: [Что на экране](screens#skills-screen)
+- **Global**: ваши глобальные скиллы из `~/.agents/skills`. Их видит сессия в любом проекте. Подробнее: [Что на экране](screens#skills-screen)
+- **Project · имя**: скиллы из `.agents/skills` внутри папки этого проекта. Их видит только сессия в этом проекте. Наведите курсор на заголовок, чтобы увидеть путь. Подробнее: [Что на экране](screens#skills-screen)
+- Скиллов из `~/.claude/skills`, `~/.pi/agent/skills`, плагинов, пакетов Pi и claude.ai в списке нет: ими управляет сам агент. Все они видны в `akit skills state`. Подробнее: [Тонкости](screens#skills-details)
+- **Read-only** (метка с замком в карточке): AKit этот скилл не меняет и не удаляет. Подробнее: [Что на экране](screens#skills-screen)
 
 ### Метки в строке скилла
 <!-- section: terms-skills-badges -->
 
-- **brain · core** (фиолетовая; вместо `core` может стоять имя другого слоя): эту копию поставил AKit из слоя brain. Править её нужно в brain: кнопка **Edit in Brain**. Подробнее: [Скилл из brain](screens#skills-brain)
-- **brain · …** оранжевого цвета: копию из brain правили вручную после того, как AKit её поставил. Следующее применение слоя спросит, перезаписать ли правку. Перенесите правку в brain через **Edit in Brain**. Подробнее: [Скилл из brain](screens#skills-brain)
-- **in brain**: в brain есть скилл с таким же именем, но эту копию ставил не AKit. Подробнее: [Скилл из brain](screens#skills-brain)
-- **not in brain**: ваш собственный скилл, в brain его нет. Чтобы он разъезжался по проектам через слои, нажмите **Import to Brain…**. Подробнее: [Скилл из brain](screens#skills-brain)
-- **Claude / Codex / OpenCode / Pi** (цветные метки): агенты, которые видят скилл. Если у скилла есть **Claude**, но нет **Pi**, Pi его не загрузит. Подробнее: [Посмотреть скиллы агента в проекте](screens#skills-view)
-- **Claude · manual**, **Pi · off** и похожие: скилл переключён у этого агента переключателем. Красная метка значит **Off**. Скилл, который ручной из-за строки в своём `SKILL.md`, такой метки не получает. Подробнее: [Выключить скилл для одного агента](screens#skills-switch)
+- **Claude / Codex / OpenCode / Pi** (цветные метки): агенты, которые видят скилл. Если у скилла есть **Claude**, но нет **Pi**, Pi его не загрузит. Подробнее: [Посмотреть, какие скиллы видит агент](screens#skills-view)
 - **Оранжевый треугольник**: AKit нашёл проблему у скилла. Текст проблемы — оранжевые строки в карточке. Подробнее: [Понять предупреждение](screens#skills-warnings)
-- **Оранжевые листы** (два листа): у скилла есть дубль — копия с тем же именем, которую агент загружает вместе с этой. Подробнее: [Убрать дубль скилла](screens#skills-duplicates)
 
 ### Поля карточки скилла
 <!-- section: terms-skills-card -->
@@ -133,22 +121,20 @@
 - **Location**: путь к `SKILL.md` так, как его видит агент. Подробнее: [Что на экране](screens#skills-screen)
 - **Real path**: настоящий путь, если путь в **Location** идёт через ссылку. Строки нет, если пути совпадают. Подробнее: [Что на экране](screens#skills-screen)
 - **Visible to**: агенты, которые видят скилл. «No harness» значит, что ни один установленный агент его не загрузит: например, скилл лежит в папке, которую никто не читает. Подробнее: [Что на экране](screens#skills-screen)
-- **Duplicate**: другие копии с тем же именем («Also …») и агенты, которые загружают их вместе («… load these copies together.»). Кнопка **Resolve Duplicate…** оставляет одну копию, остальные уходят в Корзину. Подробнее: [Убрать дубль скилла](screens#skills-duplicates)
+- **Model invocation**: **Auto** или **Manual**. Подробнее: [Переключатель и Model invocation](#terms-skills-switch)
 - **Source**: откуда скилл установлен, например со skills.sh. Строки нет, если источник неизвестен. Подробнее: [Что на экране](screens#skills-screen)
-- **Brain**: связь скилла с brain, одной фразой. Пример: «Not in the brain.». Подробнее: [Скилл из brain](screens#skills-brain)
 - **Files (N)**: файлы скилла, если их больше одного. Подробнее: [Что на экране](screens#skills-screen)
 
 ### Переключатель и Model invocation
 <!-- section: terms-skills-switch -->
 
+- **Model invocation: Auto / Manual**: меняет сам скилл, а не настройки агента: строку `disable-model-invocation: true` в `SKILL.md` или режим в слое brain. Поэтому действует на всех агентов сразу. **Auto** — модель видит описание и может вызвать скилл сама. **Manual** — только `/имя`. Подробнее: [Model invocation](screens#skills-invocation)
+- **Переключатель агента** (Claude или Pi): одна запись в настройках агента, файлы скилла не меняются. На экране Skills его нет: он в контекстном меню таблицы скиллов на экране Insights и в команде `akit skills set`. Подробнее: [Выключить скилл для одного агента](screens#skills-switch)
 - **On**: модель видит имя и описание скилла и сама решает, когда его вызвать. `/имя` тоже работает. Это обычное состояние. Подробнее: [Выключить скилл для одного агента](screens#skills-switch)
 - **Name Only** (только Claude Code): модель видит только имя, без описания. `/имя` работает. Подходит, если имя и так говорит, зачем скилл, например `commit-message`. Подробнее: [Выключить скилл для одного агента](screens#skills-switch)
 - **Manual**: модель скилл не видит, работает только `/имя`. Подходит для скилла, который вы запускаете сами, например `release`. Подробнее: [Выключить скилл для одного агента](screens#skills-switch)
 - **Off**: скилл скрыт и от модели, и из меню `/`. У Pi есть только **On** и **Off**. Подробнее: [Выключить скилл для одного агента](screens#skills-switch)
-- Переключатель **Claude** / **Pi** не меняет файлы скилла. AKit пишет одну запись в настройки агента: `skillOverrides` в `~/.claude/settings.json` или список `skills` в настройках Pi. Перед записью — diff и резервная копия. Агент видит изменение в новых сессиях. Подробнее: [Тонкости](screens#skills-details)
-- **No switch**: у этого скилла переключателя нет. Так у скиллов плагинов Claude Code и пакетов Pi. Причина — в подсказке. Подробнее: [Тонкости](screens#skills-details)
-- **Unknown** (оранжевый, со знаком вопроса): AKit не смог прочитать файл настроек агента, нашёл в `skillOverrides` непонятное значение или не понял шаблон в списке `skills` у Pi. Причина — в подсказке. Такой переключатель AKit не меняет; исправьте файл настроек и нажмите **Refresh**. Подробнее: [Тонкости](screens#skills-details)
-- **Model invocation: Auto / Manual**: меняет сам скилл, а не настройки агента: строку `disable-model-invocation: true` в `SKILL.md` или режим в слое brain. Поэтому действует на всех агентов сразу. **Auto** — модель видит описание и может вызвать скилл сама. **Manual** — только `/имя`. Подробнее: [Model invocation](screens#skills-invocation)
+- **No switch** и **Unknown**: у скилла нет переключателя (плагины Claude Code, пакеты Pi) или AKit не смог прочитать файл настроек агента. Причина — в подсказке. Подробнее: [Тонкости](screens#skills-details)
 
 ### Предупреждения у скилла
 <!-- section: terms-skills-warnings -->
@@ -157,18 +143,15 @@
 - **Pi warns: description over 1024 characters**: Pi предупреждает о длинном описании, но отправляет его целиком. Каждый лишний символ занимает контекст в каждой сессии. Подробнее: [Понять предупреждение](screens#skills-warnings)
 - **Pi ignores this skill: description is missing**: у скилла нет описания, и Pi его не загружает. Добавьте `description` в шапку `SKILL.md`. Подробнее: [Понять предупреждение](screens#skills-warnings)
 - **Pi: …**: имя скилла нарушает правила имён Pi. Поправьте `name` и имя папки. Подробнее: [Понять предупреждение](screens#skills-warnings)
-- **… name collides with …**: у агента есть два скилла с одним именем. Оставьте одну копию через **Resolve Duplicate…**. Подробнее: [Убрать дубль скилла](screens#skills-duplicates)
-- **Edited here since the render…**: копию из brain правили вручную. Следующее применение слоя спросит, перезаписать ли её. Подробнее: [Скилл из brain](screens#skills-brain)
+- **… name collides with …**: у агента есть два скилла с одним именем. Оставьте одну копию: лишнюю уберите или переименуйте. Подробнее: [Понять предупреждение](screens#skills-warnings)
 
 ### Кнопки карточки скилла
 <!-- section: terms-skills-actions -->
 
-- **Move to Trash…** (кнопка с корзиной): убрать эту одну копию скилла в Корзину. Окно перед этим называет папку и агентов, которые перестанут видеть скилл. Кнопки нет у скиллов только для чтения и у копий из brain. Подробнее: [Убрать скилл в Корзину](screens#skills-trash)
-- **Remove Everywhere…** (перечёркнутая корзина): убрать скилл из всех мест, откуда его загружает хоть один агент на этом Mac, вместе с записями brain, которые его ставят. Перед этим окно показывает список мест; ненужное можно снять. Подробнее: [Убрать скилл отовсюду](screens#skills-remove)
-- **Move to Project…**: у глобального скилла. Перенести его в те проекты, где он нужен. Тогда остальные сессии перестают платить за его описание. Нужен подключённый brain. Подробнее: [Перенести глобальный скилл в проекты](screens#skills-move)
-- **Move to Global…**: у скилла проекта. Перенести его в слой `core`, чтобы его получала каждая сессия на этом Mac, и убрать из проекта. Нужен подключённый brain. Подробнее: [Сделать скилл проекта глобальным](screens#skills-global)
-- **Import to Brain…**: скопировать ваш скилл в brain, чтобы слои ставили его в проекты. Есть у скиллов с меткой **not in brain** (у папки-скилла, не у одиночного файла). Подробнее: [Скилл из brain](screens#skills-brain)
-- **Edit in Brain** / **Show in Brain**: у копии из brain. Первая открывает копию в brain в редакторе; после правки примените слой ещё раз. Вторая показывает скилл на экране Brain. Подробнее: [Скилл из brain](screens#skills-brain)
+- **Open in VS Code**: открывает папку скилла в VS Code. Кнопки нет, если VS Code не установлен. Подробнее: [Что на экране](screens#skills-screen)
+- **Show in Finder** (кнопка с папкой): показывает `SKILL.md` в Finder. Подробнее: [Что на экране](screens#skills-screen)
+- **Make Manual… / Make Auto…** (контекстное меню списка): то же, что строка **Model invocation**. Подробнее: [Model invocation](screens#skills-invocation)
+- Перенести, убрать или переключить скилл у одного агента агент может командой `akit`. Подробнее: [То же в терминале](screens#skills-cli)
 
 ## skills.sh
 <!-- section: terms-skillsSh -->
@@ -194,7 +177,7 @@
 - **Name**: имя папки скилла. AKit подставляет имя из скилла, а если какой-то агент такое имя не примет — идентификатор со skills.sh. Подробнее: [Поставить скилл как есть](screens#skillsSh-install)
 - **Folder … seen by**: папки скиллов в выбранном месте. Метки после «seen by» — агенты, которые читают эту папку. AKit ставит одну копию, только в выбранную папку. Подробнее: [Поставить скилл как есть](screens#skillsSh-install)
 - **No harness reads skills here**: ни один установленный агент не читает скиллы в выбранном месте. **Install** не работает; выберите другое место. Подробнее: [Поставить скилл в один проект](screens#skillsSh-project)
-- **Installed here**: зелёный блок с копиями этого скилла в выбранном месте. Оттуда можно открыть скилл (**Show in Skills**) или убрать его в Корзину. Подробнее: [Переустановить или убрать](screens#skillsSh-reinstall)
+- **Installed here**: зелёный блок с копиями этого скилла в выбранном месте. Оттуда можно открыть скилл (**Show in Skills**, если он лежит в `.agents`) или убрать его в Корзину. Подробнее: [Переустановить или убрать](screens#skillsSh-reinstall)
 - **Reinstall… / Replace…**: так называется кнопка установки, когда место занято. **Reinstall…** — там уже этот скилл; **Replace…** — там другой скилл с тем же именем. В обоих случаях старая папка уходит в Корзину. Подробнее: [Переустановить или убрать](screens#skillsSh-reinstall)
 
 ## MCP Servers
@@ -1131,7 +1114,7 @@ Friction («трение») — места, где агент спотыкалс
 - **Pi reads a copy of the workspace at the reviewed commit, never the workspace itself. The findings stay in AKit.**: нижняя строка окна. AKit делает свой worktree на коммите ревью; ваша папка не меняется. Подробнее: [Что AKit делает с копией](review#local-safety)
 - **Harness** (New Review…, Review Settings…): кто ведёт проходы ревью копии: Pi или Claude Code. Claude Code читает только копию и пакет контекста (Read, Grep, Glob), без MCP-серверов. Ревью MR всегда идёт на Pi. Подробнее: [Ревью на Claude Code](review#local-claude)
 - **Claude Code reads a copy of the workspace at the reviewed commit, never the workspace itself. The findings stay in AKit.**: нижняя строка окна при Harness = Claude Code. Подробнее: [Ревью на Claude Code](review#local-claude)
-- **Save Claude Code Settings…** (Review Settings… → Harness): записывает модели, effort и доступ к GitHub для Claude Code в блок `claude:` файла `review.yaml` в brain, сначала показывает diff. Подробнее: [Ревью на Claude Code](review#local-claude)
+- **Save Claude Code Settings…** (Review Settings… → Harness): записывает модели, effort и доступ к GitHub для Claude Code в блок `claude:` глобального `review.yaml`, сначала показывает diff. Подробнее: [Ревью на Claude Code](review#local-claude)
 - **GitHub** (New Review… → Local Workspace, при Harness = Claude Code) и **Claude Code: read public code on GitHub** (Review Settings… → Harness): разрешают ревью на Claude Code читать публичный код на GitHub (**WebFetch**, только `github.com`, `api.github.com`, `raw.githubusercontent.com`). **Reads public code** — да, **Off** — нет, **From the configuration (…)** — как в `claude: github`. Подробнее: [Ревью на Claude Code](review#local-claude)
 - **· local reviews only** (Settings → Sending policy): эта запись списка разрешённых пускает в Claude Code только ревью локальной копии, ничего больше (`akit lab policy allow claude-code … --local-review-only`). Подробнее: [Ревью на Claude Code](review#local-claude)
 - **A local review stays in AKit: nothing goes to GitLab.**: строка на странице ревью копии, после режима и того, что вошло. **Send Drafts…** у такого ревью нет. Подробнее: [Ревью локальной копии](review#local)
@@ -1163,8 +1146,8 @@ Friction («трение») — места, где агент спотыкалс
 - **Failed**: ошибка. Подсказка у метки и оранжевая строка говорят причину. **Run Passes** запускает проходы снова. Подробнее: [Следить за ревью](review#run-progress)
 - **Review Again…**: кнопка рядом с **Log…** и пункт меню ревью в списке. Открывает **New Review…** с тем же MR, сценарием, заметками, ссылками и моделями и включённым **Full review**. Подробнее: [Новое ревью того же MR](review#reruns-new)
 - **Stopped**: вы нажали **Stop** или отказались превысить предел кредитов. Подробнее: [Следить за ревью](review#run-progress)
-- **built-in**: роль или сценарий встроены в AKit. Они действуют, пока в brain нет своих. Подробнее: [Три уровня](review#config-levels)
-- **brain**: из слоя `review` в brain. Действует во всех проектах на всех Mac. Подробнее: [Три уровня](review#config-levels)
+- **built-in**: роль или сценарий встроены в AKit. Они действуют, пока на уровне **Global** нет своих с тем же id. Подробнее: [Три уровня](review#config-levels)
+- **global**: с уровня **Global**: роль из `~/.agents/skills`, сценарий или `review.yaml` из `~/.akit/local/review`. Действует во всех проектах на этом Mac. Подробнее: [Три уровня](review#config-levels)
 - **project**: своя копия проекта, только на этом Mac. Подробнее: [Копия для проекта](review#config-project)
 - **run**: значение задано для одного ревью (в **New Review…** или флагом команды). Видно в `akit review config show`. Подробнее: [config show](review#config-show)
 
@@ -1199,7 +1182,7 @@ Friction («трение») — места, где агент спотыкалс
 - **No map for this run**: у ревью нет карты (старое ревью без worktree). **Review Again…** делает новое ревью с картой. Подробнее: [Вкладка Map](review#map-tab)
 - **Other repositories: Auto / Off / Always**: в **New Review…** и **Review Settings…**: искать ли использования изменения в других репозиториях GitLab. **Auto** — когда есть граница. Подробнее: [Other repositories и Summary language](review#map-settings)
 - **Summary language**: язык обзора и подписей схемы. Комментарии в GitLab от него не зависят. Подробнее: [Язык обзора](review#map-language)
-- **Overview and other repositories**: блок **Review Settings…** с этими двумя списками для **Default** (brain) или проекта из **Rules of**. Изменение показывает diff перед **Save**. Подробнее: [Other repositories и Summary language](review#map-settings)
+- **Overview and other repositories**: блок **Review Settings…** с этими двумя списками для **Default** (глобальный `review.yaml`) или проекта из **Rules of**. Изменение показывает diff перед **Save**. Подробнее: [Other repositories и Summary language](review#map-settings)
 
 ### Карточка запроса
 <!-- section: terms-review-card -->
@@ -1248,13 +1231,9 @@ Friction («трение») — места, где агент спотыкалс
 ### Страницы Roles, Scenarios и Quality
 <!-- section: terms-review-config -->
 
-- **Level**: уровень настройки. **Brain** — общие роли всех проектов. «Project: …» — что видит этот проект, с его копиями. Подробнее: [Три уровня](review#config-levels)
-- **Add to Brain**: записать встроенные роли, сценарии и `review.yaml` в слой `review` brain и сделать коммит. Подробнее: [Изменить роль в brain](review#config-brain)
-- **Save… / Revert**: **Save…** показывает diff и сохраняет (в brain — с коммитом). **Revert** возвращает текст. Подробнее: [Изменить роль в brain](review#config-brain)
-- **Save Anyway**: кнопка сохранения в brain на рабочем Mac, если в тексте нашлись рабочие слова: хосты, пути проектов, организации, адреса почты. Подробнее: [Рабочие слова](review#config-work-words)
-- **Duplicate to Project…**: сделать копию роли или сценария только для этого проекта, на этом Mac. Подробнее: [Копия для проекта](review#config-project)
-- **Reset to Brain**: переместить копию проекта в Корзину; снова действует роль из brain. Подробнее: [Копия для проекта](review#config-project)
-- **New Role… / New Scenario…**: новая роль или сценарий из шаблона, на выбранном уровне. Подробнее: [Новая роль](review#config-new)
+- **Level**: уровень настройки. **Global** — общие роли и сценарии всех проектов. «Project: …» — что видит этот проект, с его копиями. Подробнее: [Три уровня](review#config-levels)
+- **Open in …** / значок папки: открыть файл роли, сценария или `review.yaml` в редакторе или показать в Finder. Менять их — агенту или вам в редакторе, страницы только показывают. Подробнее: [Как изменить](review#config-change)
+- **Skills / Roles, in run order / Scenarios**: строки над текстом: на какие скиллы ссылается роль или сценарий, какие роли идут в сценарии (знак `?` — по желанию), в каких сценариях идёт роль. Подробнее: [Посмотреть роль](review#config-roles)
 - **Defaults (review.yaml)**: модели, уровень рассуждения, пороги (`severity_threshold`, `confidence_threshold`, `max_inline`), предел кредитов и `max_changed_lines`. Подробнее: [Где менять пороги](review#noise-thresholds)
 - **By role / By scenario / By model**: точность = одобрено / (одобрено + отклонено). Пример: «security 100% 1 approved, 0 rejected». Подробнее: [Качество](review#quality-read)
 - **Why findings were rejected / Missed (added by you)**: причины отклонений с числом и ваши записи **Add Missed…**. Подробнее: [Что считается](review#quality-labels)

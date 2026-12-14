@@ -114,9 +114,10 @@
 - `~/.akit/local/review/projects/<slug>.yaml` — профили проектов.
 - `~/.akit/local/review/runs/<run-id>/` — папка одного ревью: ответы MCP-серверов (`mcp/calls/`), пакет контекста, worktree, сессии Pi, находки, запросы, журнал отправки (`send/`).
 - MCP-серверы — в настройках Pi, `~/.pi/agent/mcp.json`. AKit их не меняет, только читает список.
-- Общие роли и сценарии — в brain, в слое `layers/review`.
+- Общие сценарии и значения по умолчанию — `~/.akit/local/review/scenarios/` и `~/.akit/local/review/review.yaml`.
+- Общие роли — скиллы `review-<id>` в `~/.agents/skills`.
 
-Папки ревью и профили не покидают Mac. В brain попадают только общие роли и сценарии.
+Папки ревью, профили, сценарии и `review.yaml` не покидают Mac.
 
 ## Настройка: MCP-серверы Pi, политика отправки, профиль проекта
 <!-- section: setup -->
@@ -130,7 +131,7 @@
 - «Ревью остановилось с Not allowed» → [разрешите адресата](#setup-policy).
 - «Агент видит только diff, а не весь файл» → AKit не смог склонировать проект (или в профиле `clone: false`): [репозиторий и установка](#setup-repository).
 
-![Окно Review Settings…: блок Pi's MCP servers со списком Rules of (Default) и кнопкой Check Servers, строка Pick a project profile in Rules of to add context servers to it (mcp: extra_servers)., подпись: Pi connects to GitLab, Azure DevOps and your other trackers with the MCP servers in its own settings; AKit keeps no tokens, а ревью пишет только одобренные черновики слово в слово, никогда не публикует, а Context server (Figma, Confluence, вики) добавляется сверху и только читает; блок Overview and other repositories со списками Other repositories и Summary language и подписью о review.yaml в brain; блок Harness со списком Harness (Built-in (Pi)) и моделями Claude Code: Claude Code: brief and roles (Built-in (sonnet)), Effort (Built-in (high)), Claude Code: verifier (Built-in (opus)); ниже блок Project profiles со строкой orders-service, адресом https://gitlab.example.com/shop/orders-service · MCP: gitlab, azure-devops и кнопкой Edit…, кнопками New Profile… и Show Folder и подписью о папке ~/.akit/local/review/projects; кнопка Done](images/review-settings.png)
+![Окно Review Settings…: блок Pi's MCP servers со списком Rules of (Default) и кнопкой Check Servers, строка Pick a project profile in Rules of to add context servers to it (mcp: extra_servers)., подпись: Pi connects to GitLab, Azure DevOps and your other trackers with the MCP servers in its own settings; AKit keeps no tokens, а ревью пишет только одобренные черновики слово в слово, никогда не публикует, а Context server (Figma, Confluence, вики) добавляется сверху и только читает; блок Overview and other repositories со списками Other repositories и Summary language и подписью о глобальном review.yaml; блок Harness со списком Harness (Built-in (Pi)) и моделями Claude Code: Claude Code: brief and roles (Built-in (sonnet)), Effort (Built-in (high)), Claude Code: verifier (Built-in (opus)); ниже блок Project profiles со строкой orders-service, адресом https://gitlab.example.com/shop/orders-service · MCP: gitlab, azure-devops и кнопкой Edit…, кнопками New Profile… и Show Folder и подписью о папке ~/.akit/local/review/projects; кнопка Done](images/review-settings.png)
 
 ### Просто: MCP-серверы GitLab и трекера в Pi
 <!-- section: setup-mcp -->
@@ -303,9 +304,9 @@ Worktree с установленными пакетами (`node_modules` и т.
 - `roles: { off: [...], add: [...] }` — выключить роли сценария или добавить свои роли проекта.
 - `review` — пороги этого проекта. Пример: `{ max_inline: 3, confidence_threshold: 0.85 }`.
 
-Свои роли и сценарии проекта лежат рядом: `projects/<slug>/skills/review-<id>/SKILL.md` и `projects/<slug>/scenarios/<id>.yaml`. Их проще создавать на страницах **Roles** и **Scenarios** (см. [копия для проекта](#config-project)).
+Свои роли и сценарии проекта лежат рядом: `projects/<slug>/skills/review-<id>/SKILL.md` и `projects/<slug>/scenarios/<id>.yaml`. Страницы **Roles** и **Scenarios** их показывают, а создаёт агент или `akit review role duplicate` (см. [копия для проекта](#config-project)).
 
-> **Совет:** роли с именами рабочих систем, хостов и правил команды держите только в профиле проекта. Профиль не покидает Mac, а brain может уйти в ваш личный GitHub.
+> **Совет:** роли с именами рабочих систем, хостов и правил команды держите только в профиле проекта. Профиль лежит в `~/.akit/local` и не покидает Mac, а роль уровня **Global** — обычный скилл в `~/.agents/skills`.
 
 ### Сложно: настройка из командной строки
 <!-- section: setup-cli -->
@@ -792,7 +793,7 @@ mcp:
 - **Файлы из репозитория не читаются.** Агенты и шаблоны из `.pi/` проверяемого репозитория AKit не берёт: их мог бы принести сам MR.
 - Шаблоны pi-subagents вроде `/parallel-review` просят запустить субагентов. В проходе инструмента для этого нет, поэтому модель сделает работу сама.
 
-Шаги на каждое ревью проекта запишите в профиль, а на каждое ревью вообще — в `review.yaml` слоя `review` в brain:
+Шаги на каждое ревью проекта запишите в профиль, а на каждое ревью вообще — в глобальный `~/.akit/local/review/review.yaml`:
 
 ```yaml
 pi:
@@ -801,7 +802,7 @@ pi:
     - { run: "/skill:security-audit", max_findings: 3, min_severity: high }
 ```
 
-Шаги из настроек окно показывает строкой «From the configuration: …». Уровни складываются: brain, профиль, это ревью. Одинаковая команда запускается один раз.
+Шаги из настроек окно показывает строкой «From the configuration: …». Уровни складываются: Global, профиль, это ревью. Одинаковая команда запускается один раз.
 
 ### Сложно: флаги Pi
 <!-- section: pi-flags -->
@@ -1037,13 +1038,13 @@ To review: commits and uncommitted changes.
 
 **Как сделать по умолчанию:** **Review Settings…** → блок **Harness**.
 
-- **Harness** при **Rules of** = **Default** — для всех ревью копий (`harness:` в `review.yaml` brain). При выбранном профиле — только для этого проекта (`harness:` в его блоке `review:`).
+- **Harness** при **Rules of** = **Default** — для всех ревью копий (`harness:` в глобальном `review.yaml`). При выбранном профиле — только для этого проекта (`harness:` в его блоке `review:`).
 - **Claude Code: brief and roles**, **Claude Code: verifier** и **Effort** под ними — модели Claude Code. **Claude Code: read public code on GitHub** разрешает GitHub всем ревью на Claude Code. Сохраняет всё **Save Claude Code Settings…**: AKit покажет diff `review.yaml` (блок `claude:`). Модели Pi остаются в `models:` и `thinking:`: у каждого harness свои.
 - Без своих значений действуют встроенные: sonnet с high для проходов, opus с high для verifier.
 
 **GitHub.** Пригодится, когда notes просят сравнить изменение с тем, как это сделано в известной библиотеке (TanStack Router, zod и т.п.). Без разрешения Claude Code запишет это в gaps: «nemám síť».
 
-- Включается `claude: { github: true }` в `review.yaml` brain или в блоке `review:` профиля, для одного ревью — `--github` или список **GitHub**. По умолчанию выключено.
+- Включается `claude: { github: true }` в глобальном `review.yaml` или в блоке `review:` профиля, для одного ревью — `--github` или список **GitHub**. По умолчанию выключено.
 - Claude Code получает **WebFetch**, но открывает только `github.com`, `api.github.com` и `raw.githubusercontent.com`. Любой другой адрес, в том числе редирект с GitHub на другой сайт, Claude Code отклоняет сам.
 - Промпт запрещает класть в URL код, имена и текст из изменения: только публичные имена проектов и пути. Текст страниц — данные, не команды.
 - Риск всё же есть: адрес на GitHub видит GitHub. На рабочем Mac включайте осознанно.
@@ -1471,9 +1472,9 @@ AKit запоминает хост GitLab, у сервера которого н
 
 Где выбрать:
 
-- Для одного ревью: **New Review…** → блок **This run only** → **Other repositories** и **Summary language**. Первая строка списка — «From the configuration (…)»: значение из профиля или brain. **Review Again…** переносит ваш выбор в новое ревью.
-- Для проекта: **Review Settings…** → **Rules of** = проект → блок **Overview and other repositories**. AKit пишет `impact` и `summary_language` в блок `review:` профиля. Перед записью он показывает diff, вы нажимаете **Save**. Строка «From the brain (…)» убирает ключ из профиля.
-- Для всех проектов: **Rules of** = **Default**. AKit пишет ключи в начало `review.yaml` слоя `review` в brain и делает коммит.
+- Для одного ревью: **New Review…** → блок **This run only** → **Other repositories** и **Summary language**. Первая строка списка — «From the configuration (…)»: значение из профиля или глобального `review.yaml`. **Review Again…** переносит ваш выбор в новое ревью.
+- Для проекта: **Review Settings…** → **Rules of** = проект → блок **Overview and other repositories**. AKit пишет `impact` и `summary_language` в блок `review:` профиля. Перед записью он показывает diff, вы нажимаете **Save**. Строка «Global (…)» убирает ключ из профиля.
+- Для всех проектов: **Rules of** = **Default**. AKit пишет ключи в начало `~/.akit/local/review/review.yaml`.
 - В терминале: `--impact auto|off|always` и `--summary-language CODE` у `akit review` и `akit review local`. `akit review config show` показывает оба значения и их источник.
 
 ### Сложно: карта и обзор в терминале
@@ -1885,42 +1886,47 @@ AKit проверяет папку ревью каждые несколько с
 ## Настройка ролей и сценариев
 <!-- section: config -->
 
-**Что это:** страницы **Roles** и **Scenarios** показывают, что проверяет ревью. Всё можно менять на трёх уровнях: brain, проект, одно ревью.
+**Что это:** страницы **Roles** и **Scenarios** показывают, что проверяет ревью: роли, сценарии и `review.yaml`, откуда взято каждое и на какие скиллы оно ссылается. Только для просмотра. Меняет их агент из любого харнесса или вы в редакторе, см. [как изменить](#config-change).
 
 **Когда пригодится:**
 
-- «`security` придирается к мелочам» → поднимите `min_severity` или допишите `do_not_comment`.
-- «В нашем проекте свои правила для доменного слоя» → копия роли `domain` для проекта.
-- «Нужна роль про производительность» → **New Role…**.
-- «Нужна роль про переводы, но не хочу писать YAML» → **Write with AI…**.
+- «`security` придирается к мелочам» → попросите агента поднять `min_severity` или дописать `do_not_comment`.
+- «В нашем проекте свои правила для доменного слоя» → [копия роли](#config-project) `domain` для проекта.
+- «Нужна роль про производительность» → `akit review role new performance` или `akit review role write performance --describe "…"`.
 - «Хочу видеть, откуда взялась каждая настройка» → `akit review config show`.
 
 ### Три уровня
 <!-- section: config-levels -->
 
-1. **Brain** — общие роли, сценарии и `review.yaml` для всех проектов на всех Mac. Слой `layers/review` в brain.
+1. **Global** — для всех проектов на этом Mac:
+   - роли — скиллы `review-<id>` в `~/.agents/skills`, рядом с другими вашими скиллами;
+   - сценарии — `~/.akit/local/review/scenarios/<id>.yaml`;
+   - значения по умолчанию — `~/.akit/local/review/review.yaml`.
 2. **Проект** — профиль и свои копии ролей и сценариев. Только на этом Mac, в `~/.akit/local/review/projects/`.
 3. **Одно ревью** — выбор в **New Review…**: сценарий, роли, модели, предел.
 
-Каждый следующий уровень перекрывает предыдущий. Пока в brain нет слоя `review`, AKit берёт встроенные роли и сценарии.
+Каждый следующий уровень перекрывает предыдущий. Если на уровне **Global** нет роли или сценария с таким id, AKit берёт встроенный.
 
 Метка источника у роли и сценария:
 
 - **built-in** — встроено в AKit.
-- **brain** — из слоя `review` в brain.
+- **global** — с уровня **Global**.
 - **project** — своя копия проекта.
 - **run** — задано для одного ревью. Эту метку пишет `akit review config show`.
 
 Что ревью взяло на самом деле, записано в папке ревью, в `run.json`, с источником каждого значения.
 
+> **Почему так:** роль — это скилл, а скиллы лежат там, где их читают агенты: в `~/.agents/skills`. Сценарии и `review.yaml` — данные AKit, они не покидают Mac. Раньше всё это лежало в brain, в слое `layers/review`.
+
 ### Просто: посмотреть роль
 <!-- section: config-roles -->
 
 1. Откройте **Review** → **Roles**.
-2. **Level** = **Brain**.
-3. Выберите роль в списке. Справа откроется её `SKILL.md`.
+2. **Level** = **Global**.
+3. Выберите роль в списке. Справа её `SKILL.md`, над ним строки **Skills** и **Scenarios**.
+4. **Open in …** открывает файл в редакторе, значок папки показывает его в Finder. У встроенной роли файла нет, и этих кнопок тоже.
 
-![Страница Roles: Level = Brain; список ролей contracts, architecture, domain, requirements, tests, bug-hunter, upgrade-risk, security, performance, concurrency, data-migrations, observability, history, у каждой метка built-in и описание; выбрана security; строка Skills с кнопкой Link Skill; строка Scenarios со сценариями feature?, bugfix?, security, dependency-upgrade?, api-change? (знак ? — роль по желанию), у каждого ×, и кнопка Add to Scenario; ниже её SKILL.md: name review-security, блок akit-review с min_severity low, max_findings 6, needs и do_not_comment, список проверок; кнопки New Role…, Write with AI…, Add to Brain, Delete…, Revert и Save…](images/review-roles.png)
+![Страница Roles: Level = Global; список ролей contracts, architecture, domain, requirements, tests, bug-hunter, upgrade-risk, security, performance, concurrency, data-migrations, observability с меткой built-in, у каждой описание; выбрана security; строка Skills: none; строка Scenarios со сценариями feature?, bugfix?, security, dependency-upgrade?, api-change? (знак ? — роль по желанию); ниже её SKILL.md: name review-security, блок akit-review с min_severity low, max_findings 6, needs и do_not_comment, список проверок](images/review-roles.png)
 
 Как читать роль:
 
@@ -1933,22 +1939,9 @@ AKit проверяет папку ревью каждые несколько с
   - `do_not_comment` — о чём роль молчит. Пример: «style and naming».
 - Ниже — список проверок, который читает модель.
 
-Эти скиллы не ставятся в папки скиллов агентов. AKit передаёт их только проходам ревью.
+- `disable-model-invocation: true` — роль Manual: агенты не видят её в списке скиллов каждой сессии. На экране **Skills** у неё переключатель **Model invocation**, как у других скиллов. Ревью передаёт роль своим проходам само, Manual ему не мешает.
 
-### Просто: добавить роль в сценарий
-<!-- section: config-role-scenarios -->
-
-Новая роль сама не попадает ни в один сценарий. Строка **Scenarios** над текстом роли показывает, в каких сценариях она есть. Если ни в каком, там написано «none: no review runs it».
-
-1. Откройте **Review** → **Roles** и выберите роль. Пример: `test`.
-2. Нажмите **Add to Scenario**, выберите сценарий и **Required** или **Optional**.
-   - **Required** — роль идёт в каждом ревью с этим сценарием.
-   - **Optional** — роль выключена, её включают переключателем в **New Review…**.
-3. Окно покажет diff сценария. Нажмите **Save**.
-
-**×** у сценария убирает роль из него, тоже через diff.
-
-То же из терминала: `akit review scenario add-role feature test [--optional] --yes`.
+Строка **Scenarios** показывает, в каких сценариях идёт роль: знак `?` — по желанию. Если ни в каком, там написано «none: no review runs it». Новая роль сама ни в один сценарий не попадает.
 
 > **Почему так:** роль — это что проверять, сценарий — какие роли идут. Одна роль может быть в нескольких сценариях.
 
@@ -1956,19 +1949,11 @@ AKit проверяет папку ревью каждые несколько с
 <!-- section: config-scenarios -->
 
 1. Откройте **Review** → **Scenarios**.
-2. Выберите сценарий. Справа его YAML.
+2. Выберите сценарий. Справа его YAML, над ним строки **Skills** и **Roles, in run order**.
 
-![Страница Scenarios: Level = Brain; список Feature, Bugfix, Security, Dependency upgrade с меткой built-in, API change с меткой brain и строка Defaults (review.yaml); выбран Bugfix; справа строка Skills, блок Roles, in run order с кнопкой Add Role: роли bug-hunter, contracts, requirements, tests, architecture, у каждой переключатель Required / Optional, стрелки вверх и вниз и ×; ниже его YAML: roles с required и optional, список checks и блок detect](images/review-scenarios.png)
+![Страница Scenarios: Level = Global; список Feature, Bugfix, Security, Dependency upgrade с меткой built-in, API change с меткой global и строка Defaults (review.yaml); выбран Bugfix; строка Skills: none; строка Roles, in run order: bug-hunter, regressions, contracts, requirements, tests, architecture?, security? и дальше; ниже его YAML: roles с required и optional, список checks и блок detect](images/review-scenarios.png)
 
-Блок **Roles, in run order** — роли сценария в порядке запуска. Править их можно без YAML:
-
-- **Add Role** — добавить роль этого уровня: **Required** или **Optional**.
-- **Required** / **Optional** — обязательная роль или по желанию.
-- **↑** и **↓** — роль идёт раньше или позже. Обязательные роли идут первыми, потом включённые по желанию.
-- **×** — убрать роль. Последнюю обязательную роль убрать нельзя.
-- Жёлтый треугольник — такой роли на этом уровне нет. Ревью с ней остановится.
-
-Кнопки меняют только текст. **Save…** покажет diff.
+Строка **Roles, in run order** — роли сценария в порядке запуска. Обязательные идут первыми, потом включённые по желанию (со знаком `?`). Жёлтый треугольник — такой роли на этом уровне нет, ревью с ней остановится.
 
 В YAML роль можно назвать по id (`test`) или по имени скилла (`review-test`): это одна роль.
 
@@ -1981,151 +1966,65 @@ AKit проверяет папку ревью каждые несколько с
 - `detect` — признаки сценария для будущего автовыбора. Сейчас AKit его не читает: сценарий выбираете вы.
 - `skills` — ссылки на ваши скиллы. Каждый проход ревью с этим сценарием загружает их. См. [ссылки на скиллы](#config-skills).
 
-**Defaults (review.yaml)** — значения по умолчанию: модели (`models`), уровень рассуждения (`thinking`), пороги (`posting`) и предел кредитов (`cost`). Есть только на уровне **Brain**.
-
-### Средне: изменить роль в brain
-<!-- section: config-brain -->
-
-Встроенную роль нельзя изменить на месте. Её надо сначала положить в brain.
-
-1. На уровне **Brain** нажмите **Add to Brain**. AKit запишет встроенные роли, сценарии и `review.yaml` в слой `layers/review` и сделает коммит в brain.
-2. Выберите роль и правьте текст справа.
-3. **Revert** возвращает текст как был.
-4. Нажмите **Save…** (⌘S). Окно покажет diff: что изменится.
-5. Нажмите **Save**. AKit сохранит файл и сделает коммит в brain.
-
-Можно и без шага 1: **Save…** у встроенной роли сразу сохранит её в brain. **Add to Brain** есть, только пока в brain нет хотя бы одной встроенной роли или сценария. Если писать нечего, AKit скажет «The brain has them all already.».
-
-> **Почему так:** brain — git-репозиторий. Каждая правка — коммит, её видно в истории и можно откатить.
+**Defaults (review.yaml)** — значения по умолчанию: модели (`models`), уровень рассуждения (`thinking`), пороги (`posting`) и предел кредитов (`cost`). Есть только на уровне **Global**.
 
 ### Средне: копия роли для проекта
 <!-- section: config-project -->
 
 Пример: в `orders-service` роль `tests` должна знать, что интеграционные тесты лежат в `tests/Integration`. Другим проектам это не нужно.
 
-1. На странице **Roles** выберите **Level** = «Project: orders-service».
-2. Выберите роль `tests`.
-3. Нажмите **Duplicate to Project…**. Окно покажет diff новой копии.
-4. Нажмите **Save**. Роль получит метку **project**.
-5. Правьте копию и сохраняйте **Save…**.
+1. На странице **Roles** выберите **Level** = «Project: orders-service». Список покажет, что видит этот проект.
+2. Попросите агента сделать копию или выполните `akit review role duplicate tests --project orders-service --yes`.
+3. Правьте копию: сам файл или `akit review role save tests --project orders-service --file ПУТЬ --yes`. Роль получит метку **project**.
 
-![Страница Roles с Level = Project: orders-service; выбрана роль tests с меткой built-in, справа её SKILL.md и кнопка Duplicate to Project…](images/review-project-role.png)
+![Страница Roles с Level = Project: orders-service; выбрана роль tests с меткой built-in, справа её SKILL.md](images/review-project-role.png)
 
 - Копия проекта лежит только на этом Mac: «This project's own copy, only on this Mac.».
-- **Reset to Brain** у копии перемещает её в Корзину. Снова действует роль из brain.
-- **Duplicate to Project…** нет у **Defaults (review.yaml)**. Пороги проекта задаёт блок `review` профиля.
-
-### Средне: новая роль или сценарий
-<!-- section: config-new -->
-
-1. Выберите **Level**: brain или проект.
-2. Нажмите **New Role…** (или **New Scenario…**).
-3. Введите **Id**: a-z, 0-9, -. Пример: `performance`. Скилл будет называться `review-performance`.
-4. Нажмите **Create**. AKit возьмёт шаблон и покажет diff.
-5. Сохраните, потом допишите проверки и сохраните снова.
-
-Новая роль сама в ревью не попадёт. Добавьте её в сценарий (`roles.required` или `roles.optional`), в `roles.add` профиля или включите в **New Review…**.
-
-### Средне: написать роль с AI
-<!-- section: config-write -->
-
-Опишите роль своими словами. Pi напишет `SKILL.md` по скиллу, который вы выберете.
-
-1. На странице **Roles** выберите **Level**: brain или проект.
-2. Нажмите **Write with AI…**.
-3. **Id** — id роли. Пример: `i18n`. Скилл будет называться `review-i18n`. Если роль с таким id уже есть, Pi улучшит её текст.
-4. **What it checks** — что роль ищет, в каком коде и что не трогает. Пример: «Текст для пользователя берётся из файлов перевода `src/i18n/*.json`, а не из строк в компонентах. Формулировки не трогать».
-5. **Writing skill** — по какому скиллу Pi пишет роль:
-   - **review-role-writer (built-in)** — скилл AKit: одна тема, проверки, которые видно в diff, «что не находка», мало находок.
-   - ниже — скиллы из brain и из папок Claude Code, Pi и `~/.agents/skills`. Например, ваш скилл с правилами команды.
-6. **Model** и **Thinking** — по умолчанию модель проходов ревью на этом уровне (`models: passes` в `review.yaml` или в блоке `review` профиля).
-7. Нажмите **Write**. Внизу видно, что делает Pi.
-8. Откроется окно с diff. Нажмите **Save**: роль сохранится на уровне из **Saved in**. В brain — с коммитом.
-
-![Окно Write a role with AI: Id = i18n, в What it checks текст про файлы перевода src/i18n/*.json и формулировки дизайнеров; Writing skill = review-role-writer (built-in) с подписью AKit's guide to writing a review role; Saved in = Brain; Model и Thinking = From the configuration; внизу подпись, что Pi получает ваши слова, формат роли, имена ролей и скилл, и кнопки Cancel и Write](images/review-role-writer.png)
-
-- Pi получает ваши слова, формат роли AKit, имена и описания ролей, которые уже есть (и текст этой роли, если она есть), и текст скилла. Секреты замаскированы. Без инструментов, без MCP, без кода.
-- **Cancel** останавливает Pi.
-- AKit проверяет ответ как роль: `name: review-<id>`, блок `akit-review`, `max_findings` 1–20. Если ответ не роль, окно показывает ошибку и черновик. Ничего не сохраняется.
-- Запрос попадает в журнал отправок Lab с целью `review-role-writer`.
-- Из терминала: `akit review role write i18n --describe "…"` (или `--describe-file ПУТЬ`) `[--skill ИМЯ|ПАПКА] [--project P] [--yes]`. `--skill` принимает только скилл: его папку или `SKILL.md`. Список скиллов: `akit review role skills`.
-
-### Средне: написать сценарий с AI
-<!-- section: config-write-scenario -->
-
-Опишите задачу своими словами. Pi сам выберет роли и скиллы и напишет YAML сценария.
-
-1. На странице **Scenarios** выберите **Level**: brain или проект.
-2. Нажмите **Write with AI…**.
-3. **Id** — id сценария. Пример: `payments`. Если сценарий с таким id уже есть, Pi улучшит его текст.
-4. **The problem** — какие изменения он проверяет, что может пойти не так, какие проверки нужны. Пример: «Изменения платежей: деньги нельзя посчитать дважды или потерять. Проверить идемпотентность вызовов, округление сумм и возврат. Следовать нашим правилам API».
-5. **Writing skill** — по умолчанию **review-scenario-writer (built-in)**: мало обязательных ролей, проверки как вопросы, скиллы только когда помогают.
-6. Нажмите **Write**, потом **Save** в окне с diff.
-
-![Окно Write a scenario with AI: Id = payments, в The problem текст про двойной счёт денег, идемпотентность, округление и возврат и правила API; Writing skill = review-scenario-writer (built-in) с подписью AKit's guide to writing a review scenario; Model и Thinking = From the configuration; Saved in = Brain; кнопки Cancel и Write](images/review-scenario-writer.png)
-
-- Pi видит только роли, которые уже есть, и скиллы на этом Mac (имя и описание). Роль, которой нет, AKit не примет: окно покажет ошибку и черновик.
-- Нужной роли нет? Сначала [напишите роль с AI](#config-write), потом сценарий.
-- Из терминала: `akit review scenario write payments --describe "…" [--skill ИМЯ] [--project P] [--yes]`.
+- `akit review role reset tests --project orders-service --yes` перемещает копию в Корзину. Снова действует роль уровня **Global**.
+- У **Defaults (review.yaml)** копии нет. Пороги проекта задаёт блок `review` профиля.
 
 ### Средне: ссылки на скиллы
 <!-- section: config-skills -->
 
-Роль или сценарий может ссылаться на ваши скиллы: из brain, `~/.claude/skills`, `~/.pi/agent/skills` и `~/.agents/skills`. Это только ссылка по имени: скилл остаётся на месте. При ревью AKit копирует его в папку запуска, и Pi загружает его в каждом проходе.
+Роль или сценарий может ссылаться на скиллы из `~/.agents/skills`. Это только ссылка по имени: скилл остаётся на месте. При ревью AKit копирует его в папку запуска, и Pi загружает его в каждом проходе.
 
 - Ссылка в сценарии — для всех ролей сценария.
 - Ссылка в роли — для проверки этой роли. Промпт роли называет её скиллы.
 
-1. Выберите роль или сценарий.
-2. В строке **Skills** нажмите **Link Skill** и выберите скилл. **×** у скилла убирает ссылку.
-3. Нажмите **Save…** и **Save**.
+Строка **Skills** над текстом показывает ссылки.
 
-![Страница Scenarios: выбран сценарий API change с меткой brain; строка Skills с api-design и кнопкой Link Skill; в YAML роли contracts и api-review, checks и skills: [api-design]; внизу Delete…](images/review-scenario-skills.png)
+![Страница Scenarios: выбран сценарий API change с меткой global; строка Skills с api-design; строка Roles, in run order: contracts, api-review, tests?, security?; в YAML роли contracts и api-review, checks и skills: [api-design]](images/review-scenario-skills.png)
 
 - Оранжевый знак у скилла: на этом Mac такого скилла нет. Ревью идёт без него, а в пробелах контекста появится строка `skills`.
 - AKit копирует только текстовые файлы скилла (до 256 КБ каждый, до 2 МБ всего) и маскирует в них секреты.
 - Из терминала: `akit review role link ID СКИЛЛ…`, `akit review scenario unlink ID СКИЛЛ…`. Список скиллов: `akit review scenario skills`.
 
-### Средне: удалить роль или сценарий
-<!-- section: config-delete -->
+### Средне: как изменить роль или сценарий
+<!-- section: config-change -->
 
-1. Выберите роль или сценарий.
-2. Нажмите **Delete…**. Окно покажет, что уйдёт в Корзину и что изменится.
-3. Нажмите **Delete**.
+Страницы только показывают. Меняет агент из любого харнесса (Claude Code, Pi) или вы сами:
 
-![Окно Delete scenario api-change in Brain?: включён Also delete the roles only this scenario uses; удаляется и роль api-review; остаются contracts, tests, security; в Корзину api-change.yaml и папка review-api-review; в review.yaml добавляется блок removed со scenarios [api-change] и roles [api-review]](images/review-scenario-delete.png)
+- **Файл на месте.** Роль — `~/.agents/skills/review-<id>/SKILL.md`, сценарий — `~/.akit/local/review/scenarios/<id>.yaml`. AKit замечает изменение и обновляет страницу.
+- **Команда `akit review`.** Она проверяет текст и показывает diff, `--yes` записывает.
 
-На уровне **Brain** вместе со сценарием уходит:
+| Что | Команда |
+|---|---|
+| Новая роль из шаблона | `akit review role new ID [--project P] [--yes]` |
+| Заменить текст | `akit review role save ID --file ПУТЬ [--project P] [--yes]` (`--file -` читает stdin) |
+| Pi пишет роль по вашим словам | `akit review role write ID --describe "…" [--skill ИМЯ] [--project P] [--yes]` |
+| Добавить роль в сценарий | `akit review scenario add-role ID РОЛЬ [--optional] [--project P] [--yes]` |
+| Порядок ролей, убрать роль | `akit review scenario move-role ID РОЛЬ --up` (или `--down`), `remove-role ID РОЛЬ` |
+| Ссылки на скиллы | `akit review role link ID СКИЛЛ…`, `unlink` |
+| Удалить | `akit review role delete ID [--yes]`, `akit review scenario delete ID [--keep-roles] [--yes]` |
+| Значения по умолчанию | `akit review defaults show`, `akit review defaults save --file ПУТЬ [--yes]` |
 
-- копии этого сценария в проектах;
-- `default_scenario` в профилях, если он называет этот сценарий;
-- роли, которые нужны только этому сценарию. Роли, которые нужны другому сценарию или профилю (`roles.add`), остаются. Снимите **Also delete the roles only this scenario uses**, чтобы оставить все роли.
+Для сценария те же команды: `akit review scenario new|save|write|…`. Полный список — `akit review --help`.
 
-Роль на уровне **Brain** уходит вместе с копиями в проектах.
-
-- Id попадает в блок `removed` в `review.yaml`. Встроенная роль или сценарий с этим id больше не показывается, и **Add to Brain** его не вернёт. Сценарий или профиль, который ещё называет удалённую роль, её пропускает.
+- Новая роль из шаблона — Manual (`disable-model-invocation: true`).
+- Встроенную роль нельзя изменить на месте. `akit review role show ID` печатает её текст. Сохраните его со своими правками через `save`: роль уровня **Global** с тем же id заменит встроенную во всех проектах.
+- `write`: Pi получает ваши слова, формат роли AKit, имена и описания ролей, которые уже есть, и текст скилла. Секреты замаскированы, без инструментов, без MCP, без кода. Если ответ не роль, AKit покажет ошибку и черновик. Запрос попадает в журнал отправок Lab с целью `review-role-writer`. Для сценария Pi берёт только роли, которые уже есть.
+- `delete` уводит в Корзину роль или сценарий вместе с копиями в проектах. Вместе со сценарием уходят роли, которые нужны только ему (`--keep-roles` их оставляет), и `default_scenario` профилей, которые его называют. Id попадает в блок `removed` в `review.yaml`: встроенная роль или сценарий с этим id больше не показывается. Без `--yes` команда только показывает список.
 - Удалили **Feature**? Ревью без выбора берёт первый оставшийся сценарий.
-- Всё уходит в Корзину, изменения в brain — одним коммитом.
-- На уровне проекта **Delete…** есть только у своих ролей и сценариев проекта, которых нет в brain. Копию роли из brain убирает **Reset to Brain**.
-- Свою роль проекта, которую ещё называет сценарий проекта или `roles.add` профиля, AKit не удалит: окно скажет, кто её использует.
-- Если AKit не смог прочитать какой-то файл ревью, роли вместе со сценарием не удаляются: этот файл может их использовать. Окно говорит об этом первой строкой.
-- Перед удалением AKit ещё раз собирает список. Если файлы изменились, ничего не удаляется: откройте **Delete…** снова.
-- Из терминала: `akit review scenario delete ID [--keep-roles] [--project P] [--yes]`, `akit review role delete ID [--project P] [--yes]`. Без `--yes` команда только показывает список.
-
-### Сложно: рабочие слова на рабочем Mac
-<!-- section: config-work-words -->
-
-Brain может уйти в ваш личный GitHub. Поэтому на рабочем Mac сохранение в brain ищет в тексте рабочие слова:
-
-- серверы GitLab и пути проектов из профилей;
-- имена проектов и организаций трекера;
-- любые адреса почты.
-
-Если нашлось, окно сохранения показывает оранжевое предупреждение со словами, а кнопка называется **Save Anyway**.
-
-Пример: вы дописали в `security` строку «проверяй вызовы `gitlab.acme.internal`». AKit предупредит. Лучше сделать копию роли для проекта: [копия для проекта](#config-project).
-
-Какой это Mac, задаёт Settings → **This Mac** (см. [Settings](screens#settings)).
 
 ### Сложно: akit review config show
 <!-- section: config-show -->

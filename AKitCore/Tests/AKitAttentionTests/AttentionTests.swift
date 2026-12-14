@@ -63,7 +63,7 @@ struct AttentionLabTests {
 
 struct AttentionReviewTests {
     func run(_ home: AttentionHome, id: String, iid: Int, age: Double = 0, stage: ReviewRunStatus.Stage, requests: String) throws {
-        let catalog = ReviewCatalog.load(home: home.url, brain: nil)
+        let catalog = ReviewCatalog.load(home: home.url)
         let ref = MergeRequestRef(host: "https://gitlab.example.com", projectPath: "team/orders", iid: iid)
         var spec = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "bugfix"),
                                               mergeRequest: ref, id: id).spec

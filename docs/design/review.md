@@ -90,7 +90,7 @@ scrubbed context pack, the worktree at `head_sha`, `akit review MR-URL`, `akit r
 `akit review token`, `akit review check`. Two additions to the design: the profile's `checkout:`
 (the local clone the worktree comes from) and the tracker's `url:` (Azure DevOps Server). The
 roles and scenarios of step 5 ship built in (`ReviewBuiltIns`, source `built-in`) and are used
-while the brain has no layer `review`.
+where there is no global one with the same id.
 
 Built: step 2 (2026-10-15): `ReviewPasses` runs brief → roles → verifier in one Pi session
 (`--session-id`, the verifier as `--fork` of it with its own model; since 2026-10-22 the verifier
@@ -146,11 +146,14 @@ into `findings.json` version N+1, keeps `findings-v<N>.json` and plans the reque
 add new ones (counted as confirmed: the developer was there); the discussion's tokens go into
 `passes.json` and the send log when its version is made.
 
-Built: step 5 (2026-10-15): Review → Roles, Scenarios (with the defaults) and Quality; Save… with a
-diff, Duplicate to Project…, Reset to Brain, Add to Brain (the built-ins into `layers/review`,
-committed), the work-word warning for brain saves on a work Mac; `layers/review` is reserved
-(the brain doesn't read it as a project layer). The guide `review.ru.md`, the Work group in the
-screens guide, the Review terms in the glossary.
+Built: step 5 (2026-10-15): Review → Roles, Scenarios (with the defaults) and Quality. The guide
+`review.ru.md`, the Work group in the screens guide, the Review terms in the glossary. Changed
+2026-12-14 (`agent-first.md`, AF12): the global level left the brain. Global roles are Manual
+`review-*` skills in `~/.agents/skills`, scenarios and `review.yaml` sit in `~/.akit/local/review`;
+Roles and Scenarios only show them (Open in editor, Show in Finder), and every change is an
+`akit review role|scenario|defaults …` command or an edit of the file. Save…, Duplicate to
+Project…, Reset to Brain, Add to Brain, New Role…, Write with AI…, Delete…, Link Skill, the
+work-word warning (R17) and the brain commits are gone.
 
 MCP change (2026-10-15, the user's decision after trying the first build): AKit keeps no GitLab or
 Azure DevOps token and has no REST client. Pi connects to GitLab, Azure DevOps and the other
@@ -413,15 +416,15 @@ the harness replaceable (Pi now, Claude Code later).
 | R6 | Who orchestrates the passes? | AKit (Swift). Brief → roles → verifier, one after another **in one Pi session**, so later passes see the earlier ones and findings stay linked. Parallel fan-out only later, for big MRs. Revised 2026-10-22: the verifier has a session of its own with the brief and every role's limits in its prompt, so the roles' reasoning doesn't sway it |
 | R7 | Interactive work | After a run, **Discuss in Pi…** opens an interactive Pi in a terminal (herdr, Orca) as `pi --fork <verifier session>`: the brief, the candidates and the verifier's checks (since 2026-10-22 not the roles' reasoning), the run's sessions unchanged |
 | R8 | First scenarios | Feature, Bugfix, Dependency upgrade. The user picks the scenario; the classifier comes later |
-| R9 | What is a role? | One `SKILL.md` in the brain layer `review`, with review fields in its frontmatter. Scenarios are YAML in the same layer. These skills are not installed into the harnesses' skill folders; AKit passes them to review passes only |
-| R10 | How configurable? | Everything, on three levels: brain → project profile → one run. The resolved `ReviewRunSpec` is saved in the run folder |
+| R9 | What is a role? | One `SKILL.md` with review fields in its frontmatter. Since AF12 (2026-12-14) a global role is a Manual skill `~/.agents/skills/review-<id>`, where the harnesses read it too; scenarios are YAML in `~/.akit/local/review/scenarios` (before: both in the brain layer `review`). A pass gets the role's checklist in its prompt |
+| R10 | How configurable? | Everything, on three levels: global → project profile → one run. The resolved `ReviewRunSpec` is saved in the run folder |
 | R11 | Knowledge base | v1 reads markdown folders the project profile lists. A full KB (agent proposals in an inbox, linter) is a separate design, after the context gaps show what is missing. 2026-10-25: that design is `knowledge.md`; a knowledge base gives a review only a **card** (K18, `context/knowledge-card.md`: the systems the change touches, their relations and neighbours, one line each, untrusted text, scrubbed), within `knowledge_budget` (default 8000 tokens). The profile names the base with `knowledge_base:` (a world or a path; Review Settings… → Knowledge base), a run with `--knowledge-base` / `--knowledge-budget`; a `knowledge:` folder that is a base gives only its card, never its notes or `inbox/`. For the rest the review passes get `akit_kb_search` / `akit_kb_show` (extension v13), only when the run has a base and an akit to run; without one the passes' tools are those of v12 |
 | R12 | Reruns | By fingerprint, without the role in it (rules below). Every change to an earlier draft is a request to approve. Threads resolved by a person are never raised again. AKit never touches other people's threads |
 | R13 | Noise | ≤ 7 inline drafts, severity ≥ medium, confidence ≥ 0.8; questions, gaps and the AC matrix go to one summary draft; the rest stays in AKit |
 | R14 | Models | One model for the brief and the roles (one prompt cache), a strong model for the verifier, which gets only the candidates and their snippets. A cap per run, 150 credits by default (600 since R37, and it only alerts) |
 | R15 | Agent tools | `read`, `grep`, `find`, `ls` and the `akit_*` tools. No `bash`, no `write`. Paths limited to the worktree and the run folder; secret patterns blocked. Git history and test output come from Gather |
 | R16 | Quality | v1: the user's verdict on each finding at approval, with a reason tag, goes to Error Analysis. Sync of outcomes from GitLab comes later |
-| R17 | Brain edits from the work Mac | Allowed for the generic review roles and scenarios, after a diff with warnings for work words (hosts, project paths, e-mails from the work profiles) |
+| R17 | Brain edits from the work Mac | Dropped 2026-12-14 (AF12): review writes nothing to the brain, so there is no work-word warning |
 | R18 | Order | Before wave 1 of `README.md` (layer evals on JS/TS) |
 | R19 | Docs | An in-app guide `review.ru.md` describes how review works; each screen step updates it in the same commit (see Guide) |
 
@@ -703,7 +706,7 @@ adds to the decisions:
 - New Review… → This run only: **Other repositories** (Auto/Off/Always) and **Summary language**,
   each with "From the configuration (…)"; Review Again… carries a run-level choice over. Review
   Settings… → **Overview and other repositories** edits `impact` and `summary_language` for the
-  level in Rules of (`ReviewConfigEditor.reviewSetting`: the top of the brain's review.yaml, or
+  level in Rules of (`ReviewConfigEditor.reviewSetting`: the top of the global review.yaml, or
   the profile's `review:` block; none takes the key out), shown as a diff before Save.
 - Snapshots: `--tab requests` and `--tab map` fold the overview; `--tab map --query <node id>`
   selects a node. The demo home has a made-up overview, boundaries and uses for
@@ -974,7 +977,8 @@ flowchart LR
 ### Levels
 
 ```
-brain layer `review`        generic: roles (SKILL.md), scenarios (YAML), review.yaml defaults
+global                      roles: ~/.agents/skills/review-<id>/SKILL.md (Manual skills);
+                            scenarios and review.yaml defaults: ~/.akit/local/review
         ▼ overridden by
 project profile             ~/.akit/local/review/projects/<slug>.yaml: own roles, roles off or
                             added, thresholds, models, constraints, path instructions
@@ -984,7 +988,7 @@ one run                     New Review…: scenario, roles on/off, models, thres
 ReviewRunSpec (JSON)        <run>/run.json: exactly what this run used, with the source of each value
 ```
 
-| Setting | Brain | Project | Run |
+| Setting | Global | Project | Run |
 |---|---|---|---|
 | Role text, `do_not_comment`, `max_findings`, `min_severity` | ✓ | ✓ (a project copy of the role) | — |
 | A new role | ✓ | ✓ (work-only roles) | — |
@@ -1000,7 +1004,7 @@ ReviewRunSpec (JSON)        <run>/run.json: exactly what this run used, with the
 
 Roles that name work systems, hosts or team rules live only in the project profile.
 
-### Role (brain `layers/review/skills/review-<id>/SKILL.md`)
+### Role (`~/.agents/skills/review-<id>/SKILL.md`)
 
 ```markdown
 ---
@@ -1030,7 +1034,7 @@ never-comment list (prompts v3).
 `requirements` puts no inline comments: it fills the summary's matrix "acceptance criterion →
 covered by code / by a test / not found / can't check without X".
 
-### Scenario (brain `layers/review/scenarios/<id>.yaml`)
+### Scenario (`~/.akit/local/review/scenarios/<id>.yaml`)
 
 ```yaml
 id: bugfix
@@ -1072,7 +1076,7 @@ roles: { off: [security], add: [orders-integration] }     # orders-integration: 
 review: { max_inline: 5 }                                  # overrides review.yaml
 ```
 
-### Defaults (`layers/review/review.yaml`)
+### Defaults (`~/.akit/local/review/review.yaml`)
 
 ```yaml
 models: { passes: <from pi --list-models>, verifier: <required: a strong model> }
@@ -1088,22 +1092,22 @@ cost: { cap_credits_per_run: 600, max_changed_lines: 6000 }   # R37: over them t
 
 ### Screens for configuration
 
-Review → **Roles** and **Scenarios**: each item with its source (brain, project), Edit…,
-Duplicate to Project…, Reset to Brain. `akit review config show [--project P]` prints the
-resolved configuration with the source of each value. The files can be edited by hand too.
+Review → **Roles** and **Scenarios** show each item with its source (built-in, global, project),
+what it links (Skills, Roles in run order, Scenarios) and its text, with Open in editor and Show in
+Finder; they change nothing (AF12, rule 7 of `agent-first.md`). `akit review config show
+[--project P]` prints the resolved configuration with the source of each value. The files can be
+edited in place too: the screens follow outside changes.
 
 The same from the terminal, so an agent with the `/akit` skill can write a role (GitHub issue #3,
 2026-10-28): `akit review roles|scenarios [--project P] [--json]` lists them;
 `akit review role|scenario show|new|save|duplicate|reset ID [--project P] [--file PATH|-] [--yes]`,
 `akit review defaults show|save` and `akit review profile show|new|save SLUG` print the diff and
-write only with `--yes` (a brain save is committed; reset moves the project's copy to the Trash).
-`new` starts from the same template as New Role…, New Scenario… and New Profile… in the app
-(`ReviewTemplates`).
+write only with `--yes` (reset moves the project's copy to the Trash). `new` starts from
+`ReviewTemplates`, as New Profile… in the app does; a new role is Manual.
 
-Write with AI… (Roles page; `akit review role write ID --describe TEXT [--skill NAME|PATH] [--model M]
+Write with AI (`akit review role write ID --describe TEXT [--skill NAME|PATH] [--model M]
 [--thinking T] [--project P] [--yes]`, `akit review role skills`): the user describes the role and picks a
-writing skill (AKit's built-in `review-role-writer`, or one from the brain, `~/.claude/skills`,
-`~/.pi/agent/skills`, `~/.agents/skills`); one Pi pass with no tools, no MCP and no session reads only
+writing skill (AKit's built-in `review-role-writer`, or one of `~/.agents/skills`); one Pi pass with no tools, no MCP and no session reads only
 the words, AKit's role format, the list of existing roles and the skill, under SendGate (send-log
 purpose `review-role-writer`; files in `~/.akit/local/review/role-writer/`). The draft is checked as a
 role and opens as the usual diff; nothing is saved before the user approves (`ReviewRoleWriter`).
@@ -1111,32 +1115,30 @@ role and opens as the usual diff; nothing is saved before the user approves (`Re
 Delete…, linked skills and Write with AI… for scenarios (2026-10-30, the user's request; decisions
 R54–R56):
 
-- **R54 Delete.** Delete… on a role or a scenario (`akit review role|scenario delete ID [--keep-roles]
-  [--project P] [--yes]`, `ReviewConfigEditor.planDelete`/`applyDelete`). At the brain level the item
+- **R54 Delete.** A role or a scenario (`akit review role|scenario delete ID [--keep-roles]
+  [--project P] [--yes]`, `ReviewConfigEditor.planDelete`/`applyDelete`). At the global level the item
   goes to the Trash with every project's own copy; a scenario also takes `default_scenario` out of
   the profiles and, by the user's choice, the roles no other scenario or profile (`roles.add`)
-  names (a switch keeps them). The ids go to `removed: { roles, scenarios }` of the brain's
-  review.yaml: a built-in item with that id stays hidden, Add to Brain doesn't bring it back, and a
+  names (`--keep-roles` keeps them). The ids go to `removed: { roles, scenarios }` of the global
+  review.yaml: a built-in item with that id stays hidden, and a
   scenario or profile that still names a deleted role skips it (a deleted `contracts` is never added
   by R44). Without `feature` a run takes the first scenario left. At a project level only the
-  project's own items (none in the brain) go; a copy of a brain item is Reset to Brain. The sheet
-  and the command list everything first; nothing is deleted without a yes.
+  project's own items (none global) go; a copy of a global item goes with `reset`. The command
+  lists everything first; nothing is deleted without `--yes`.
 - **R55 Linked skills.** `skills: [name, …]` in a role's `akit-review:` block and at the top of a
-  scenario: links by name to skills in the brain's `skills/`, `~/.claude/skills`,
-  `~/.pi/agent/skills`, `~/.agents/skills` (`review-*` refused). The run spec lists them
+  scenario: links by name to skills of `~/.agents/skills` (`review-*` refused; AF12 dropped the
+  brain's, Claude Code's and Pi's folders). The run spec lists them
   (`skills`, with who links each); Gather copies each into `<run>/skills/<name>/` (text files only,
   scrubbed, ≤ 256 KB each, ≤ 2 MB); every pass and Discuss load them with `--skill`, and the role's
   prompt names the ones of its role and of the scenario. A skill missing on this Mac is a context
-  gap `skills`, not a stop. In the app: Skills row with Link Skill and ×; `akit review role|scenario
-  link|unlink ID SKILL…`.
-- **R56 Scenario writer.** Write with AI… on Scenarios (`akit review scenario write`): the user
+  gap `skills`, not a stop. In the app: the Skills row; `akit review role|scenario link|unlink ID
+  SKILL…`.
+- **R56 Scenario writer.** `akit review scenario write`: the user
   describes the problem; Pi (built-in `review-scenario-writer`, or a skill picked) sees the
   existing roles and the linkable skills and writes the YAML; a draft naming a role that doesn't
   exist, or with no required role, is refused with the draft. Send-log purpose
   `review-scenario-writer`.
 
-On a work Mac, saving a brain role shows the diff first and marks work words: the GitLab
-hosts, project paths, organisation names and e-mail addresses from the work profiles (R17).
 
 ## The agent in a pass
 
@@ -1232,7 +1234,7 @@ pi:                                    # review.yaml, a profile, or one run (New
   before an async command finishes, and their code would run outside the checks. A step naming
   one stops the run with the list of what can run.
 - The instructions (secrets masked) are in `run.json` (`steps`) and `<run>/steps/<id>.md`.
-- Levels add up: brain, then profile, then run; a repeated command runs once.
+- Levels add up: global, then profile, then run; a repeated command runs once.
 - Flags go to the brief, the roles, the steps and the verifier, not to the fetch and send
   passes. Only an allowlist: `--name`/`-n`, `--exclude-tools`/`-xt` (not AKit's own tools, no
   patterns), `--no-approve`/`-na`, `--verbose`; every other item, a value that starts with `-`
@@ -1380,7 +1382,7 @@ edit of a role, a scenario or a threshold. Later: past MRs with known findings, 
 - What Pi's MCP servers answer reaches the model of the pass that asked (the fetch pass's
   scripts return only short notes; the context pack is scrubbed as before; MCP answers read in
   the passes are not).
-- Run folders, findings, verdicts and profiles stay in `~/.akit/local`; AKit keeps no tokens. The brain gets only generic roles and scenarios (R17).
+- Run folders, findings, verdicts and profiles stay in `~/.akit/local`; AKit keeps no tokens. Nothing goes to the brain; global roles are skills in `~/.agents/skills` (AF12).
 - Review credits are their own line in the monthly limit.
 
 ## Tokens
@@ -1416,8 +1418,8 @@ review works, from simple tasks to hard ones:
 6. Context gaps and questions to the author.
 7. Discuss in Pi… and a new version of the findings.
 8. Reruns after a push: what happens to drafts and threads.
-9. Configuration: the three levels, Roles and Scenarios, Edit…, Duplicate to Project…,
-   Reset to Brain, `akit review config show`.
+9. Configuration: the three levels, Roles and Scenarios (to look), how to change them
+   (`akit review role|scenario …`), `akit review config show`.
 10. Quality: the precision numbers and how rejected findings reach Error Analysis.
 
 Button and tab names are quoted exactly as on screen. Each step that adds or changes a screen

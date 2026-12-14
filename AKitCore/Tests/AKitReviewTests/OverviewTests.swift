@@ -110,7 +110,7 @@ struct OverviewTests {
 
     /// Regressions matter most: every review runs the role first, unless it is turned off by name.
     @Test func everyReviewRunsRegressionsFirst() throws {
-        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
         let security = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(scenario: "security"),
                                                   mergeRequest: FakeMergeRequest.ref, id: "run1").spec
         #expect(security.roles.first?.id == "regressions" && security.roles.first?.reason == "always: regressions come first")
@@ -180,7 +180,7 @@ struct OverviewTests {
     // MARK: - Summary language
 
     @Test func summaryLanguageComesFromTheLevels() throws {
-        var catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        var catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
         var choices = ReviewRunChoices()
         func resolved(_ profile: ReviewProfile? = nil, preferred: [String] = ["ru-CZ", "en"]) throws -> ReviewRunSpec {
             try ReviewResolver.resolve(catalog: catalog, profile: profile, choices: choices, mergeRequest: FakeMergeRequest.ref, id: "x",
@@ -193,8 +193,8 @@ struct OverviewTests {
         #expect(ReviewResolver.preferredLanguage(["fil"]) == .english)
         #expect(ReviewResolver.preferredLanguage(["zh-Hans-CZ"]) == .chineseSimplified)
         #expect(ReviewResolver.preferredLanguage(["pt-BR"]) == .portuguese && ReviewResolver.preferredLanguage(["de_AT"]) == .german)
-        catalog.brainDefaults = try ReviewSettingsPatch.parse(["summary_language": "de"], where: "review.yaml")
-        #expect(try resolved().summaryLanguage == Sourced(.german, .brain))
+        catalog.globalDefaults = try ReviewSettingsPatch.parse(["summary_language": "de"], where: "review.yaml")
+        #expect(try resolved().summaryLanguage == Sourced(.german, .global))
         let profile = try ReviewProfile.parse("gitlab: { host: https://gitlab.test, project_path: team/app }\nreview: { summary_language: CS }\n",
                                               slug: "app")
         #expect(try resolved(profile).summaryLanguage == Sourced(.czech, .project))
@@ -497,7 +497,7 @@ extension ReviewProcessTests {
         @Test func anUnreadParentIsAGap() async throws {
             let (home, _) = try ReviewProcessTests.GatherTests().setUp()
             try FileManager.default.removeItem(at: home.url.appending(path: "fake/calls/fetch-1007.json"))
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             #expect(result.workItems.map(\.id) == [41])
             #expect(result.gaps.contains { $0.needed == "Work item #40, the parent of #41" && $0.why.contains("chain stops at #41") })
             let prompt = try String(contentsOf: ReviewPaths(home: home.url).run(result.spec.id).appending(path: "prompts/fetch.md"), encoding: .utf8)

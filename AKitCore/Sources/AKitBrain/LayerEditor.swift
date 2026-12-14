@@ -72,8 +72,13 @@ public enum LayerEditor {
 
     /// The layer.yaml text with this skill added in `mode`, for a preview; nothing else changes.
     public static func layerWithSkill(_ skill: String, mode: LayerSkill.Mode, in layer: Layer) throws(Failure) -> (before: String, after: String) {
+        try layerWithSkills([skill], mode: mode, in: layer)
+    }
+
+    /// The layer.yaml text with these skills added in `mode`, for a preview (`akit layer skill add`).
+    public static func layerWithSkills(_ skills: [String], mode: LayerSkill.Mode, in layer: Layer) throws(Failure) -> (before: String, after: String) {
         let text = try read(layer)
-        return (text, try addingSkills([skill], mode: mode, to: text))
+        return (text, try addingSkills(skills, mode: mode, to: text))
     }
 
     /// The layer.yaml text with this skill's mode set, for a preview; nothing else changes.

@@ -74,7 +74,7 @@ extension ReviewProcessTests {
             // The same review again: same finding, same fingerprint, same text → no request for it.
             let choices = ReviewRunFixture.choices
             try await Task.sleep(for: .seconds(1.1))   // a new run id (seconds)
-            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: run.home.env, brain: nil)
+            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: run.home.env)
             let folder = ReviewPaths(home: run.home.url).run(second.spec.id)
             await #expect(throws: (any Error).self, "the same commit again: AKit asks first") {
                 try await ReviewPasses.run(folder: folder, env: run.home.env)
@@ -94,7 +94,7 @@ extension ReviewProcessTests {
             // The fake serves the same commit: a rerun on it would carry the earlier finding, so the whole MR is read again.
             var full = choices
             full.fullReview = true
-            let third = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: full, env: run.home.env, brain: nil)
+            let third = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: full, env: run.home.env)
             let thirdFolder = ReviewPaths(home: run.home.url).run(third.spec.id)
             // The fake serves the same commit: the question about it is answered.
             try await ReviewPasses.run(folder: thirdFolder, env: run.home.env, options: .init(confirmConcerns: { _ in true }))

@@ -106,14 +106,14 @@ struct PracticesTests {
         #expect(plan.requests.filter { $0.kind == .create }.map(\.findingID) == ["h1", "m1", "m2", "m3"])
         #expect(place(plan, "m4")?.place == .summary && place(plan, "m4")?.reason.contains("medium") == true)
         #expect(try ReviewSettingsPatch.parse(["posting": ["max_inline_medium": 1]], where: "t").maxInlineMedium == 1)
-        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
         let built = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: ReviewRunChoices(), mergeRequest: FakeMergeRequest.ref, id: "x").spec
         #expect(built.posting.maxInline == Sourced(5, .builtIn))
         #expect(ReviewResolver.describe(built).contains("max_inline_medium: 3  [built-in]"))
     }
 
     @Test func aRunNeedsTheUsersVerifierModel() throws {
-        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
         var choices = ReviewRunChoices()
         choices.settings.passes = ReviewModelChoice(model: "a/m1")
         let none = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: choices, mergeRequest: FakeMergeRequest.ref, id: "x").spec
@@ -294,7 +294,7 @@ extension ReviewProcessTests {
                          {"id":"f3","verdict":"confirmed","note":"AC"}]}
             """)
             try await Task.sleep(for: .seconds(1.1))
-            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: run.home.env, brain: nil)
+            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: run.home.env)
             let rerun = try #require(second.spec.rerun)
             #expect(rerun.previousRun == run.folder.lastPathComponent && rerun.changed.keys.sorted() == ["src/Other.swift"])
             let folder = ReviewPaths(home: run.home.url).run(second.spec.id)
@@ -312,7 +312,7 @@ extension ReviewProcessTests {
             var full = ReviewRunFixture.choices
             full.fullReview = true
             try await Task.sleep(for: .seconds(1.1))
-            let whole = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: full, env: run.home.env, brain: nil)
+            let whole = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: full, env: run.home.env)
             #expect(whole.spec.rerun == nil && whole.spec.fullReview == true)
         }
     }

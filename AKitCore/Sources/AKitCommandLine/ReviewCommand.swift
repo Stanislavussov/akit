@@ -1,4 +1,3 @@
-import AKitBrain
 import AKitFoundation
 import AKitLab
 import AKitReview
@@ -12,7 +11,7 @@ extension AKitCLI {
 
     Usage:
       akit review MR-URL[@COMMIT] [MR-URL[@COMMIT]…] [--wi N]… [--scenario S] [--project P] [--role +ID|-ID]…
-                         [--passes-model M] [--verifier-model M] [--verifier-thinking L] [--cap CREDITS] [--brain DIR]
+                         [--passes-model M] [--verifier-model M] [--verifier-thinking L] [--cap CREDITS]
                          [--note TEXT]… [--note-file PATH]… [--link URL]… [--extra-server NAME]…
                          [--impact auto|off|always] [--summary-language CODE] [--setup COMMAND]…
                          [--gather-only] [--anyway] [--full]
@@ -165,7 +164,7 @@ extension AKitCLI {
                                         --sync reads RUN's threads again first (one small pass)
       akit review quality               Precision by role, scenario and model from your verdicts
       akit review runs                  Every run on this Mac, newest first
-      akit review config show [--project P] [--mr MR-URL] [--scenario S] [--brain DIR]
+      akit review config show [--project P] [--mr MR-URL] [--scenario S]
                                         The resolved configuration with the source of each value
       akit review check [--project P] [--extra-server NAME]…
                                         Pi's MCP servers (pi mcp list) and what review may do with
@@ -186,7 +185,6 @@ extension AKitCLI {
             out(reviewUsage)
             return 0
         }
-        let brain = try args.value("--brain").map { resolve($0, cwd: cwd, env: env) } ?? Brain.root(env: env)
         let project = args.value("--project")
         let scenario = args.value("--scenario")
         let wis = try args.values("--wi").map { text -> Int in
@@ -281,28 +279,28 @@ extension AKitCLI {
         case "roles", "scenarios":
             let json = args.flag("--json")
             try args.finish()
-            let catalog = ReviewCatalog.load(home: env.homeDirectory, brain: brain)
+            let catalog = ReviewCatalog.load(home: env.homeDirectory)
             for problem in catalog.problems { err("akit: \(problem)") }
             return try reviewConfigList(command == "roles" ? .role : .scenario, project: project, json: json, catalog: catalog, out: out)
         case "role", "scenario", "defaults", "profile":
             // A run's own flags mean nothing here; refuse them rather than drop them.
             if scenario != nil || !roleChanges.isEmpty || mrText != nil || !wis.isEmpty || !choices.notes.isEmpty || !choices.links.isEmpty
                 || !choices.extraServers.isEmpty || !piFlags.isEmpty || !choices.pi.steps.isEmpty {
-                throw Failure(message: "akit review \(command ?? "") takes only --project, --file, --yes and --brain (akit review --help).")
+                throw Failure(message: "akit review \(command ?? "") takes only --project, --file and --yes (akit review --help).")
             }
-            return try await reviewConfig(reviewConfigKind(command ?? "")!, args: &args, project: project, file: fileText, yes: yes, brain: brain,
+            return try await reviewConfig(reviewConfigKind(command ?? "")!, args: &args, project: project, file: fileText, yes: yes,
                                           env: env, cwd: cwd, out: out, err: err, input: input, trash: trash)
         case "config":
             guard args.positional() == "show" else { throw Failure(message: "akit review config show [--project P] [--mr MR-URL].") }
             try args.finish()
             let mr = try mrText.map(mergeRequest)
-            let catalog = ReviewCatalog.load(home: env.homeDirectory, brain: brain)
+            let catalog = ReviewCatalog.load(home: env.homeDirectory)
             for problem in catalog.problems { err("akit: \(problem)") }
-            out(ReviewResolver.describe(try ReviewRuns.plan(mr: mr, project: project, choices: choices, env: env, brain: brain)))
+            out(ReviewResolver.describe(try ReviewRuns.plan(mr: mr, project: project, choices: choices, env: env)))
             return 0
         case "check":
             try args.finish()
-            let catalog = ReviewCatalog.load(home: env.homeDirectory, brain: brain)
+            let catalog = ReviewCatalog.load(home: env.homeDirectory)
             let profile = try project.map { name -> ReviewProfile in
                 guard let profile = catalog.profiles.first(where: { $0.slug == name }) else { throw Failure(message: "There is no project profile \(name).") }
                 return profile
@@ -654,13 +652,13 @@ extension AKitCLI {
             guard inspection.has(chosen) else { throw Failure(message: "Nothing to review with --what \(chosen.rawValue). " + inspection.summary) }
             out("To review: \(chosen.title.lowercased()).")
             if showOnly { return 0 }
-            let catalog = ReviewCatalog.load(home: env.homeDirectory, brain: brain)
+            let catalog = ReviewCatalog.load(home: env.homeDirectory)
             let slug = project ?? ReviewLocal.profile(for: inspection, in: catalog, env: env)?.slug
             let target = try await ReviewLocal.target(inspection, mode: chosen, env: env)
             let lines = LineBox()
             let result: ReviewGather.Result
             do {
-                result = try await ReviewRuns.startLocal(target, project: slug, choices: choices, env: env, brain: brain,
+                result = try await ReviewRuns.startLocal(target, project: slug, choices: choices, env: env,
                                                          options: ReviewPasses.Options(progress: { lines.add($0) }))
             } catch {
                 lines.drain(out)
@@ -754,7 +752,7 @@ extension AKitCLI {
             let lines = LineBox()
             let result: ReviewGather.Result
             do {
-                result = try await ReviewRuns.start(mr: mr, project: project, choices: choices, env: env, brain: brain,
+                result = try await ReviewRuns.start(mr: mr, project: project, choices: choices, env: env,
                                                     options: ReviewPasses.Options(progress: { lines.add($0) }))
             } catch {
                 lines.drain(out)

@@ -112,7 +112,7 @@ struct ContextRulesTests {
         gitlab: { host: https://gitlab.test, project_path: team/app }
         mcp: { extra_servers: [confluence] }
         """)
-        let catalog = ReviewCatalog.load(home: home.url, brain: nil)
+        let catalog = ReviewCatalog.load(home: home.url)
         let profile = try #require(catalog.profiles.first)
         var choices = ReviewRunChoices(notes: "Focus on rounding.", links: ["https://www.figma.com/design/AbC/Checkout"], extraServers: ["figma", "confluence"])
         let spec = try ReviewResolver.resolve(catalog: catalog, profile: profile, choices: choices, mergeRequest: FakeMergeRequest.ref, id: "t").spec
@@ -172,22 +172,22 @@ struct ContextRulesTests {
         // The save: the profile's file, its diff, nothing written yet.
         let home = TempHome()
         let file = home.write(".akit/local/review/projects/app.yaml", block)
-        let save = try ReviewConfigEditor.extraServers(["figma"], profile: "app", home: home.url, brain: home.url.appending(path: "brain"))
+        let save = try ReviewConfigEditor.extraServers(["figma"], profile: "app", home: home.url)
         #expect(save.file.path == file.path && save.level == .project("app") && save.kind == .profile)
         #expect(save.diff.contains("+   extra_servers: [figma]") && save.diff.contains("-     - miro"), "\(save.diff)")
         #expect(try String(contentsOf: file, encoding: .utf8) == block)
         #expect(throws: ReviewConfigEditor.Failure.self) {
-            try ReviewConfigEditor.extraServers(["fig ma"], profile: "app", home: home.url, brain: home.url)
+            try ReviewConfigEditor.extraServers(["fig ma"], profile: "app", home: home.url)
         }
         home.write(".akit/local/review/projects/odd.yaml", "gitlab: { host: https://g, project_path: a/b }\nmcp: [gitlab]\n")
         #expect(throws: ReviewConfigEditor.Failure.self) {
-            try ReviewConfigEditor.extraServers(["figma"], profile: "odd", home: home.url, brain: home.url)
+            try ReviewConfigEditor.extraServers(["figma"], profile: "odd", home: home.url)
         }
         // A block list at the key's own indent is replaced whole; the parsed profile is otherwise the same.
         home.write(".akit/local/review/projects/wide.yaml", "gitlab: { host: https://g, project_path: a/b }\nmcp:\n  extra_servers:\n  - miro\n  - gitlab\n")
-        #expect(try ReviewConfigEditor.extraServers(["figma"], profile: "wide", home: home.url, brain: home.url).new.contains("  extra_servers: [figma]\n"))
+        #expect(try ReviewConfigEditor.extraServers(["figma"], profile: "wide", home: home.url).new.contains("  extra_servers: [figma]\n"))
         #expect(throws: ReviewConfigEditor.Failure.self) {
-            try ReviewConfigEditor.resetToBrain(.profile, id: "app", project: "app", home: home.url, brain: home.url, trash: { _ in nil })
+            try ReviewConfigEditor.resetToGlobal(.profile, id: "app", project: "app", home: home.url, trash: { _ in nil })
         }
         #expect(FileManager.default.fileExists(atPath: file.path))
     }
@@ -250,7 +250,7 @@ extension ReviewProcessTests {
             choices.notes = "The export moves to a queue. Focus on retries; CSV is decided. token glpat-abcdefghijklmnopqrst"
             choices.links = [Self.wiki, Self.figma, Self.confluence, Self.nowhere]
             choices.extraServers = ["figma", "confluence"]
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             let folder = ReviewPaths(home: home.url).run(result.spec.id)
             func context(_ name: String) throws -> String { try String(contentsOf: folder.appending(path: "context/\(name)"), encoding: .utf8) }
 
@@ -297,7 +297,7 @@ extension ReviewProcessTests {
             choices.notes = "Only the VAT change matters."
             let inspection = try await ReviewLocal.inspect(path: repo, env: home.env)
             let target = try await ReviewLocal.target(inspection, mode: .commits, env: home.env)
-            let result = try await ReviewRuns.startLocal(target, project: nil, choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.startLocal(target, project: nil, choices: choices, env: home.env)
             let folder = ReviewPaths(home: home.url).run(result.spec.id)
             let args = try String(contentsOf: home.url.appending(path: "fake/args-fetch.txt"), encoding: .utf8).split(separator: "\n").map(String.init)
             #expect(args.contains { $0.hasPrefix("akit_report_context_gap,akit_reading_link,codemode,") }, "no akit_submit_context: no merge request")
@@ -316,7 +316,7 @@ extension ReviewProcessTests {
             choices.extraServers = ["figma"]
             let inspection = try await ReviewLocal.inspect(path: repo, env: home.env)
             let target = try await ReviewLocal.target(inspection, mode: .commits, env: home.env)
-            let result = try await ReviewRuns.startLocal(target, project: nil, choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.startLocal(target, project: nil, choices: choices, env: home.env)
             #expect(!FileManager.default.fileExists(atPath: home.url.appending(path: "fake/args-fetch.txt").path))
             #expect(result.spec.access.toolPatterns.contains("mcp__figma__*"), "the passes may still read through the context server")
         }

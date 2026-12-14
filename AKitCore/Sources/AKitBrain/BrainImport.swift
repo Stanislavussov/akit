@@ -31,6 +31,15 @@ public enum BrainImport {
 
         /// Nothing to copy and nothing to list.
         public var isDone: Bool { state == .same && inLayer }
+
+        /// What an import does with it, as the Import sheet and `akit import skills` say it.
+        public func status(layer: String) -> String {
+            switch state {
+            case .new: inLayer ? "copy (already in \(layer))" : "copy"
+            case .same: inLayer ? "already imported" : "same copy in the brain; add to \(layer)"
+            case .different: "a different copy is in the brain; skipped"
+            }
+        }
     }
 
     public struct Plan: Sendable {

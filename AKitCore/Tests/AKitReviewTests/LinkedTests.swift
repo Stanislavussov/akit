@@ -124,7 +124,7 @@ extension ReviewProcessTests {
             let (home, head, apiHead) = try setUp()
             var choices = ReviewRunFixture.choices
             choices.linked = [ReviewMergeRequestEntry(mergeRequest: Self.apiRef)]
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             let folder = ReviewPaths(home: home.url).run(result.spec.id)
             let linked = try #require(result.spec.linked?.first)
             #expect(linked.key == "api" && linked.project == "api" && linked.headSHA == apiHead)
@@ -199,7 +199,7 @@ extension ReviewProcessTests {
             try FileManager.default.removeItem(at: home.url.appending(path: "fake/calls-fetch-api"))
             var choices = ReviewRunFixture.choices
             choices.linked = [ReviewMergeRequestEntry(mergeRequest: Self.apiRef, fromCommit: "abcdef1")]
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             #expect(result.spec.linked?.first?.headSHA == nil)
             #expect(result.gaps.contains { $0.needed == "The linked merge request team/api!7" })
             #expect(!result.snapshot.diffs.isEmpty)
@@ -215,7 +215,7 @@ extension ReviewProcessTests {
             FakeMergeRequest.serve(home, head: head, diff: "@@ -1,3 +1,4 @@\n import Foundation\n func auth(header: String) {\n+    log(\"Auth header: \\(header)\")\n }\n")
             var choices = ReviewRunFixture.choices
             choices.fromCommit = String(first.prefix(8))
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             let since = try #require(result.spec.since)
             #expect(since.commit == first && since.asked == String(first.prefix(8)))
             #expect(since.changed["src/Auth.swift"] == [.init(start: 3, end: 3)])
@@ -225,11 +225,11 @@ extension ReviewProcessTests {
 
             // A commit that isn't part of the merge request: the whole merge request, with a gap.
             choices.fromCommit = "deadbeef"
-            let other = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+            let other = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             #expect(other.spec.since == nil && other.gaps.contains { $0.needed == "The changes after deadbeef" })
             choices.fromCommit = "main"
             await #expect(throws: ReviewRuns.Failure.self) {
-                _ = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+                _ = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             }
         }
     }

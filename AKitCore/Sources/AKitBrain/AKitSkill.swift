@@ -41,6 +41,14 @@ akit skills builtin [NAME…] [--mode auto|manual] [--json] [--yes]
                                 # AKit's own skills (akit, akit-context) in an older brain:
                                 # missing, outdated or not in core; --yes adds or updates them
                                 # (one brain commit), then akit apply --home
+akit import skills [NAME…|--all] [--from DIR] [--layer LAYER] [--mode auto|manual] [--json] [--yes]
+                                # copy skills (from ~/.agents/skills by default) into the brain's
+                                # skills/ and list them in a layer (core, manual by default); one
+                                # commit. Without names it lists what it found and each one's state
+akit layer new NAME [--description TEXT] [--requires LAYER[,LAYER…]] [--yes]
+                                # an empty layer, committed
+akit layer skill add LAYER SKILL… --mode auto|manual [--yes]
+                                # list brain skills in a layer, committed; then apply where it renders
 akit sync                       # pull other Macs' brain commits, push this one's
 akit attention [--all] [--json] # what needs the user now, from every AKit screen: failed runs, reviews and
                                 # sends, code reviews, reports and eval verdicts ready to read, MCP servers
@@ -114,15 +122,28 @@ non-Markdown file from two layers needs `override: true` on the one that wins.
 1. `akit layers` and `akit skills` to see what exists; reuse layers through `requires`.
 2. Ask what the layer is for, which skills (auto or manual), what the project's AGENTS.md
    should say, and which questions differ per project (those become fields).
-3. Write `layers/<name>/layer.yaml` and `templates/…`. Keep AGENTS.md sections short.
-4. `akit check` until it reports no problems.
-5. Show the user the files, then commit in the brain:
-   `git -C ~/.akit/registry add layers/<name> && git -C ~/.akit/registry commit -m "Add layer <name>"`.
+3. `akit layer new <name> [--description …] [--requires core]`, show the user the preview, then
+   `--yes` (one commit). Skills the same way: `akit layer skill add <name> SKILL… --mode
+   auto|manual`; a skill that isn't in the brain yet: `akit import skills NAME… --layer <name>`.
+4. Fields, templates and the AGENTS.md section have no command yet: write them in
+   `layers/<name>/layer.yaml` and `templates/…`, keep AGENTS.md sections short, `akit check` until
+   it reports no problems, show the user the files, then commit in the brain:
+   `git -C ~/.akit/registry add layers/<name> && git -C ~/.akit/registry commit -m "Change layer <name>: …"`.
 
 ## Edit a layer
 
-Read `layers/<name>/layer.yaml` and its templates, change them, `akit check`, commit
-("Change layer <name>: …"). Projects pick the change up on their next `akit apply`.
+Skills go in with `akit layer skill add` (above). For the rest, read `layers/<name>/layer.yaml`
+and its templates, change them, `akit check`, commit ("Change layer <name>: …"). Projects pick
+the change up on their next `akit apply`.
+
+## Bring a skill into the brain
+
+A skill the user wrote that lives only in `~/.agents/skills` (or a project's folder) has no
+history and is not laid out by AKit. `akit import skills` lists what it finds and each one's
+state; `akit import skills NAME… [--layer L] [--mode auto|manual]` shows the copy and the layer
+change; `--yes` after a yes. Skills installed from skills.sh or by another tool stay where they
+are. Then `akit plan --home` (or the project's plan): the original folder shows as replaced, and
+`akit apply --home --include PATH` (or `--include-unmanaged`) takes it over, with a backup.
 
 ## Set up or update a project
 
@@ -648,7 +669,7 @@ them when the user gives them.
 
 When the user wants a new review role (what a reviewer checks: translations, accessibility, their
 team's rules…), a scenario (which roles run) or a change to the review's configuration, write it with
-these commands; never edit the files by hand. Each prints the diff and writes nothing; show the
+these commands: they check the text. Each prints the diff and writes nothing; show the
 diff to the user and run it again with `--yes` after a yes. Delete a role or a scenario only when
 the user asks for that one by name, and show the list `delete` prints (it may take roles with it)
 before `--yes`. To build a scenario for a problem the user describes, `scenario write` with their
@@ -656,13 +677,13 @@ words; link the skills that hold the rules with `link`. A new role runs in no sc
 `scenario add-role` puts it there.
 
 ```
-akit review roles [--project P] [--json]          # roles with their source (built-in, brain, project)
+akit review roles [--project P] [--json]          # roles with their source (built-in, global, project)
 akit review scenarios [--project P] [--json]
 akit review role show ID [--project P]            # the SKILL.md text the level sees
 akit review role new ID [--project P] [--file PATH|-] [--yes]
                                                   # from the template, or your text (- = stdin)
 akit review role save ID --file PATH|- [--project P] [--yes]
-akit review role duplicate ID --project P [--yes] # the brain's role as the project's own copy
+akit review role duplicate ID --project P [--yes] # the global role as the project's own copy
 akit review role reset ID --project P [--yes]     # the project's copy to the Trash
 akit review role write ID --describe TEXT|--describe-file PATH|- [--skill NAME|PATH] [--model M] [--thinking T] [--project P] [--yes]
                                                   # Pi drafts the role from the user's words
@@ -677,15 +698,17 @@ akit review scenario add-role ID ROLE [--optional] [--project P] [--yes]
                                                   # a role into a scenario (required unless --optional)
 akit review scenario remove-role ID ROLE [--project P] [--yes]
 akit review scenario move-role ID ROLE --up|--down [--project P] [--yes]   # roles run in the listed order
-akit review defaults show | save --file PATH|- [--yes]    # the brain's review.yaml
+akit review defaults show | save --file PATH|- [--yes]    # ~/.akit/local/review/review.yaml
 akit review profile show SLUG | new SLUG [--yes] | save SLUG --file PATH|- [--yes]
 ```
 
-Without `--project` a role or scenario goes to the brain layer `review` (every project, every
-Mac; committed). With `--project P` it is that project's own copy, only on this Mac
-(`~/.akit/local/review/projects/P/`): use it for anything that names work systems, hosts or
-people. The profile P must exist: `akit review profile new P` writes a template; fill in its
-`gitlab:` before a review uses it. On a work Mac a brain save warns about such words; then save it with `--project`.
+Without `--project` a role or scenario is global (every project on this Mac): a role is the skill
+`~/.agents/skills/review-<id>/SKILL.md`, Manual (`disable-model-invocation: true`, so the harnesses
+that read that folder don't list it in every request; the review passes still get it), a scenario
+is `~/.akit/local/review/scenarios/<id>.yaml`. With `--project P` it is that project's own copy,
+only on this Mac (`~/.akit/local/review/projects/P/`): use it for anything that names work
+systems, hosts or people. The profile P must exist: `akit review profile new P` writes a
+template; fill in its `gitlab:` before a review uses it.
 
 The worktree: with `checkout: PATH` it comes from the user's clone; without it AKit clones the
 project itself into `~/.akit/local/review/repos/<host>/<path>` (SSH, then HTTPS; `clone_url:`
@@ -709,6 +732,7 @@ A role is one SKILL.md. Write `name: review-<id>` (a-z, 0-9, -), a one-line `des
 ---
 name: review-i18n
 description: "Review a change for text users see that is not translated or formatted for their locale"
+disable-model-invocation: true  # global roles are Manual
 akit-review:
   min_severity: low             # nit, low, medium, high, critical
   max_findings: 6               # 1–20
@@ -723,16 +747,16 @@ akit-review:
 
 When the user describes a role and wants Pi (with a writing skill) to write it, or asks for
 "Write with AI", use `akit review role write ID --describe "<the user's words>"`: Pi drafts it with
-`--skill` (default `review-role-writer`, AKit's own guide; `role skills` lists the brain's and
-harnesses' skills, or give a skill folder or its SKILL.md), the review's passes model unless `--model`, with no
+`--skill` (default `review-role-writer`, AKit's own guide; `role skills` lists the skills of
+`~/.agents/skills`, or give a skill folder or its SKILL.md), the review's passes model unless `--model`, with no
 tools and no MCP. AKit checks the draft is a role and prints the diff; `--yes` saves it. It costs
 credits; pass the user's words as they gave them. When you write the role yourself, use
 `role new ID --file -` instead.
 
 A new role runs only when a scenario names it (`roles: { required: [...], optional: [...] }`),
 when a profile adds it (`roles: { add: [...] }`), or for one run with `akit review MR-URL --role +ID`.
-Check the result with `akit review config show [--project P] [--scenario S]`. In the app:
-Review → Roles / Scenarios (New Role…, Save…, Duplicate to Project…, Reset to Brain).
+Check the result with `akit review config show [--project P] [--scenario S]`. In the app,
+Review → Roles / Scenarios only show them.
 
 `akit review MR-URL MR-URL… [flags]` reviews several linked merge requests (a frontend and its
 API in other repositories) as one change: the roles read every diff and check that the sides still

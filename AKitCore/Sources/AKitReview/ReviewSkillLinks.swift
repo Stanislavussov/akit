@@ -1,9 +1,9 @@
 import AKitFoundation
 import Foundation
 
-/// Links from a role or a scenario to other skills (`skills:`): the brain's, Claude Code's, Pi's
-/// or `~/.agents/skills`. A link is only a name: the skill stays where it is, and Gather copies
-/// it into the run so every pass loads it with `--skill`.
+/// Links from a role or a scenario to other skills (`skills:`) of `~/.agents/skills`. A link is
+/// only a name: the skill stays where it is, and Gather copies it into the run so every pass
+/// loads it with `--skill`.
 public enum ReviewSkillLinks {
     public struct Failure: Error, LocalizedError {
         public let message: String
@@ -88,12 +88,12 @@ public enum ReviewSkillLinks {
             let edited = ReviewConfigEditor.settingKey("skills", value, block: "akit-review", in: header)
             guard let range = text.range(of: header) else { throw Failure(message: "AKit couldn't find the frontmatter.") }
             result = text.replacingCharacters(in: range, with: edited.hasSuffix("\n") ? String(edited.dropLast()) : edited)
-            guard (try? ReviewRole.parse(result, source: .brain))?.skills == names else {
+            guard (try? ReviewRole.parse(result, source: .global))?.skills == names else {
                 throw Failure(message: "AKit couldn't set skills: in the role by itself. Set akit-review: skills: \(value ?? "[]") in the text.")
             }
         case .scenario:
             result = ReviewConfigEditor.settingTopLevel("skills", value, in: text)
-            guard (try? ReviewScenario.parse(result, source: .brain))?.skills == names else {
+            guard (try? ReviewScenario.parse(result, source: .global))?.skills == names else {
                 throw Failure(message: "AKit couldn't set skills: in the scenario by itself. Set skills: \(value ?? "[]") in the text.")
             }
         case .defaults, .profile:

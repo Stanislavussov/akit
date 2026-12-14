@@ -88,20 +88,10 @@ if [[ -e "${PI_BIN:-}.keep" ]]; then
     rm -f "$DEMO/.local/bin/notes-mcp" "$DEMO/.pi/agent/settings.json" "$DEMO/.pi/agent/mcp.json"
 fi
 shot skills              $MAIN --section skills
-shot skills-switch       $MAIN --section skills --query tdd --add
 shot skills-invocation   $MAIN --section skills --tab invocation --select grilling
-# Only for this shot: grilling Auto in notes-mac (skill modes, Mode Here); removed afterwards.
-MODES="$DEMO/.akit/local/skill-modes.json"
-if [[ "$ONLY" == "  " || "$ONLY" == *" skills-mode-here "* ]]; then
-    mkdir -p "$DEMO/.akit/local"
-    printf '{\n  "version": 1,\n  "projects": {\n    "github.com/acme/notes-mac": {\n      "grilling": "auto"\n    }\n  }\n}\n' > "$MODES"
-fi
-shot skills-mode-here    $MAIN --section skills --project notes-mac --tab mode-here --select grilling
-rm -f "$MODES"
-# Only the skill card: the picture is about Mode Here (offsets in points of the 1180x760 window).
-if [[ ( "$ONLY" == "  " || "$ONLY" == *" skills-mode-here "* ) && -f "$OUT/skills-mode-here.png" ]]; then
-    sips --cropOffset 52 546 -c 340 634 "$OUT/skills-mode-here.png" >/dev/null
-fi
+# skills-switch, skills-move, skills-move-check, skills-move-preview, skills-global and
+# skills-remove show windows that now open from Brain and Insights, not from Skills
+# (agent-first.md, AF11); their shots need a hook there before they can be taken again.
 # Only for this shot: a global CLAUDE.md with AKit's core block, and an AGENTS.md above the
 # projects that Claude Code skips (notes-mac has a CLAUDE.md). Removed again afterwards.
 GLOBAL_MD="$DEMO/.claude/CLAUDE.md" ABOVE_MD="$DEMO/Projects/AGENTS.md"
@@ -121,21 +111,8 @@ shot instructions-move-global $MAIN --section instructions --project notes-mac -
 shot instructions-move-project $MAIN --section instructions --project notes-mac --tab move-down --select CLAUDE.md --query weather-app
 rm -f "$LOCAL_MD"
 rm -f "$ABOVE_MD"; if [[ -e "$GLOBAL_MD.keep" ]]; then mv "$GLOBAL_MD.keep" "$GLOBAL_MD"; else rm -f "$GLOBAL_MD"; fi
-shot skills-invocation-all $MAIN --section skills --tab invocation-all --delay 3
-# Only for these two: an older copy of commit-message in weather-app, so Claude Code and the
-# others load two copies of it there. Removed again, so the other shots stay as they are.
-DUP="$DEMO/Projects/weather-app/.agents/skills/commit-message"
-mkdir -p "$DUP" && printf -- '---\nname: commit-message\ndescription: Write a commit message from the staged diff.\n---\n\nSummary line of 50 characters at most.\n' > "$DUP/SKILL.md"
-shot skills-duplicates   $MAIN --section skills --tab duplicates --select commit-message
-shot skills-resolve      $MAIN --section skills --tab resolve --select commit-message --delay 5
-rm -rf "$DUP"
-shot skills-move         $MAIN --section skills --tab move --select grilling
-shot skills-move-check   $MAIN --section skills --tab move-check --select grilling
-shot skills-move-preview $MAIN --section skills --tab move-preview --select grilling
-shot skills-remove       $MAIN --section skills --tab remove --select grilling
-shot skills-global       $MAIN --section skills --tab global --select note-templates
-shot skillssh            $MAIN --section skillsSh --query tdd
-shot skillssh-own        $MAIN --section skillsSh --query tdd --own-copy
+shot skillssh            $MAIN --section skills --tab skillsSh --query tdd
+shot skillssh-own        $MAIN --section skills --tab skillsSh --query tdd --own-copy
 shot mcp                 $MAIN --section mcp
 shot mcp-add             $MAIN --section mcp --add
 shot mcp-catalog         $MAIN --section mcp --tab catalog --query github --select github --add
@@ -269,11 +246,8 @@ shot review-new          $MAIN --section review --query "$REVIEWMR" --add
 shot review-new-linked   $MAIN --section review --query "$REVIEWMR"$'\n'"https://gitlab.example.com/shop/web-mfe/-/merge_requests/17 3f9c2ab" --add
 shot review-settings     $MAIN --section review --tab settings --add
 shot review-roles        $MAIN --section review --tab roles --select security
-shot review-role-writer  $MAIN --section review --tab roles --select i18n --query "Text users see must come from the translation files (src/i18n/*.json), not string literals in components. Leave copy wording to the designers." --add
 shot review-scenarios    $MAIN --section review --tab scenarios --select bugfix
 shot review-scenario-skills $MAIN --section review --tab scenarios --select api-change
-shot review-scenario-writer $MAIN --section review --tab scenarios --select payments --query "Payment changes: money must never be counted twice or lost. Check idempotency of the payment calls, rounding of amounts and the refund path. Follow our API design rules." --add
-shot review-scenario-delete $MAIN --section review --tab scenarios --select api-change --capture
 shot review-project-role $MAIN --section review --tab roles --project orders-service --select tests
 shot review-quality      $MAIN --section review --tab quality
 shot review-log          $MAIN --section review --tab log --select 20261015-091500-orders-service-42

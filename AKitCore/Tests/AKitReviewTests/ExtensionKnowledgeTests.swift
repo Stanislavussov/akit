@@ -173,7 +173,7 @@ extension ReviewProcessTests {
             let akit = fakeAkit(home)
             let plain = home.write("bin/not-executable", "x")
             try FileManager.default.createDirectory(at: home.url.appending(path: "kb/areas"), withIntermediateDirectories: true)
-            var spec = try ReviewResolver.resolve(catalog: ReviewCatalog.load(home: home.url, brain: nil), profile: nil,
+            var spec = try ReviewResolver.resolve(catalog: ReviewCatalog.load(home: home.url), profile: nil,
                                                   choices: ReviewRunFixture.choices, mergeRequest: FakeMergeRequest.ref, id: "r1").spec
             #expect(ReviewPasses.knowledgeEnvironment(spec: spec, env: home.env, akit: akit).isEmpty, "no base")
             spec.knowledgeBasePath = home.url.appending(path: "kb").path

@@ -17,7 +17,7 @@ public enum ReviewScenarioRoles {
         guard !required.isEmpty else { throw Failure(message: "A scenario needs one required role.") }
         let value = "{ required: [" + required.joined(separator: ", ") + "], optional: [" + optional.joined(separator: ", ") + "] }"
         let result = ReviewConfigEditor.settingTopLevelBlock("roles", value, in: text)
-        guard let parsed = try? ReviewScenario.parse(result, source: .brain), parsed.required == required, parsed.optional == optional else {
+        guard let parsed = try? ReviewScenario.parse(result, source: .global), parsed.required == required, parsed.optional == optional else {
             throw Failure(message: "AKit couldn't set roles: in the scenario by itself. Set roles: \(value) in the text.")
         }
         return result

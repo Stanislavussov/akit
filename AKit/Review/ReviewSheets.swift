@@ -16,7 +16,6 @@ struct NewReviewSheet: View {
 
     @Environment(ReviewModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let brain: URL
     @State private var source: Source = DebugSnapshot.options?.query?.hasPrefix("/") == true ? .local : .mergeRequest
     @State private var address = DebugSnapshot.options?.query.flatMap { $0.hasPrefix("/") ? nil : $0 } ?? ""
     @State private var workspace = DebugSnapshot.options?.query.flatMap { $0.hasPrefix("/") ? $0 : nil } ?? ""
@@ -61,8 +60,7 @@ struct NewReviewSheet: View {
 
     /// `again`: Review Again… on a run fills in its change, scenario, context and models, and
     /// reads the whole change again (a rerun on the same commit would only carry the findings).
-    init(brain: URL, again: ReviewRunSpec? = nil) {
-        self.brain = brain
+    init(again: ReviewRunSpec? = nil) {
         guard let again else { return }
         if let local = again.local {
             _source = State(initialValue: .local)
@@ -107,38 +105,38 @@ struct NewReviewSheet: View {
     private var checkedLinks: Result<[String], Error> { Result { try ReviewContext.links([links]) } }
     /// The project's MCP rules (or the defaults): its own servers and its context servers.
     private var access: ReviewMCPAccess { profile?.mcp ?? ReviewMCPAccess() }
-    /// `harness` from the configuration: the profile, the brain, the built-in default.
+    /// `harness` from the configuration: the profile, the global one, the built-in default.
     private var configuredHarness: ReviewHarness {
-        profile?.settings.harness ?? catalog?.brainDefaults.harness ?? catalog?.builtInDefaults.harness ?? .pi
+        profile?.settings.harness ?? catalog?.globalDefaults.harness ?? catalog?.builtInDefaults.harness ?? .pi
     }
     /// Who runs this run's passes: a merge request always Pi.
     private var runHarness: ReviewHarness { source == .local ? harness ?? configuredHarness : .pi }
     private var onClaude: Bool { runHarness == .claudeCode }
-    /// `claude: github` from the configuration: the profile, the brain, the built-in default.
+    /// `claude: github` from the configuration: the profile, the global one, the built-in default.
     private var configuredGitHub: Bool {
-        profile?.settings.claudeGitHub ?? catalog?.brainDefaults.claudeGitHub ?? catalog?.builtInDefaults.claudeGitHub ?? false
+        profile?.settings.claudeGitHub ?? catalog?.globalDefaults.claudeGitHub ?? catalog?.builtInDefaults.claudeGitHub ?? false
     }
-    /// The first value the levels set (project profile, brain, built-in) for the run's harness; empty when none.
+    /// The first value the levels set (project profile, global, built-in) for the run's harness; empty when none.
     private func configured(_ key: KeyPath<ReviewModelChoice, String>, pi: KeyPath<ReviewSettingsPatch, ReviewModelChoice?>,
                             claude: KeyPath<ReviewSettingsPatch, ReviewModelChoice?>) -> String {
         let field = onClaude ? claude : pi
-        return [profile?.settings, catalog?.brainDefaults, catalog?.builtInDefaults].compactMap { $0?[keyPath: field]?[keyPath: key] }
+        return [profile?.settings, catalog?.globalDefaults, catalog?.builtInDefaults].compactMap { $0?[keyPath: field]?[keyPath: key] }
             .first { !$0.isEmpty } ?? ""
     }
-    /// The verifier's model from the configuration (brain, then the project profile); empty when none.
+    /// The verifier's model from the configuration (global, then the project profile); empty when none.
     private var configuredVerifier: String { configured(\.model, pi: \.verifier, claude: \.claudeVerifier) }
     /// The verifier's thinking from the configuration; empty = the harness's default.
     private var configuredVerifierThinking: String { configured(\.thinking, pi: \.verifier, claude: \.claudeVerifier) }
     /// The passes' model from the configuration; empty = the harness's default.
     private var configuredPasses: String { configured(\.model, pi: \.passes, claude: \.claudePasses) }
     private var harnessDefault: String { onClaude ? "Claude Code's default" : "Pi's default" }
-    /// `impact` from the configuration: the profile, the brain, the built-in default.
+    /// `impact` from the configuration: the profile, the global one, the built-in default.
     private var configuredImpact: ReviewImpact {
-        profile?.settings.impact ?? catalog?.brainDefaults.impact ?? catalog?.builtInDefaults.impact ?? .auto
+        profile?.settings.impact ?? catalog?.globalDefaults.impact ?? catalog?.builtInDefaults.impact ?? .auto
     }
     /// `summary_language` from the configuration, else the Mac's preferred language.
     private var configuredLanguage: LabLanguage {
-        profile?.settings.summaryLanguage ?? catalog?.brainDefaults.summaryLanguage ?? catalog?.builtInDefaults.summaryLanguage
+        profile?.settings.summaryLanguage ?? catalog?.globalDefaults.summaryLanguage ?? catalog?.builtInDefaults.summaryLanguage
             ?? ReviewResolver.preferredLanguage(Locale.preferredLanguages)
     }
     private var canStart: Bool {
@@ -267,7 +265,7 @@ struct NewReviewSheet: View {
         }
         .frame(width: 620, height: 720)
         .task {
-            catalog = model.catalog(brain: brain)
+            catalog = model.catalog()
             // feature may be deleted: then the first scenario left.
             if scenario.isEmpty {
                 scenario = profile?.defaultScenario ?? scenarios.first { $0.id == "feature" }?.id ?? scenarios.first?.id ?? ""
@@ -332,7 +330,7 @@ struct NewReviewSheet: View {
     /// Pi steps after the roles and extra Pi flags: suggested from the user's Pi set-up, or typed.
     @ViewBuilder private var piSection: some View {
         Section {
-            let configured = (catalog?.brainPi.steps ?? []) + (profile?.pi.steps ?? [])
+            let configured = (catalog?.globalPi.steps ?? []) + (profile?.pi.steps ?? [])
             if !configured.isEmpty {
                 Text("From the configuration: " + configured.map(\.command).joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
@@ -656,11 +654,11 @@ struct NewReviewSheet: View {
             choices.pi = ReviewPiExtras(flags: ReviewPiFlags.split(piFlags), steps: steps.map { ReviewStepConfig(command: $0) })
         }
         if source == .local, let inspection {
-            model.startLocal(inspection, mode: mode, project: profile?.slug, choices: choices, brain: brain)
+            model.startLocal(inspection, mode: mode, project: profile?.slug, choices: choices)
         } else if let list = try? entries.get(), let first = list.first {
             choices.fromCommit = first.fromCommit
             choices.linked = Array(list.dropFirst())
-            model.start(mr: first.mergeRequest, project: profile?.slug, choices: choices, brain: brain)
+            model.start(mr: first.mergeRequest, project: profile?.slug, choices: choices)
         } else {
             return
         }
@@ -673,7 +671,6 @@ struct NewReviewSheet: View {
 struct ReviewSettingsSheet: View {
     @Environment(ReviewModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let brain: URL
     @State private var rules = ""
     @State private var message: String?
     @State private var catalog: ReviewCatalog?
@@ -687,7 +684,7 @@ struct ReviewSettingsSheet: View {
     /// The profile's setup: commands, one per line.
     @State private var setupText = ""
     @State private var bases: [KnowledgeBase] = []
-    /// Claude Code's models in the brain's review.yaml (`claude:`), as set here; saved with Save Claude Code Models….
+    /// Claude Code's models in the global review.yaml (`claude:`), as set here; saved with Save Claude Code Models….
     @State private var claudePasses = ReviewModelChoice(model: "")
     @State private var claudeVerifier = ReviewModelChoice(model: "")
     @State private var claudeGitHub = false
@@ -740,7 +737,7 @@ struct ReviewSettingsSheet: View {
                     if profile != nil {
                         Toggle("Every Pi server in the review passes", isOn: Binding(get: { access.allServers }, set: { on in
                             do {
-                                save = try ReviewConfigEditor.allServers(on, profile: rules, home: model.home, brain: brain)
+                                save = try ReviewConfigEditor.allServers(on, profile: rules, home: model.home)
                             } catch {
                                 message = error.localizedDescription
                             }
@@ -805,7 +802,7 @@ struct ReviewSettingsSheet: View {
         }
         .frame(width: 600, height: 640)
         .task {
-            catalog = model.catalog(brain: brain)
+            catalog = model.catalog()
             bases = KnowledgeBase.all(home: model.home)
             loadClaude()
             claudeModels = await LabRuns.models(for: .claudeCode, env: model.env)
@@ -815,10 +812,10 @@ struct ReviewSettingsSheet: View {
             loadKnowledge()
         }
         .sheet(item: Binding(get: { save.map(SaveBox.init) }, set: { save = $0?.save })) { box in
-            ReviewSaveSheet(save: box.save, brain: brain) { saved in
+            ReviewSaveSheet(save: box.save) { saved in
                 save = nil
                 if saved {
-                    catalog = model.catalog(brain: brain)
+                    catalog = model.catalog()
                     extras = access.extraServers
                     loadKnowledge()
                     loadClaude()
@@ -829,15 +826,15 @@ struct ReviewSettingsSheet: View {
     }
 
     /// Who runs a review's passes (R69), for the level picked in Rules of, and Claude Code's own
-    /// models, which only the brain's review.yaml holds. Each change shows its diff first.
+    /// models, which only the global review.yaml holds. Each change shows its diff first.
     @ViewBuilder private var harnessSection: some View {
         let builtIn = catalog?.builtInDefaults.harness ?? .pi
-        let brainHarness = catalog?.brainDefaults.harness ?? builtIn
+        let globalHarness = catalog?.globalDefaults.harness ?? builtIn
         Section {
-            Picker("Harness", selection: Binding(get: { profile == nil ? catalog?.brainDefaults.harness : profile?.settings.harness },
+            Picker("Harness", selection: Binding(get: { profile == nil ? catalog?.globalDefaults.harness : profile?.settings.harness },
                                                  set: { value in plan { try ReviewConfigEditor.reviewSetting(harness: value, profile: profile?.slug,
-                                                                                                             home: model.home, brain: brain) } })) {
-                Text(profile == nil ? "Built-in (\(builtIn.title))" : "From the brain (\(brainHarness.title))").tag(ReviewHarness?.none)
+                                                                                                             home: model.home) } })) {
+                Text(profile == nil ? "Built-in (\(builtIn.title))" : "Global (\(globalHarness.title))").tag(ReviewHarness?.none)
                 ForEach(ReviewHarness.allCases, id: \.self) { Text($0.title).tag(ReviewHarness?.some($0)) }
             }
             if profile == nil {
@@ -849,11 +846,11 @@ struct ReviewSettingsSheet: View {
                     Spacer()
                     Button("Save Claude Code Settings…") {
                         plan { try ReviewConfigEditor.claudeSettings(passes: claudePasses, verifier: claudeVerifier, github: claudeGitHub,
-                                                                     home: model.home, brain: brain) }
+                                                                     home: model.home) }
                     }
-                    .disabled(claudePasses == (catalog?.brainDefaults.claudePasses ?? ReviewModelChoice(model: ""))
-                              && claudeVerifier == (catalog?.brainDefaults.claudeVerifier ?? ReviewModelChoice(model: ""))
-                              && claudeGitHub == (catalog?.brainDefaults.claudeGitHub ?? false))
+                    .disabled(claudePasses == (catalog?.globalDefaults.claudePasses ?? ReviewModelChoice(model: ""))
+                              && claudeVerifier == (catalog?.globalDefaults.claudeVerifier ?? ReviewModelChoice(model: ""))
+                              && claudeGitHub == (catalog?.globalDefaults.claudeGitHub ?? false))
                 }
             }
         } header: {
@@ -862,7 +859,7 @@ struct ReviewSettingsSheet: View {
             Text("Pi reviews merge requests and local workspaces with its MCP servers. Claude Code reviews only a local workspace: "
                  + "Read, Grep and Glob over its copy, no MCP server, no links or Pi steps, and GitHub's public code when you allow it"
                  + (profile == nil ? ". Its settings are review.yaml's claude: block; Pi's stay in models: and thinking:."
-                    : ". Claude Code's settings are the brain's (Rules of: Default)."))
+                    : ". Claude Code's settings are global (Rules of: Default)."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -880,31 +877,31 @@ struct ReviewSettingsSheet: View {
     }
 
     private func loadClaude() {
-        claudePasses = catalog?.brainDefaults.claudePasses ?? ReviewModelChoice(model: "")
-        claudeVerifier = catalog?.brainDefaults.claudeVerifier ?? ReviewModelChoice(model: "")
-        claudeGitHub = catalog?.brainDefaults.claudeGitHub ?? false
+        claudePasses = catalog?.globalDefaults.claudePasses ?? ReviewModelChoice(model: "")
+        claudeVerifier = catalog?.globalDefaults.claudeVerifier ?? ReviewModelChoice(model: "")
+        claudeGitHub = catalog?.globalDefaults.claudeGitHub ?? false
     }
 
-    /// Other repositories and Summary language of the level picked in Rules of: the brain's
+    /// Other repositories and Summary language of the level picked in Rules of: the global
     /// review.yaml (Default) or the profile's review: block. Each change shows its diff first.
     @ViewBuilder private var overviewSection: some View {
-        let brainImpact = catalog?.brainDefaults.impact ?? catalog?.builtInDefaults.impact ?? .auto
-        let brainLanguage = catalog?.brainDefaults.summaryLanguage ?? catalog?.builtInDefaults.summaryLanguage
+        let globalImpact = catalog?.globalDefaults.impact ?? catalog?.builtInDefaults.impact ?? .auto
+        let globalLanguage = catalog?.globalDefaults.summaryLanguage ?? catalog?.builtInDefaults.summaryLanguage
         let preferred = ReviewResolver.preferredLanguage(Locale.preferredLanguages)
         Section {
-            ReviewImpactPicker(selection: Binding(get: { profile == nil ? catalog?.brainDefaults.impact : profile?.settings.impact },
-                                                  set: { value in plan { try ReviewConfigEditor.reviewSetting(impact: value, profile: profile?.slug, home: model.home, brain: brain) } }),
-                               empty: profile == nil ? "Built-in (\(brainImpact.title))" : "From the brain (\(brainImpact.title))")
-            ReviewLanguagePicker(selection: Binding(get: { profile == nil ? catalog?.brainDefaults.summaryLanguage : profile?.settings.summaryLanguage },
+            ReviewImpactPicker(selection: Binding(get: { profile == nil ? catalog?.globalDefaults.impact : profile?.settings.impact },
+                                                  set: { value in plan { try ReviewConfigEditor.reviewSetting(impact: value, profile: profile?.slug, home: model.home) } }),
+                               empty: profile == nil ? "Built-in (\(globalImpact.title))" : "Global (\(globalImpact.title))")
+            ReviewLanguagePicker(selection: Binding(get: { profile == nil ? catalog?.globalDefaults.summaryLanguage : profile?.settings.summaryLanguage },
                                                     set: { value in plan { try ReviewConfigEditor.reviewSetting(summaryLanguage: value, profile: profile?.slug,
-                                                                                                                  home: model.home, brain: brain) } }),
+                                                                                                                  home: model.home) } }),
                                  empty: profile == nil ? "The Mac's language (\(preferred.name))"
-                                     : "From the brain (\((brainLanguage ?? preferred).name))")
+                                     : "Global (\((globalLanguage ?? preferred).name))")
         } header: {
             Text("Overview and other repositories")
         } footer: {
             Text(profile == nil
-                 ? "Default: the brain's review.yaml (impact, summary_language). A project profile's review: block and New Review… can change them."
+                 ? "Default: the global review.yaml (impact, summary_language). A project profile's review: block and New Review… can change them."
                  : "This project's profile (review: impact, summary_language). New Review… can change them for one run.")
                 .font(.caption).foregroundStyle(.secondary)
         }
@@ -1044,7 +1041,7 @@ struct ReviewSettingsSheet: View {
                     Spacer()
                     Button("Save Setup Commands…") {
                         do {
-                            save = try ReviewConfigEditor.setup(lines, profile: rules, home: model.home, brain: brain)
+                            save = try ReviewConfigEditor.setup(lines, profile: rules, home: model.home)
                         } catch {
                             message = error.localizedDescription
                         }
@@ -1062,7 +1059,7 @@ struct ReviewSettingsSheet: View {
     /// Save Knowledge…: the profile's knowledge_base and knowledge_budget, shown as a diff first.
     private func planKnowledge(base: String?, budget: Int?) {
         do {
-            save = try ReviewConfigEditor.knowledge(base: base, budget: budget, profile: rules, home: model.home, brain: brain)
+            save = try ReviewConfigEditor.knowledge(base: base, budget: budget, profile: rules, home: model.home)
         } catch {
             message = error.localizedDescription
         }
@@ -1071,7 +1068,7 @@ struct ReviewSettingsSheet: View {
     /// Save Extra Servers…: the profile's mcp: extra_servers, shown as a diff first.
     private func planExtras() {
         do {
-            save = try ReviewConfigEditor.extraServers(extras, profile: rules, home: model.home, brain: brain)
+            save = try ReviewConfigEditor.extraServers(extras, profile: rules, home: model.home)
         } catch {
             message = error.localizedDescription
         }
@@ -1090,7 +1087,7 @@ struct ReviewSettingsSheet: View {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data(ReviewTemplates.profile.utf8).write(to: file)
             NSWorkspace.shared.open(file)
-            catalog = model.catalog(brain: brain)
+            catalog = model.catalog()
         } catch {
             message = error.localizedDescription
         }

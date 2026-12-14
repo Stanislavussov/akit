@@ -2,7 +2,7 @@ import AKitFoundation
 import AKitLab
 import Foundation
 
-/// What one run chooses on top of the brain and the project (New Review… or the command line).
+/// What one run chooses on top of the global defaults and the project (New Review… or the command line).
 public struct ReviewRunChoices: Sendable, Hashable {
     public var scenario: String?
     /// Optional roles of the scenario (or any role) turned on for this run.
@@ -19,7 +19,7 @@ public struct ReviewRunChoices: Sendable, Hashable {
     /// Pi MCP servers added for this run as read-only context servers (`--extra-server`), on top
     /// of the profile's.
     public var extraServers: [String]
-    /// Pi flags and steps for this run (`--pi-flag`, `--step`), on top of the brain's and the profile's.
+    /// Pi flags and steps for this run (`--pi-flag`, `--step`), on top of the global ones and the profile's.
     public var pi = ReviewPiExtras()
     /// Review the whole merge request again, not only what changed since the last review (R28).
     public var fullReview = false
@@ -265,14 +265,14 @@ extension ReviewRunSpec {
     public static let ownMaxInline = 10
 
     /// R33: a review of the developer's own change also lists `low` findings and has a higher
-    /// inline limit. Only built-in values change: what a brain, a profile or the run set stays.
+    /// inline limit. Only built-in values change: what the global review.yaml, a profile or the run set stays.
     public mutating func applyMode(own: Bool) {
         ownChange = own
         guard own else { return }
-        // A brain's review.yaml starts as a copy of the defaults: a default value there is no choice.
+        // A global review.yaml may start as a copy of the defaults: a default value there is no choice.
         func untouched<T: Equatable>(_ value: Sourced<T>?, _ fallback: T) -> Bool {
             guard let value else { return false }
-            return value.source == .builtIn || (value.source == .brain && value.value == fallback)
+            return value.source == .builtIn || (value.source == .global && value.value == fallback)
         }
         if untouched(posting.severityThreshold, .medium) { posting.severityThreshold = Sourced(Self.ownSeverity, .builtIn) }
         if untouched(posting.maxInline, 5) { posting.maxInline = Sourced(Self.ownMaxInline, .builtIn) }
@@ -291,7 +291,7 @@ extension ReviewRunSpec {
     }
 }
 
-/// Brain → project profile → one run (`docs/design/review.md`, "Levels").
+/// Global → project profile → one run (`docs/design/review.md`, "Levels").
 public enum ReviewResolver {
     /// The role every review runs first (2026-11-30).
     public static let regressionsRole = "regressions"
@@ -347,7 +347,7 @@ public enum ReviewResolver {
         let roles = try picked.map { pick -> ReviewRole in
             guard let role = available.first(where: { $0.id == pick.id }) else {
                 let elsewhere = catalog.projectRoles.filter { $0.value.contains { $0.id == pick.id } }.keys.sorted()
-                let hint = elsewhere.isEmpty ? "" : " It is a project role of \(elsewhere.joined(separator: ", ")) only: pick that project, or make the role in the brain."
+                let hint = elsewhere.isEmpty ? "" : " It is a project role of \(elsewhere.joined(separator: ", ")) only: pick that project, or make the role global."
                 throw Failure(message: "There is no role \(pick.id) (\(pick.reason)).\(hint) Known: \(available.map(\.id).joined(separator: ", ")).")
             }
             return role
@@ -355,19 +355,19 @@ public enum ReviewResolver {
         guard !roles.isEmpty else { throw Failure(message: "No role is left to run: every role of \(definition.id) is turned off.") }
 
         let builtIn = catalog.builtInDefaults
-        let brain = catalog.brainDefaults
+        let global = catalog.globalDefaults
         let project = profile?.settings ?? ReviewSettingsPatch()
         let run = choices.settings
         func pick<T>(_ key: KeyPath<ReviewSettingsPatch, T?>, fallback: T) -> Sourced<T> where T: Codable & Sendable & Hashable {
             if let value = run[keyPath: key] { return Sourced(value, .run) }
             if let value = project[keyPath: key] { return Sourced(value, .project) }
-            if let value = brain[keyPath: key] { return Sourced(value, .brain) }
+            if let value = global[keyPath: key] { return Sourced(value, .global) }
             return Sourced(builtIn[keyPath: key] ?? fallback, .builtIn)
         }
         func model(_ key: KeyPath<ReviewSettingsPatch, ReviewModelChoice?>) -> Sourced<ReviewModelChoice> {
             var value = ReviewModelChoice(model: "")
             var source = ReviewSource.builtIn
-            for (patch, level) in [(builtIn, ReviewSource.builtIn), (brain, .brain), (project, .project), (run, .run)] {
+            for (patch, level) in [(builtIn, ReviewSource.builtIn), (global, .global), (project, .project), (run, .run)] {
                 guard let choice = patch[keyPath: key] else { continue }
                 if !choice.model.isEmpty { value.model = choice.model; source = level }
                 if !choice.thinking.isEmpty { value.thinking = choice.thinking; source = level }
@@ -382,7 +382,7 @@ public enum ReviewResolver {
             guard onClaude else { return model(key) }
             var value = ReviewModelChoice(model: "")
             var source = ReviewSource.builtIn
-            for (choice, level) in [(builtIn[keyPath: claude], ReviewSource.builtIn), (brain[keyPath: claude], .brain),
+            for (choice, level) in [(builtIn[keyPath: claude], ReviewSource.builtIn), (global[keyPath: claude], .global),
                                     (project[keyPath: claude], .project), (run[keyPath: key], .run)] {
                 guard let choice else { continue }
                 if !choice.model.isEmpty { value.model = choice.model; source = level }
@@ -478,7 +478,7 @@ public enum ReviewResolver {
         } else {
             spec.knowledgeBudget = Sourced(ReviewKnowledgeCard.defaultBudget, .builtIn)
         }
-        let levels: [(ReviewPiExtras, ReviewSource)] = [(catalog.brainPi, .brain), (profile?.pi ?? ReviewPiExtras(), .project), (choices.pi, .run)]
+        let levels: [(ReviewPiExtras, ReviewSource)] = [(catalog.globalPi, .global), (profile?.pi ?? ReviewPiExtras(), .project), (choices.pi, .run)]
         for (extras, _) in levels {
             if let problem = ReviewPiFlags.problem(extras.flags) { throw Failure(message: "Pi flags: \(problem)") }
         }
@@ -491,7 +491,7 @@ public enum ReviewResolver {
                                       taken: Set(spec.roles.map(\.id) + steps.map(\.id))))
             }
         }
-        // The brain's and the project's Pi steps don't run on Claude Code, and no pass reaches MCP.
+        // The global and the project's Pi steps don't run on Claude Code, and no pass reaches MCP.
         spec.steps = steps.isEmpty || onClaude ? nil : steps
         spec.skills = linkedSkills(scenario: definition, roles: roles, catalog: catalog)
         if onClaude {

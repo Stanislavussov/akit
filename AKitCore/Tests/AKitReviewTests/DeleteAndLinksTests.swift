@@ -6,15 +6,6 @@ import Testing
 
 /// Delete… for roles and scenarios, `skills:` links, and Write with AI… for scenarios.
 struct DeleteAndLinksTests {
-    func brain(_ home: TempHome) -> URL {
-        let brain = home.url.appending(path: "brain")
-        home.write("brain/README.md", "brain\n")
-        home.git(brain, "init", "-q", "-b", "main")
-        home.git(brain, "add", "README.md")
-        home.git(brain, "commit", "-q", "-m", "Start")
-        return brain
-    }
-
     /// A fake Trash that removes the item and records it.
     final class FakeTrash: @unchecked Sendable {
         var moved: [URL] = []
@@ -28,31 +19,30 @@ struct DeleteAndLinksTests {
     @Test func linkingSetsAndTakesOutSkillsAndKeepsTheRest() throws {
         let role = try #require(ReviewBuiltIns.roleFiles["security"])
         let linked = try ReviewSkillLinks.setting(["house-style", "swift.rules"], kind: .role, in: role)
-        #expect(try ReviewRole.parse(linked, source: .brain).skills == ["house-style", "swift.rules"])
+        #expect(try ReviewRole.parse(linked, source: .global).skills == ["house-style", "swift.rules"])
         #expect(ReviewYAML.body(linked) == ReviewYAML.body(role), "the checklist stays")
         #expect(try ReviewSkillLinks.setting([], kind: .role, in: linked) == role)
 
         let scenario = try #require(ReviewBuiltIns.scenarioFiles["bugfix"]) + "\n"
         let withSkill = try ReviewSkillLinks.setting(["house-style"], kind: .scenario, in: scenario)
-        #expect(try ReviewScenario.parse(withSkill, source: .brain).skills == ["house-style"])
+        #expect(try ReviewScenario.parse(withSkill, source: .global).skills == ["house-style"])
         #expect(try ReviewSkillLinks.setting([], kind: .scenario, in: withSkill) == scenario)
 
         #expect(throws: ReviewSkillLinks.Failure.self) { try ReviewSkillLinks.setting(["../etc"], kind: .role, in: role) }
-        #expect(throws: ReviewRole.Failure.self) { try ReviewScenario.parse("id: x\nskills: [review-security]\n", source: .brain) }
+        #expect(throws: ReviewRole.Failure.self) { try ReviewScenario.parse("id: x\nskills: [review-security]\n", source: .global) }
     }
 
-    @Test func deletingABuiltInScenarioTakesItsOwnRolesAndHidesThem() async throws {
+    @Test func deletingABuiltInScenarioTakesItsOwnRolesAndHidesThem() throws {
         let home = TempHome()
-        let root = brain(home)
         home.write(".akit/local/review/projects/shop.yaml",
                    "gitlab: { host: https://g, project_path: a/shop }\ndefault_scenario: dependency-upgrade   # ours\nknowledge: []\n")
         home.write(".akit/local/review/projects/shop/scenarios/dependency-upgrade.yaml",
                    "id: dependency-upgrade\nroles: { required: [upgrade-risk] }\n")
         home.write(".akit/local/review/projects/shop/skills/review-upgrade-risk/SKILL.md",
                    (ReviewBuiltIns.roleFiles["upgrade-risk"] ?? ""))
-        let catalog = ReviewCatalog.load(home: home.url, brain: root)
-        let removal = try ReviewConfigEditor.planDelete(.scenario, id: "dependency-upgrade", level: .brain, catalog: catalog,
-                                                        home: home.url, brain: root)
+        let catalog = ReviewCatalog.load(home: home.url)
+        let removal = try ReviewConfigEditor.planDelete(.scenario, id: "dependency-upgrade", level: .global, catalog: catalog,
+                                                        home: home.url)
         #expect(removal.roles == ["upgrade-risk"], "tests, regressions, contracts, security and performance serve other scenarios")
         #expect(Set(removal.kept) == ["tests", "regressions", "contracts", "security", "performance"])
         #expect(removal.trash.map(\.lastPathComponent).sorted() == ["dependency-upgrade.yaml", "review-upgrade-risk"])
@@ -60,85 +50,80 @@ struct DeleteAndLinksTests {
         #expect(ReviewConfigEditor.describe(removal).contains { $0.contains("upgrade-risk") })
 
         let trash = FakeTrash()
-        try await ReviewConfigEditor.applyDelete(removal, brain: root, env: home.env, trash: trash.move)
-        #expect(home.git(root, "log", "--oneline", "-1").contains("Review: delete scenario dependency-upgrade and roles upgrade-risk"))
-        #expect(home.git(root, "status", "--porcelain").isEmpty)
-        let after = ReviewCatalog.load(home: home.url, brain: root)
+        try ReviewConfigEditor.applyDelete(removal, home: home.url, trash: trash.move)
+        let defaults = try String(contentsOf: ReviewPaths(home: home.url).defaults, encoding: .utf8)
+        #expect(defaults.contains("removed:") && defaults.contains("dependency-upgrade") && defaults.contains("upgrade-risk"), "\(defaults)")
+        let after = ReviewCatalog.load(home: home.url)
         #expect(after.problems.isEmpty, "\(after.problems)")
         #expect(!after.scenarios.contains { $0.id == "dependency-upgrade" } && !after.roles.contains { $0.id == "upgrade-risk" })
         #expect(after.roles.contains { $0.id == "tests" })
         let profile = try #require(after.profiles.first)
         #expect(profile.defaultScenario == nil && profile.knowledge.isEmpty)
-        // Add to Brain doesn't bring them back.
-        let written = try await ReviewConfigEditor.addBuiltIns(brain: root, env: home.env)
-        #expect(!written.contains { $0.contains("upgrade") })
-        #expect(!ReviewCatalog.load(home: home.url, brain: root).roles.contains { $0.id == "upgrade-risk" })
     }
 
-    @Test func aDeletedRoleIsSkippedWhereItIsStillNamed() async throws {
+    @Test func aDeletedRoleIsSkippedWhereItIsStillNamed() throws {
         let home = TempHome()
-        let root = brain(home)
-        let catalog = ReviewCatalog.load(home: home.url, brain: root)
+        let catalog = ReviewCatalog.load(home: home.url)
         for id in ["architecture", "contracts"] {
-            let removal = try ReviewConfigEditor.planDelete(.role, id: id, level: .brain, catalog: ReviewCatalog.load(home: home.url, brain: root),
-                                                            home: home.url, brain: root)
+            let removal = try ReviewConfigEditor.planDelete(.role, id: id, level: .global, catalog: ReviewCatalog.load(home: home.url),
+                                                            home: home.url)
             #expect(removal.trash.isEmpty && removal.edits.count == 1, "a built-in role: only removed: changes")
-            try await ReviewConfigEditor.applyDelete(removal, brain: root, env: home.env)
+            try ReviewConfigEditor.applyDelete(removal, home: home.url)
         }
         #expect(catalog.roles.contains { $0.id == "architecture" })
-        let after = ReviewCatalog.load(home: home.url, brain: root)
+        let after = ReviewCatalog.load(home: home.url)
         #expect(after.removedRoles == ["architecture", "contracts"])
         let spec = try ReviewResolver.resolve(catalog: after, profile: nil, choices: ReviewRunChoices(), mergeRequest: FakeMergeRequest.ref, id: "x").spec
         #expect(spec.scenario.value == "feature")
         #expect(!spec.roles.contains { $0.id == "architecture" || $0.id == "contracts" })
         #expect(spec.rolesOff?.contains("contracts") == true, "R44 never adds a deleted contracts role back")
         // A deleted feature scenario: the first one left is the default.
-        try await ReviewConfigEditor.applyDelete(try ReviewConfigEditor.planDelete(.scenario, id: "feature", level: .brain, withRoles: false,
-                                                                                   catalog: after, home: home.url, brain: root), brain: root, env: home.env)
-        let fallback = try ReviewResolver.resolve(catalog: ReviewCatalog.load(home: home.url, brain: root), profile: nil, choices: ReviewRunChoices(),
+        try ReviewConfigEditor.applyDelete(try ReviewConfigEditor.planDelete(.scenario, id: "feature", level: .global, withRoles: false,
+                                                                             catalog: after, home: home.url), home: home.url)
+        let fallback = try ReviewResolver.resolve(catalog: ReviewCatalog.load(home: home.url), profile: nil, choices: ReviewRunChoices(),
                                                   mergeRequest: FakeMergeRequest.ref, id: "y").spec
         #expect(fallback.scenario.value == "bugfix")
         #expect(throws: ReviewConfigEditor.Failure.self) {
-            try ReviewConfigEditor.planDelete(.role, id: "nope", level: .brain, catalog: after, home: home.url, brain: root)
+            try ReviewConfigEditor.planDelete(.role, id: "nope", level: .global, catalog: after, home: home.url)
         }
     }
 
     @Test func aProjectDeletesOnlyItsOwnItems() throws {
         let home = TempHome()
-        let root = brain(home)
         home.write(".akit/local/review/projects/shop.yaml", "gitlab: { host: https://g, project_path: a/shop }\ndefault_scenario: payments\n")
         home.write(".akit/local/review/projects/shop/scenarios/payments.yaml",
                    "id: payments\nroles: { required: [money, bug-hunter], optional: [ledger] }\n")
         home.write(".akit/local/review/projects/shop/skills/review-money/SKILL.md", ReviewTemplates.role("money"))
         home.write(".akit/local/review/projects/shop/skills/review-ledger/SKILL.md", ReviewTemplates.role("ledger"))
         home.write(".akit/local/review/projects/shop/skills/review-tests/SKILL.md", ReviewBuiltIns.roleFiles["tests"] ?? "")
-        let catalog = ReviewCatalog.load(home: home.url, brain: root)
-        let removal = try ReviewConfigEditor.planDelete(.scenario, id: "payments", level: .project("shop"), catalog: catalog, home: home.url, brain: root)
-        #expect(removal.roles.sorted() == ["ledger", "money"], "bug-hunter is the brain's")
+        let catalog = ReviewCatalog.load(home: home.url)
+        let removal = try ReviewConfigEditor.planDelete(.scenario, id: "payments", level: .project("shop"), catalog: catalog, home: home.url)
+        #expect(removal.roles.sorted() == ["ledger", "money"], "bug-hunter is global")
         #expect(removal.trash.map(\.lastPathComponent).sorted() == ["payments.yaml", "review-ledger", "review-money"])
         #expect(removal.edits.map(\.file.lastPathComponent) == ["shop.yaml"])
         let kept = try ReviewConfigEditor.planDelete(.scenario, id: "payments", level: .project("shop"), withRoles: false, catalog: catalog,
-                                                     home: home.url, brain: root)
+                                                     home: home.url)
         #expect(kept.roles.isEmpty && kept.trash.count == 1)
-        // The project's copy of a brain role is reset, not deleted.
+        // The project's copy of a global role is reset, not deleted.
         #expect(throws: ReviewConfigEditor.Failure.self) {
-            try ReviewConfigEditor.planDelete(.role, id: "tests", level: .project("shop"), catalog: catalog, home: home.url, brain: root)
+            try ReviewConfigEditor.planDelete(.role, id: "tests", level: .project("shop"), catalog: catalog, home: home.url)
         }
     }
 
     @Test func linkedSkillsReachTheRunAndItsPasses() async throws {
         let (home, _) = try ReviewProcessTests.GatherTests().setUp()
-        let root = home.url.appending(path: "brain")
-        home.write(".claude/skills/house-style/SKILL.md", "---\nname: house-style\ndescription: Our rules\n---\nNo force unwraps.\n")
-        home.write(".claude/skills/house-style/references/more.md", "More rules.\n")
-        home.write(".claude/skills/house-style/big.bin", String(repeating: "x", count: 300 * 1024))
+        home.write(".agents/skills/house-style/SKILL.md", "---\nname: house-style\ndescription: Our rules\n---\nNo force unwraps.\n")
+        home.write(".agents/skills/house-style/references/more.md", "More rules.\n")
+        home.write(".agents/skills/house-style/big.bin", String(repeating: "x", count: 300 * 1024))
         // The fixture's profile picks bugfix.
         let bugfix = try ReviewSkillLinks.setting(["house-style", "missing-one"], kind: .scenario, in: ReviewBuiltIns.scenarioFiles["bugfix"] ?? "")
-        home.write("brain/layers/review/scenarios/bugfix.yaml", bugfix)
+        home.write(".akit/local/review/scenarios/bugfix.yaml", bugfix)
+        // A global role is Manual in the harnesses (AF12).
         let role = try ReviewSkillLinks.setting(["house-style"], kind: .role, in: ReviewBuiltIns.roleFiles["bug-hunter"] ?? "")
-        home.write("brain/layers/review/skills/review-bug-hunter/SKILL.md", role)
+            .replacingOccurrences(of: "\nname: review-bug-hunter\n", with: "\nname: review-bug-hunter\ndisable-model-invocation: true\n")
+        home.write(".agents/skills/review-bug-hunter/SKILL.md", role)
 
-        let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: root)
+        let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
         let skills = try #require(result.spec.skills)
         #expect(skills.map(\.name) == ["house-style", "missing-one"])
         #expect(skills[0].linkedBy == ["scenario bugfix", "role bug-hunter"] && skills[0].file != nil && skills[1].file == nil)
@@ -146,6 +131,10 @@ struct DeleteAndLinksTests {
         #expect(result.gaps.contains { $0.system == "skills" && $0.needed.contains("missing-one") })
         #expect(result.gaps.contains { $0.system == "skills" && $0.why.contains("left out") }, "the big file")
         let folder = ReviewPaths(home: home.url).run(result.spec.id)
+        // The run's copy is not: Discuss loads it with --skill, which hides a Manual skill.
+        let copy = try String(contentsOf: folder.appending(path: "roles/review-bug-hunter/SKILL.md"), encoding: .utf8)
+        #expect(role.contains("disable-model-invocation: true") && !copy.contains("disable-model-invocation"))
+        #expect(copy == role.replacingOccurrences(of: "disable-model-invocation: true\n", with: ""))
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "skills/house-style/references/more.md").path))
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "skills/house-style/big.bin").path))
 
@@ -174,11 +163,10 @@ struct DeleteAndLinksTests {
         ```
         """
         let home = try ReviewProcessTests.RoleWriterTests().home(answer: answer)
-        home.write(".claude/skills/house-style/SKILL.md", "---\nname: house-style\ndescription: Our rules\n---\nRules.\n")
-        let brain = home.url.appending(path: "review")
-        #expect(ReviewRoleWriter.skills(brain: brain, home: home.url, for: .scenario).first == .builtInScenario)
-        let request = ReviewRoleWriter.Request(kind: .scenario, id: "i18n-change", description: "Text changes must stay translated.", level: .brain)
-        let result = try await ReviewRoleWriter.write(request, brain: brain, env: home.env)
+        home.write(".agents/skills/house-style/SKILL.md", "---\nname: house-style\ndescription: Our rules\n---\nRules.\n")
+        #expect(ReviewRoleWriter.skills(home: home.url, for: .scenario).first == .builtInScenario)
+        let request = ReviewRoleWriter.Request(kind: .scenario, id: "i18n-change", description: "Text changes must stay translated.", level: .global)
+        let result = try await ReviewRoleWriter.write(request, env: home.env)
         #expect(result.save.kind == .scenario && result.save.new.hasPrefix("id: i18n-change\n") && result.save.notes.isEmpty)
         #expect(result.save.file.lastPathComponent == "i18n-change.yaml")
         let folder = try #require(FileWalk.children(of: ReviewPaths(home: home.url).folder.appending(path: "role-writer")).first)
@@ -189,7 +177,7 @@ struct DeleteAndLinksTests {
         // A role the model made up is refused with the draft.
         let other = try ReviewProcessTests.RoleWriterTests().home(answer: answer.replacingOccurrences(of: "domain", with: "made-up"))
         await #expect {
-            try await ReviewRoleWriter.write(request, brain: other.url.appending(path: "review"), env: other.env)
+            try await ReviewRoleWriter.write(request, env: other.env)
         } throws: { error in
             guard let failure = error as? ReviewRoleWriter.Failure else { return false }
             return failure.message.contains("made-up") && failure.draft?.contains("made-up") == true
@@ -197,36 +185,35 @@ struct DeleteAndLinksTests {
     }
 
     /// Guards for the user's rule: roles they made never go by surprise.
-    @Test func deletesNeverTakeMoreThanShown() async throws {
+    @Test func deletesNeverTakeMoreThanShown() throws {
         let home = TempHome()
-        let root = brain(home)
         home.write(".akit/local/review/projects/shop.yaml", "gitlab: { host: https://g, project_path: a/shop }\n")
         home.write(".akit/local/review/projects/shop/scenarios/payments.yaml", "id: payments\nroles: { required: [money] }\n")
         home.write(".akit/local/review/projects/shop/skills/review-money/SKILL.md", ReviewTemplates.role("money"))
-        var catalog = ReviewCatalog.load(home: home.url, brain: root)
+        var catalog = ReviewCatalog.load(home: home.url)
         // A project role its scenario still names.
         #expect(throws: ReviewConfigEditor.Failure.self) {
-            try ReviewConfigEditor.planDelete(.role, id: "money", level: .project("shop"), catalog: catalog, home: home.url, brain: root)
+            try ReviewConfigEditor.planDelete(.role, id: "money", level: .project("shop"), catalog: catalog, home: home.url)
         }
-        // A project-only item isn't deleted from the brain level.
+        // A project-only item isn't deleted from the global level.
         #expect(throws: ReviewConfigEditor.Failure.self) {
-            try ReviewConfigEditor.planDelete(.scenario, id: "payments", level: .brain, catalog: catalog, home: home.url, brain: root)
+            try ReviewConfigEditor.planDelete(.scenario, id: "payments", level: .global, catalog: catalog, home: home.url)
         }
         // A file AKit can't read: no role goes with a scenario.
-        home.write("brain/layers/review/scenarios/broken.yaml", "id: [not valid\n")
-        catalog = ReviewCatalog.load(home: home.url, brain: root)
-        let safe = try ReviewConfigEditor.planDelete(.scenario, id: "dependency-upgrade", level: .brain, catalog: catalog, home: home.url, brain: root)
+        let broken = home.write(".akit/local/review/scenarios/broken.yaml", "id: [not valid\n")
+        catalog = ReviewCatalog.load(home: home.url)
+        let safe = try ReviewConfigEditor.planDelete(.scenario, id: "dependency-upgrade", level: .global, catalog: catalog, home: home.url)
         #expect(safe.roles.isEmpty && safe.notes.first?.contains("No role goes with it") == true)
         // The files change after the list was made: nothing is deleted.
-        try FileManager.default.removeItem(at: root.appending(path: "layers/review/scenarios/broken.yaml"))
-        let plan = try ReviewConfigEditor.planDelete(.scenario, id: "dependency-upgrade", level: .brain, catalog: ReviewCatalog.load(home: home.url, brain: root),
-                                                     home: home.url, brain: root)
+        try FileManager.default.removeItem(at: broken)
+        let plan = try ReviewConfigEditor.planDelete(.scenario, id: "dependency-upgrade", level: .global, catalog: ReviewCatalog.load(home: home.url),
+                                                     home: home.url)
         #expect(plan.roles == ["upgrade-risk"])
-        home.write("brain/layers/review/scenarios/upgrades.yaml", "id: upgrades\nroles: { required: [upgrade-risk] }\n")
-        await #expect(throws: ReviewConfigEditor.Failure.self) {
-            try await ReviewConfigEditor.applyDelete(plan, brain: root, env: home.env)
+        home.write(".akit/local/review/scenarios/upgrades.yaml", "id: upgrades\nroles: { required: [upgrade-risk] }\n")
+        #expect(throws: ReviewConfigEditor.Failure.self) {
+            try ReviewConfigEditor.applyDelete(plan, home: home.url)
         }
-        #expect(ReviewCatalog.load(home: home.url, brain: root).scenarios.contains { $0.id == "dependency-upgrade" })
+        #expect(ReviewCatalog.load(home: home.url).scenarios.contains { $0.id == "dependency-upgrade" })
     }
 
     @Test func aLinkedSkillFolderThatIsALinkIsCopiedWhole() throws {

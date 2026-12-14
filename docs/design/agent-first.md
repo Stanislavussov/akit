@@ -2,7 +2,12 @@
 
 Status: 2026-12-13, planned with the user; the user accepted this doc and decisions AF1–AF7 the
 same day (all recommended options; AF5's reading for the existing `lab policy allow` and `limit`
-is still open). Steps 0, 1 and 2 built 2026-12-13. Steps 3–5 are not started. The parity table was
+is still open). Steps 0, 1 and 2 built 2026-12-13. The boundary between AKit and the harness and
+AF8–AF12 accepted the same day (AF9 and AF10 revised the same evening: the source stays where
+the harness reads it); `akit import skills`, `akit layer new` and `akit layer skill add` were built
+ahead of step 3 on a branch and wait for the Brain screen's fate. The Skills screen shrank (AF11)
+on the same branch 2026-12-13, and code review took its roles from `.agents` there on 2026-12-14
+(AF12). Next: the review of the other modules. Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -47,6 +52,10 @@ So "agent-first" means one path, not an agent behind every click (see [Not doing
    (hidden `.spaces.json` and `notebook/.tabs.json` too) and reads them again within 2 s.
 6. **One base config.** The app and the command find the same brain and the same project folders
    in one file, `~/.akit/config.json` (AF1).
+7. **Simple and minimal, run from any harness.** AKit stays simple, so it is clear how it works
+   (the user, 2026-12-13). Everything is done from any harness (Claude Code, Pi or another)
+   through `akit` and its skills; the app is for looking, with simple switches. Removing or merging
+   a screen, setting or option is preferred to adding one, and nothing is added without a need.
 
 Guardrails, which the rules don't override:
 
@@ -58,6 +67,53 @@ Guardrails, which the rules don't override:
   Ask AKit sends, Ask Pi's Don't ask again). No command sets them (AF6).
 - **Person-only.** `kb accept` and `kb reject` stay person-only (K22, `knowledge.md`); Accept of a
   map proposal gets the same person-only command, never an agent's auto-accept.
+
+## Boundary: AKit and the harness
+
+Accepted by the user on 2026-12-13 (AF8). The harness runs; AKit lays out and shows. The rules are
+checked in order; the first that fits decides.
+
+1. **Secrets, accounts and work data stay on the machine.** Keys, `auth.json`, MCP env and headers
+   live only in the harness's files or the Keychain; AKit never copies them. Work rules and data
+   live only in what doesn't leave this Mac: `~/.agents/local/` or a local layer.
+2. **Code the harness runs is the harness's.** Pi extensions, Claude Code hooks and the guardrails
+   are edited as code, with their own tests and git; AKit doesn't write them. The exception is
+   AKit's own integration code (`akit-record.ts`, `akit-flow`, `akit-skill-modes.ts`), which AKit
+   installs and removes.
+3. **Text for agents that the user writes lives where the harness reads it.** Skills in
+   `~/.agents/skills` or a project's `.agents/skills`, the shared instructions in
+   `~/.agents/AGENTS.md`, under git. AKit doesn't copy or render them: it lists them and switches
+   them (rule 4), and an agent edits them in place.
+4. **What is on where is set in one place, AKit.** Skills on or off and auto or manual, MCP servers
+   on or off, Pi packages, for the user's own content and for others'. AKit writes them in the
+   harness's format, with a preview and a backup. Others' content (skills.sh, what Herdr or a plugin
+   installs) stays where it was installed; its lock is its source.
+5. **The harness's other settings are the harness's.** Model, permissions, hooks, theme, sessions:
+   AKit shows them and doesn't write them.
+
+AKit's own data (knowledge bases, notebook, review, lab, flows, Meetings, `config.json`) is all
+AKit's. MCP server definitions stay in the harness's file by rule 1 (they hold env); AKit edits and
+switches them.
+
+What the boundary changes (2026-12-13):
+
+- **The Skills screen** (AF11, built 2026-12-13) shows the skills of `.agents` (`~/.agents/skills` and the projects'
+  `.agents/skills`) and switches each between Auto and Manual (`SkillInvocation`); skills.sh
+  becomes a tab of it, not a sidebar item. Its other actions leave the screen (Edit, Show and
+  Import in the brain, Move to Project or Global, Move to Trash, Port to Pi, Remove Everywhere,
+  Resolve Duplicate, Mode Here and its Pi extension, all global skills Auto or Manual, the Claude
+  and Pi switches); their commands stay. Skills of Claude plugins, claude.ai and Pi packages, and
+  real folders in `~/.claude/skills`, are not listed; `akit skills state` still shows them.
+- **Code review** (AF12) takes its roles (`review-*` skills) and the skills they link from
+  `.agents` instead of the brain's `layers/review`. Built 2026-12-14: a global role is a Manual
+  skill in `~/.agents/skills`, the scenarios and `review.yaml` sit in `~/.akit/local/review`
+  (the user's choice), Review → Roles and Scenarios only show them, and an agent changes them in
+  the file or with `akit review role|scenario|defaults …`. `~/.agents` got its own git (no remote,
+  `local/` ignored) the same day.
+- **The brain's layers and render** (the home's `core`, the one project `col-fe`), the Brain
+  screen, Flows' rendering, layer evals and how `/akit` and `/akit-context` are installed are
+  decided in the review of the other modules; until then they work as before. The shared
+  instructions stay `~/.agents/AGENTS.md`, linked into the harnesses (AF9).
 
 ## Kinds of state
 
@@ -99,6 +155,19 @@ Accepted by the user on 2026-12-13 (the recommended option of each).
   raising the monthly limit (or `none`) person-only; until the user decides, they stay as built.
 - **AF6. Consents** of Ask AKit and Ask Pi get no command.
 - **AF7. Order:** steps 0 → 1 → 2 → 3 → 4 → 5; inside step 4, MCP, layers and Instructions first.
+  Changed 2026-12-13: AF11 and AF12 come before step 3.
+
+Accepted on 2026-12-13, with the [boundary](#boundary-akit-and-the-harness):
+
+- **AF8. Boundary:** the harness runs, AKit lays out and shows; the five rules of the boundary.
+- **AF9. Shared instructions** stay in `~/.agents/AGENTS.md`, linked into the harnesses; not moved
+  into the brain (revised the same day; the first answer was the brain's core layer).
+- **AF10. The user's own skills** stay in `~/.agents/skills`, not in the brain; no `work` layer
+  (revised the same day).
+- **AF11. The Skills screen** lists the skills of `.agents` and switches Auto or Manual; skills.sh
+  is a tab of it; the other actions leave the screen, their commands stay.
+- **AF12. Code review** takes its roles and the skills they link from `.agents` (built 2026-12-14;
+  scenarios and `review.yaml` in `~/.akit/local/review`; Roles and Scenarios only show).
 
 ## Parity table
 
@@ -155,14 +224,14 @@ its rows are added here in the same commit.
 |---|---|---|---|
 | Brain → Create Brain Repo | `BrainSetup.create` (`AppModel.swift:204-207`) | `akit init` | built |
 | Brain → layers, skills, check | `Brain.load` | `akit layers [--json]`, `akit skills`, `akit check` | built |
-| Brain → New Layer… | `LayerWriter.create` (`AppModel.swift:240-245`) | — (the skill says to write `layer.yaml` and commit, `AKitSkill.swift:90-102`) | missing — step 4.2 (`akit layer new`) |
+| Brain → New Layer… | `LayerWriter.create` (`AppModel.swift:240-245`) | `akit layer new NAME [--description] [--requires]` (an empty layer; fields and templates still by hand) | built |
 | Brain → a layer → edit its details | `LayerEditor.update` (`AppModel.swift:281-283`) | — | missing — step 4.2 (`akit layer set NAME key=value`) |
-| Brain → a layer → add skills | `LayerEditor.addSkills` (`AppModel.swift:269-271`) | — | missing — step 4.2 (`akit layer skill add`) |
+| Brain → a layer → add skills | `LayerEditor.addSkills` (`AppModel.swift:269-271`) | `akit layer skill add LAYER SKILL… --mode auto\|manual` | built |
 | Brain → a layer → a skill's Auto / Manual | `LayerEditor.setMode` (`AppModel.swift:275-277`) | — | missing — step 4.2 (`--mode auto\|manual`) |
 | Brain → a layer → remove a skill | `AppModel.removeSkill(_:fromLayer:)` (`AppModel.swift:263`) | `akit remove skill NAME --from LAYER` | built |
 | Brain → Remove layer / skill | `AppModel.removeLayer`, `removeSkill` (`AppModel.swift:249, 256`) | `akit remove layer\|skill NAME` | built |
-| Brain → Import skills | `BrainImport.plan` / `apply` (`AppModel.swift:210-224`) | — | missing — step 4.2 (`akit import skills PATH…`) |
-| Brain → AKit's own skills | `BuiltInSkills` (`AppModel.swift:226-232`) | `akit skills builtin [--yes]` | built |
+| Brain → Import skills | `BrainImport.plan` / `apply` (`AppModel.swift:210-224`) | `akit import skills [NAME…\|--all] [--from DIR] [--layer] [--mode] [--json]` | built |
+| Skills → AKit Skills… (AKit's own skills in the brain) | `BuiltInSkills.plan` / `apply` | `akit skills builtin [--yes]` | UI removed (AF11), command kept |
 | Sync | `BrainBackup`, `InsightsSync`, `BrainSync` (`AppModel.swift:508`) | `akit sync` | built |
 | Knowledge → Pi Template… | `LayerEditor.FileEdit` (`AppModel.swift:288`) | `akit kb pi-template [--yes]` | person-only (CLI) |
 | Brain → a layer → Evaluate… | layer evals | `akit analysis control evaluate LAYER` | built |
@@ -184,19 +253,19 @@ its rows are added here in the same commit.
 
 | UI action | Core function | Command | Status |
 |---|---|---|---|
-| Skills → Claude / Pi picker | `SkillSwitches.plan` / `apply` (`AppModel.swift:921-937`) | `akit skills set`, `akit skills state [--json]` | built |
+| Insights → Skills → Claude / Pi menu (the Skills screen's picker removed, AF11) | `SkillSwitches.plan` / `apply` (`AppModel.requestSkillSwitch`, `applySkillSwitch`) | `akit skills set`, `akit skills state [--json]` | built |
 | Skills → Model invocation Auto / Manual | `SkillInvocation.plan` / `apply` (`AppModel.swift:941-1010`) | `akit skills mode NAME auto\|manual --global` | built — no way to pick one of duplicates yet (step 4.6, `--project`) |
-| Skills → all global skills Manual / Auto | `SkillInvocation.planAll` / `applyAll` (`AppModel.swift:964-993`) | — | missing — step 4.6 (`akit skills mode --all-global`) |
-| Skills → Mode Here | `SkillModes` | `akit skills mode NAME auto\|manual\|off [--project]` | built |
-| Skills → Mode Here → Install… (the extension) | `SkillModesExtension` | `akit skills extension install\|status\|uninstall` | built |
-| Skills → Delete… (to the Trash) | `SkillRemover.moveToTrash` then `InstalledSkillLock.forget`, two calls in the app (`AppModel.swift:910-915`) | — | missing — step 4.6 (one core function, `akit skills trash PATH`) |
-| Skills → Remove Everywhere… | `SkillRemoval.plan` / `apply` (`AppModel.swift:724-734`) | `akit remove skill NAME --everywhere [--library]` | built |
-| Remove Everywhere… → keep one copy | `SkillRemoval.leaving(_:toKeep:)` (`SkillRemoval.swift:162`, `RemoveEverywhereSheet.swift:339`) | — | missing — step 4.6 (`--keep PATH`) |
+| Skills → all global skills Manual / Auto | `SkillInvocation.planAll` / `applyAll` | — | UI removed (AF11); command missing — step 4.6 (`akit skills mode --all-global`) |
+| Skills → Mode Here | `SkillModes` | `akit skills mode NAME auto\|manual\|off [--project]` | UI removed (AF11), command kept |
+| Skills → Mode Here → Install… (the extension) | `SkillModesExtension` | `akit skills extension install\|status\|uninstall` | UI removed (AF11), command kept |
+| skills.sh → Installed here → Move to Trash… (the Skills screen's Delete… removed, AF11) | `SkillRemover.moveToTrash` then `InstalledSkillLock.forget`, two calls in the app (`AppModel.delete`) | — | missing — step 4.6 (one core function, `akit skills trash PATH`) |
+| Insights → Remove Everywhere… (removed from the Skills screen, AF11) | `SkillRemoval.plan` / `apply` (`AppModel.swift:724-734`) | `akit remove skill NAME --everywhere [--library]` | built |
+| Remove Everywhere… → keep one copy | `SkillRemoval.leaving(_:toKeep:)` (`SkillRemoval.swift:162`, `RemoveEverywhereSheet.swift:339`) | — | UI removed with Resolve Duplicate… (AF11; the sheet's code stays for the module review); command missing — step 4.6 (`--keep PATH`) |
 | Remove Everywhere… → Disable Plugin… | `PluginSwitch.plan` / `apply` (`AppModel.swift:743-752`) | — | missing — step 4.6 (`akit skills plugin disable NAME`) |
-| Skills → Duplicates → Resolve Duplicate… | `SkillDuplicates` (`SkillsView.swift:480`) | — | missing — not in a step yet (unverified: which core calls the sheet makes) |
+| Skills → Duplicates → Resolve Duplicate… | `SkillDuplicates` | — | UI removed (AF11); command missing — not in a step yet |
 | Brain → the project → New Skill… | `ProjectSkills.create` (`NewProjectSkillSheet.swift:56`) | — | missing — step 4.6 (`akit skills new NAME --project PATH`) |
-| Skills → Port to Pi… | `SkillPort` | `akit skills port` | built |
-| skills.sh → search, install | `AKitSkillsSh` | — | missing — step 4.7 (needs the `Package.swift` approval) |
+| Skills → Port to Pi… | `SkillPort` | `akit skills port` | UI removed (AF11), command kept |
+| Skills → skills.sh tab → search, install | `AKitSkillsSh` | — | missing — step 4.7 (needs the `Package.swift` approval) |
 | Insights → Skill Listing → Raise Budget… | `SkillListing.raise` (`AKitInsights/SkillListing.swift:278`) | `akit stats listing` (reads only) | missing — step 4.6 (`--raise F`) |
 | Insights → a recommendation → Apply… / Dismiss | recommendations | `akit recommend apply\|dismiss ID` | built |
 | Insights → Changes → Add Mark… | | `akit stats mark` | built |
@@ -299,9 +368,10 @@ its rows are added here in the same commit.
 | Review → Send Drafts… / Publish Now… | | `akit review post [--publish]` | built |
 | Review → Log…, Debug…, Why Missed? | | `akit review log\|debug\|why-missed` | built |
 | Review → a run → Delete… | `ReviewGather.removeWorktree`, `ReviewLinked.removeWorktrees`, `Trash.move`: three calls in the app (`Review/ReviewModel.swift:375-384`) | — | missing — step 4.10 (`ReviewRuns.delete`, `akit review delete RUN`) |
-| Roles / Scenarios → new, save, duplicate, reset, Write with AI… | `ReviewConfigEditor` | `akit review role\|scenario new\|save\|duplicate\|reset\|write` | built |
-| Roles / Scenarios → Delete… | `ReviewConfigEditor` (unverified) | — | missing — not in a step yet |
-| Roles / Scenarios → add the built-ins | (unverified; `Review/ReviewConfigView.swift:60, 88`) | — | missing — step 4.10 (`akit review add-builtins`) |
+| Roles / Scenarios → new, save, duplicate, reset, Write with AI… | `ReviewConfigEditor` | `akit review role\|scenario new\|save\|duplicate\|reset\|write` | UI removed (AF12), command kept |
+| Roles / Scenarios → Link Skill, Add Role, Add to Scenario, the role's order | `ReviewSkillLinks`, `ReviewScenarioRoles` | `akit review role\|scenario link\|unlink`, `akit review scenario add-role\|remove-role\|move-role` | UI removed (AF12), command kept |
+| Roles / Scenarios → Delete… | `ReviewConfigEditor.planDelete`, `applyDelete` | `akit review role\|scenario delete` | UI removed (AF12), command kept |
+| Roles / Scenarios → Add to Brain | `ReviewConfigEditor.addBuiltIns` | — | removed (AF12): `show` then `save` makes a built-in item global |
 | Review Settings… (defaults, a profile) | `ReviewConfigEditor` | `akit review defaults\|profile save --file` (whole file) | built — one key at a time is step 4.10 (`profile set SLUG key=value`, `defaults set key=value`) |
 | Review → drafts host → publishes directly (reset) | `ReviewWorkflow.setPublishesDirectly` (`AKitReview/ReviewWorkflow.swift:272`, `Review/ReviewModel.swift:370`) | — | missing — step 4.10 (`akit review drafts-host HOST --reset`) |
 

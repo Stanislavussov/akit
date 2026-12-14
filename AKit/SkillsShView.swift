@@ -379,8 +379,10 @@ private struct RemoteSkillDetailView: View {
                 HStack(spacing: 10) {
                     Text(folder.tildePath).monospaced().lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Button("Show in Skills") { model.showSkill(inFolder: folder) }
-                        .help("Open this skill in AKit's Skills screen")
+                    if model.skill(inFolder: folder)?.isInAgentsFolder == true {
+                        Button("Show in Skills") { model.showSkill(inFolder: folder) }
+                            .help("Open this skill in AKit's Skills screen")
+                    }
                     if ExternalEditor.appURL != nil {
                         Button("Open in \(ExternalEditor.name)") { ExternalEditor.open(folder) }
                     }

@@ -430,3 +430,9 @@ struct DisablePluginAlert: ViewModifier {
         }
     }
 }
+
+/// A skill name for Remove Everywhere… (the Insights screen).
+struct RemovalRequest: Identifiable {
+    let name: String
+    var id: String { name }
+}

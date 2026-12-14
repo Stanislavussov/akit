@@ -118,7 +118,7 @@ struct PlanTests {
     ]
 
     static func spec(maxInline: Int = 7) throws -> ReviewRunSpec {
-        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
         var choices = ReviewRunChoices(scenario: "bugfix")
         choices.settings.maxInline = maxInline
         var spec = try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: choices, mergeRequest: FakeMergeRequest.ref, id: "run1").spec
