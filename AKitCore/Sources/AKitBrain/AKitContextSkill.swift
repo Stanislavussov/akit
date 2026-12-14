@@ -85,7 +85,8 @@ akit kb check ID [--json] [--base PATH|WORLD]      # ask the user's check model 
                                                    # marks: [{kind, note, edge, link, message}]}
 ```
 
-You never edit the base: you propose, and the user accepts or rejects in AKit. Propose when
+You never edit the base: you propose, and the user accepts or rejects in AKit (`kb decide`,
+below, is the one exception). Propose when
 you learn a fact a note lacks, find a system the base doesn't have, or see a relation no map
 shows. Name the note as AREA/NAME (`kb context`'s focus or `kb areas` picks the area); for a
 system unrelated to every area, propose a new area (`--note support/helpdesk`) rather than
@@ -156,6 +157,28 @@ The Inbox's `task` check refuses (red) a task note without `ado` or `status` or 
 the board can't read, and warns (orange) without `description`; `kb lint` reports `task-field`
 and `task-duplicate-ado`. Fix them before you report a proposal. `kb board FOLDER` shows the
 order, the status and what each task waits for.
+
+### Decisions of a feature
+
+What the user and agents decided while working on a feature is in its folder's `decisions.md`,
+one `## Topic` section per decision. When a task on a feature starts, read them (the work item
+ID is in the branch name, like COL-321325-…):
+
+```
+akit kb decisions (FOLDER | --ado ID) [--json]     # the folder (--ado: where the work item's task
+                                                   # note or a note named "ID …" is) and its saved
+                                                   # decisions: {base, folder, workItemNote, note,
+                                                   # path, exists, decisions: [{topic, text}]}
+akit kb decide (FOLDER | --ado ID) (--file F | --stdin) [--drop TOPIC]… [--json]
+                                                   # ## Topic blocks saved at once, each replacing
+                                                   # the saved decision with that heading or added;
+                                                   # --drop removes one; committed, no proposal.
+                                                   # --json: {base, folder, note, path, created,
+                                                   # changed, saved, dropped, backup, diff}
+```
+
+`kb decide` writes without a proposal: run it only when the user asked to save decisions. The
+decisions button (`/decide` or ⌥K in Pi, `/akit:decide` in Claude Code) sends you the steps.
 
 To find text, `kb search` first, then `kb show NOTE --section H` for the one section you
 need; both stay under `--max-tokens` (default 4000). Search reads `areas/` only, never the
@@ -231,7 +254,7 @@ To run a task by a flow, the user types `/flow <name> <task>` in Pi; `akit flow 
 
 ## Rules
 
-- Write to the base only with `kb propose`, and to the notebook and the work log only when the user asked.
+- Write to the base only with `kb propose` (and `kb decide` when the user asked to save decisions), and to the notebook and the work log only when the user asked.
 - Never put secrets (tokens, passwords, keys) in a proposal or a notebook line.
 """#
 }

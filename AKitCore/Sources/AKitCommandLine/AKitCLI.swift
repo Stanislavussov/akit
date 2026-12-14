@@ -296,7 +296,9 @@ public enum AKitCLI {
           akit insights install [--only claude|pi|launchd] [--dry-run] [--yes]
                                           Capture sessions as they start: the akit Claude plugin (in
                                           the brain, installed by Claude Code), a Pi extension, and an
-                                          hourly import (launchd; needs make install-cli).
+                                          hourly import (launchd; needs make install-cli). The plugin
+                                          and the extension also bring the decisions button
+                                          (/akit:decide; /decide and ⌥K in Pi).
                                           Shows every write and command; --yes does it
           akit insights status [--json]   Plugin versions (brain, installed, this akit), Pi extension,
                                           hourly import, last spool line, last import

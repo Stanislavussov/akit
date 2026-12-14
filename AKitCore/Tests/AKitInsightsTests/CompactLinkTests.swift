@@ -206,6 +206,19 @@ struct CompactLinkTests {
         }
     }
 
+    /// K46: Claude Code's /akit:decide and Pi's /decide and ⌥K send the agent the same prompt.
+    @Test func theDecisionsButtonSendsOnePromptInBothHarnesses() throws {
+        let command = try #require(CapturePlugin.files.first { $0.path == "plugins/akit/commands/decide.md" })
+        #expect(command.text.hasPrefix("---\ndescription: Save this session's decisions") && command.text.contains("disable-model-invocation: true\n---\n"))
+        #expect(command.text.hasSuffix("\n\n" + CapturePlugin.decidePrompt + "\n"))
+        #expect(CapturePlugin.decidePrompt.contains("akit kb decide FOLDER --stdin --json"))
+        let pi = CaptureInstaller.piExtensionText
+        let literal = try #require(pi.split(separator: "\n").first { $0.hasPrefix("const DECIDE = ") }?.dropFirst("const DECIDE = ".count).dropLast())
+        #expect(try JSONDecoder().decode(String.self, from: Data(literal.utf8)) == CapturePlugin.decidePrompt)
+        #expect(pi.contains(#"pi.registerCommand("decide", {"#) && pi.contains(#"pi.registerShortcut("alt+k", {"#))
+        #expect(pi.contains(#"pi.sendUserMessage(DECIDE, { deliverAs: "followUp" })"#))
+    }
+
     /// Runs one of the plugin's hook scripts with `input` on stdin, HOME = the fake home and only
     /// the system folders on PATH, so akit is found in ~/.local/bin or not at all.
     func hook(_ name: String, _ input: Data) async throws -> ProcessRunner.Result {

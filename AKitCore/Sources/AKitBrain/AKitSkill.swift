@@ -251,6 +251,10 @@ yes, `--yes` does it. `akit insights status [--json]` shows the versions and the
 [--dry-run]` commits this Mac's usage summaries to the brain (a work Mac only brain skills'
 counts under a pseudonym); `akit sync` does it too.
 
+The capture setup also brings the decisions button: `/akit:decide` in Claude Code, `/decide`
+and ⌥K in Pi send the agent the steps to save the session's decisions (`kb decide` in
+`/akit-context`).
+
 Session capture (`akit insights install`, also set up by `akit setup`) handles compactions
 too: afterwards the latest summary is in `<repo>/.pi/plans/<session id>-compact/COMPACT.md`
 (`~/.pi/plans/…` outside git) with the session log's path and where its summarized part

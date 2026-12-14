@@ -95,6 +95,14 @@ extension AKitCLI {
                                         folder, columns: [{status, title, cards: [{note, title,
                                         number, ado, status, depends: [{ado, note, number,
                                         status}], rule, problems}]}], unsorted: [card]}
+      akit kb decisions (FOLDER | --ado ID) [--json] [--base PATH|WORLD]
+                                        The decisions saved for a feature: the ## Topic sections of
+                                        FOLDER/decisions.md (FOLDER: a folder under areas/, like
+                                        spikes/odstoupeni od smlouvy; --ado ID: the folder of the
+                                        work item's task note, ado: ID, or of a note named "ID …").
+                                        Read them when a task on the feature starts. --json: {base,
+                                        folder, workItemNote, note, path, exists, decisions:
+                                        [{topic, text}]}
       akit kb history NOTE|MAP [REV] [--limit N] [--json] [--base PATH|WORLD]
                                         Every version of a note or a map from the base's git,
                                         renames followed, newest first: hash, date, the commit's
@@ -145,6 +153,17 @@ extension AKitCLI {
                                         Inbox shows the blocks and arrows that change); a new area
                                         is created on Accept. Refused: a file that isn't an
                                         Excalidraw scene, a secret in its text, a path outside areas/
+
+    Save decisions (agents run it when the user asked to save decisions, as /decide and ⌥K in Pi
+    and /akit:decide in Claude Code do; written at once, no proposal):
+      akit kb decide (FOLDER | --ado ID) (--file F | --stdin) [--drop TOPIC]… [--json] [--base PATH|WORLD]
+                                        Save decisions in FOLDER/decisions.md (made when missing)
+                                        and commit at once. The text is ## Topic blocks, each
+                                        replacing the saved decision with that heading or added;
+                                        --drop removes one. The checks of kb propose (a secret, a
+                                        broken [[link]]); an existing note is backed up
+                                        (~/.akit/local/backups/knowledge/). --json: {base, folder,
+                                        note, path, created, changed, saved, dropped, backup, diff}
 
     Write (for a person only: an agent runs these only when the user asked for that action in
     this session; otherwise it proposes or asks):
@@ -461,6 +480,10 @@ extension AKitCLI {
             return try await knowledgeHistory(command!, &args, json: json, base: chosen, env: env, out: out)
         case "edit":
             return try await knowledgeEdit(&args, json: json, base: chosen, cwd: cwd, env: env, out: out, input: input)
+        case "decisions":
+            return try await knowledgeDecisions(&args, json: json, base: chosen, out: out)
+        case "decide":
+            return try await knowledgeDecide(&args, json: json, base: chosen, cwd: cwd, env: env, out: out, input: input)
         case "area":
             return try await knowledgeArea(&args, json: json, base: chosen, env: env, out: out)
         case "rm":
@@ -1181,6 +1204,32 @@ extension AKitCLI {
         let diff: String
     }
 
+    struct DecisionsAnswer: Encodable {
+        let base: String
+        let folder: String
+        /// The note `--ado` found the folder by; left out for a folder given by name.
+        let workItemNote: String?
+        let note: String
+        let path: String
+        let exists: Bool
+        let decisions: [KnowledgeDecisions.Decision]
+    }
+
+    struct DecideAnswer: Encodable {
+        let base: String
+        let folder: String
+        let note: String
+        let path: String
+        /// The folder had no decisions note: this made it.
+        let created: Bool
+        let changed: Bool
+        /// The topics of the text, saved or already there; and those removed.
+        let saved: [String]
+        let dropped: [String]
+        let backup: String?
+        let diff: String
+    }
+
     struct InboxAnswer: Encodable {
         let base: String
         let proposals: [KnowledgeInbox.Entry]
@@ -1393,6 +1442,77 @@ extension AKitCLI {
             out("Would write \(plan.notePath) and commit it. Run again with --yes to do it:\n" + plan.diff)
         }
         return 0
+    }
+
+    /// `kb decisions (FOLDER | --ado ID)` (K46): the decisions saved for a feature.
+    private static func knowledgeDecisions(_ args: inout Arguments, json: Bool, base chosen: () async throws -> KnowledgeBase?,
+                                           out: (String) -> Void) async throws -> Int32 {
+        let ado = args.value("--ado"), name = args.positional()
+        try args.finish()
+        guard let base = try await chosen() else { return noBase(json: json, out: out) }
+        let found = try decisionsFolder(name, ado: ado, in: base, use: "akit kb decisions (FOLDER | --ado ID) [--json] [--base PATH|WORLD]")
+        let saved: KnowledgeDecisions.Saved
+        do { saved = try base.decisions(in: found.folder) } catch { throw Failure(message: error.message) }
+        if json {
+            out(encode(DecisionsAnswer(base: base.root.path, folder: saved.folder, workItemNote: found.note, note: saved.note,
+                                       path: saved.path, exists: saved.exists, decisions: saved.decisions)))
+        } else if saved.decisions.isEmpty {
+            out("No decisions saved in \(saved.folder) yet (\(saved.path)).")
+        } else {
+            out(([saved.path] + saved.decisions.map { "## \($0.topic)\n\($0.text)" }).joined(separator: "\n\n"))
+        }
+        return 0
+    }
+
+    /// `kb decide (FOLDER | --ado ID) (--file F | --stdin) [--drop TOPIC]…` (K46): decisions saved
+    /// at once, at the user's request.
+    private static func knowledgeDecide(_ args: inout Arguments, json: Bool, base chosen: () async throws -> KnowledgeBase?,
+                                        cwd: URL, env: HarnessEnvironment, out: (String) -> Void, input: () -> Data) async throws -> Int32 {
+        let file = args.value("--file"), stdin = args.flag("--stdin"), ado = args.value("--ado")
+        let drop = args.values("--drop"), name = args.positional()
+        try args.finish()
+        if file != nil, stdin { throw Failure(message: "Use --file F or --stdin, not both.") }
+        let body = try noteText(file: file, stdin: stdin, cwd: cwd, env: env, input: input)
+        let base = try await writable(chosen)
+        let found = try decisionsFolder(name, ado: ado, in: base,
+                                        use: "akit kb decide (FOLDER | --ado ID) (--file F | --stdin) [--drop TOPIC]… [--json] [--base PATH|WORLD]")
+        let plan: KnowledgeInbox.Plan
+        let backup: URL?
+        do {
+            plan = try base.planDecisions(in: found.folder, body: body, drop: drop)
+            backup = try await base.saveDecisions(plan, env: env)
+        } catch {
+            throw Failure(message: error.message)
+        }
+        if json {
+            out(encode(DecideAnswer(base: base.root.path, folder: KnowledgeBase.folder(of: plan.note), note: plan.note, path: plan.notePath,
+                                    created: plan.original == nil, changed: plan.changes,
+                                    saved: KnowledgeNote(text: body).sections.map(\.heading), dropped: drop, backup: backup?.path, diff: plan.diff)))
+        } else if !plan.changes {
+            out("Nothing changed in \(plan.notePath): it holds these decisions already.")
+        } else {
+            out("Saved in \(plan.notePath), committed." + (backup.map { " Backup: \(FileWalk.tilde($0, home: env.homeDirectory))." } ?? "")
+                + "\n" + plan.diff)
+        }
+        return 0
+    }
+
+    /// The folder `kb decisions` and `kb decide` work on: FOLDER as given, or the folder of `--ado
+    /// ID` with the note it was found by.
+    private static func decisionsFolder(_ name: String?, ado: String?, in base: KnowledgeBase, use: String) throws -> (folder: String, note: String?) {
+        switch (name, ado) {
+        case (let name?, nil):
+            return (name, nil)
+        case (nil, let ado?):
+            do {
+                let found = try base.folder(ofWorkItem: ado)
+                return (found.folder, found.note)
+            } catch {
+                throw Failure(message: error.message)
+            }
+        default:
+            throw Failure(message: "Use: " + use)
+        }
     }
 
     /// The text of `--file F` or `--stdin`; empty without either.

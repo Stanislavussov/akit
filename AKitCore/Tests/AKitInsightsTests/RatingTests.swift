@@ -154,7 +154,7 @@ struct RatingTests {
 
     /// The extension's contract: a widget after the run, the three Option keys, `akit rate` waited
     /// for, and nothing that reaches the model (no messages, tools or prompt changes) but the one
-    /// note after a compaction.
+    /// note after a compaction and the decisions prompt the person sends with /decide or ⌥K (K46).
     @Test func piExtensionRatesWithoutTouchingTheModelContext() {
         let text = CaptureInstaller.piExtensionText
         for needle in ["agent_settled", "\"alt+g\"", "\"alt+x\"", "\"alt+r\"", "\"alt+u\"", "save(ctx, \"none\")",
@@ -166,7 +166,10 @@ struct RatingTests {
         // The one message: after a compaction, the note naming the session log (`akit compact-save`).
         #expect(text.components(separatedBy: "sendMessage").count == 2)
         #expect(text.contains("pi.sendMessage({ customType: COMPACT, content: result.note, display: true })"))
-        for banned in ["sendUserMessage", "registerTool", "before_agent_start", "setActiveTools", "\"context\"",
+        // The person's message: only the decisions prompt, only from the decide button.
+        let userMessages = text.components(separatedBy: "sendUserMessage(").dropFirst()
+        #expect(userMessages.count == 2 && userMessages.allSatisfy { $0.hasPrefix("DECIDE") })
+        for banned in ["registerTool", "before_agent_start", "setActiveTools", "\"context\"",
                        "@earendil-works", "@mariozechner"] {
             #expect(!text.contains(banned), "\(banned)")
         }
