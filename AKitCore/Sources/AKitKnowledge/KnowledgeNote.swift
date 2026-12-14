@@ -355,6 +355,18 @@ public struct KnowledgeNote: Sendable, Equatable {
         return KnowledgeNote(text: edited)
     }
 
+    /// The `## heading` section (its heading line and body) removed; every other byte kept, except
+    /// the blank line a removed last section leaves at the end.
+    public func removingSection(_ heading: String) throws(Failure) -> KnowledgeNote {
+        guard let section = section(heading) else { throw Failure(message: "The note has no section “## \(heading)”.") }
+        var edited = text
+        edited.removeSubrange(section.headingRange.lowerBound..<section.bodyRange.upperBound)
+        if section.bodyRange.upperBound == text.endIndex {
+            while Self.endsBlank(edited) { edited.removeLast() }
+        }
+        return KnowledgeNote(text: edited)
+    }
+
     /// `## heading` and `body` added at the end; the text before them is kept byte for byte.
     public func appendingSection(_ heading: String, body: String) -> KnowledgeNote {
         var edited = text

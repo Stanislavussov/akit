@@ -670,6 +670,44 @@ struct KnowledgeCLITests {
         #expect(proposed.code == 0 && proposed.out.contains("Accept would write:") && proposed.out.contains("- Invoices per order."), "\(proposed.err)")
     }
 
+    /// K46: kb decide saves ## Topic blocks in the feature folder's decisions.md at once (found by
+    /// a work item's task note), one commit each; kb decisions reads them back.
+    @Test func decideSavesDecisionsInTheFeatureFolderAtOnce() async throws {
+        #expect(await akit("kb", "init", "--world", "work").code == 0)
+        #expect(await akit("kb", "new-note", "spikes", "321325 submit", "--group", "withdrawal", "--kind", "task").code == 0)
+        #expect(await akit("kb", "set", "spikes/withdrawal/321325 submit", "ado=321325", "status=todo").code == 0)
+        let help = await akit("kb", "--help").out
+        #expect(help.contains("akit kb decisions (FOLDER | --ado ID)") && help.contains("akit kb decide (FOLDER | --ado ID)"))
+
+        let none = try json(await akit("kb", "decisions", "--ado", "321325", "--json").out)
+        #expect(none["folder"] as? String == "spikes/withdrawal" && none["workItemNote"] as? String == "spikes/withdrawal/321325 submit")
+        #expect(none["exists"] as? Bool == false && (none["decisions"] as? [Any])?.isEmpty == true)
+        #expect(await akit("kb", "decisions", "spikes/withdrawal").out == "No decisions saved in spikes/withdrawal yet (areas/spikes/withdrawal/decisions.md).")
+
+        let commits = try await git("rev-list", "--count", "HEAD")
+        let saved = await akit(["kb", "decide", "--ado", "321325", "--stdin", "--json"],
+                               stdin: "## Captcha\nThe shared one. Decided by: user.\n\n## Errors\nThe generic page. Decided by: agent.\n")
+        let answer = try json(saved.out)
+        #expect(Set(answer.keys) == ["base", "folder", "note", "path", "created", "changed", "saved", "dropped", "diff"], "\(saved.err)")
+        #expect(answer["created"] as? Bool == true && answer["saved"] as? [String] == ["Captcha", "Errors"])
+        #expect(try String(contentsOf: base.appending(path: "areas/spikes/withdrawal/decisions.md"), encoding: .utf8)
+                == "# Decisions\n\n## Captcha\nThe shared one. Decided by: user.\n\n## Errors\nThe generic page. Decided by: agent.\n")
+        #expect(Int(try await git("rev-list", "--count", "HEAD")) == Int(commits)! + 1)
+        #expect(try await git("status", "--porcelain").isEmpty)
+
+        let replaced = await akit(["kb", "decide", "spikes/withdrawal", "--stdin", "--drop", "Errors"], stdin: "## Captcha\nNone in v1.\n")
+        #expect(replaced.code == 0 && replaced.out.hasPrefix("Saved in areas/spikes/withdrawal/decisions.md, committed. Backup: ~/.akit/local/backups/knowledge/work/"),
+                "\(replaced.err)")
+        #expect(await akit("kb", "decisions", "spikes/withdrawal").out == "areas/spikes/withdrawal/decisions.md\n\n## Captcha\nNone in v1.")
+        #expect(await akit(["kb", "decide", "spikes/withdrawal", "--stdin"], stdin: "## Captcha\nNone in v1.\n").out.hasPrefix("Nothing changed"))
+
+        // Refused: no folder named, both FOLDER and --ado, a title, an unknown work item.
+        #expect(await akit(["kb", "decide", "--stdin"], stdin: "## A\nb\n").err.contains("Use: akit kb decide (FOLDER | --ado ID)"))
+        #expect(await akit("kb", "decisions", "spikes/withdrawal", "--ado", "321325").err.contains("Use: akit kb decisions"))
+        #expect(await akit(["kb", "decide", "spikes/withdrawal", "--stdin"], stdin: "# Decisions\n## A\nb\n").code == 2)
+        #expect(await akit("kb", "decisions", "--ado", "999999").err.contains("No note of work item 999999"))
+    }
+
     /// K40: kb history lists the versions and shows one; kb restore shows the diff, then writes
     /// the version back as a new commit.
     @Test func historyAndRestore() async throws {

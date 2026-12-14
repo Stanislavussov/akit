@@ -127,8 +127,10 @@ public struct CaptureInstaller {
     /// level one step for this session (`docs/design/repeat-loops.md`). After a compaction,
     /// `akit compact-save` keeps the summary in COMPACT.md and its note (the session log, where the
     /// summarized part ends, the file) goes to the model as one message; the compaction has just
-    /// rebuilt the context, so no cached request is lost. Nothing else reaches the model: no other
-    /// messages, tools or prompt changes; only ⌥T, when pressed, changes the thinking of the next request.
+    /// rebuilt the context, so no cached request is lost. `/decide` and ⌥K (K46) send the text of
+    /// Claude Code's `/akit:decide` as the user's message: the agent saves the session's decisions in
+    /// the knowledge base. Nothing else reaches the model: no other messages, tools or prompt
+    /// changes; only ⌥T, when pressed, changes the thinking of the next request.
     static let piExtensionText = """
         // \(marker) (akit insights install); AKit replaces or removes this file.
         // On session start, hands the session id, folder and log path to `akit record-session`,
@@ -140,6 +142,8 @@ public struct CaptureInstaller {
         // loop-check`), a line says so; Option+T raises the thinking level one step for this session.
         // After a compaction, `akit compact-save` keeps the summary in COMPACT.md, and its note (the
         // session log, where the summarized part ends, the file) goes to the model as one message.
+        // /decide or Option+K sends the decisions prompt (Claude Code's /akit:decide) as your message:
+        // the agent saves this session's decisions in the knowledge base (`akit kb decide`).
         // Nothing else reaches the model: no other messages, tools or prompt changes. Only Option+T,
         // when pressed, changes the thinking level of the next request.
         import { spawn } from "node:child_process";
@@ -151,6 +155,7 @@ public struct CaptureInstaller {
         const WIDGET = "akit-rate";
         const LOOP = "akit-loop";
         const COMPACT = "akit-compact";
+        const DECIDE = \(javaScriptString(CapturePlugin.decidePrompt));
         // Pi's thinking levels, low to high; Pi clamps a level to what the model has.
         const LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
         const NEWLINE = String.fromCharCode(10);
@@ -535,9 +540,28 @@ public struct CaptureInstaller {
               return save(ctx, "none");
             },
           });
+          // The decisions button: while a run goes, the prompt waits for it to end.
+          const decide = (ctx: any) => {
+            if (ctx?.isIdle?.() === false) return pi.sendUserMessage(DECIDE, { deliverAs: "followUp" });
+            pi.sendUserMessage(DECIDE);
+          };
+          pi.registerCommand("decide", {
+            description: "AKit: save this session's decisions in the knowledge base",
+            handler: async (_args: string, ctx: any) => decide(ctx),
+          });
+          pi.registerShortcut("alt+k", {
+            description: "AKit: save this session's decisions in the knowledge base",
+            handler: (ctx: any) => decide(ctx),
+          });
         }
 
         """
+
+    /// `text` as a JavaScript string literal (JSON's escaping is valid JavaScript).
+    static func javaScriptString(_ text: String) -> String {
+        let data = try? JSONEncoder().encode(text)
+        return data.map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
+    }
 }
 
 // MARK: - Install
