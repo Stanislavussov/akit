@@ -75,7 +75,7 @@ extension ReviewProcessTests {
         func gather(_ home: TempHome, _ repo: URL, choices: ReviewRunChoices = ReviewRunFixture.choices) async throws -> (ReviewGather.Result, URL) {
             let inspection = try await ReviewLocal.inspect(path: repo, env: home.env)
             let target = try await ReviewLocal.target(inspection, mode: .commits, env: home.env)
-            let result = try await ReviewRuns.startLocal(target, project: "shop", choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.startLocal(target, project: "shop", choices: choices, env: home.env)
             return (result, ReviewPaths(home: home.url).run(result.spec.id))
         }
 
@@ -217,10 +217,10 @@ struct KnowledgeCardUnitTests {
         let home = TempHome()
         let original = "project: b  # mine\ngitlab: { host: https://g, project_path: a/b }\nknowledge_budget: 100 # small\n"
         home.write(".akit/local/review/projects/b.yaml", original)
-        let save = try ReviewConfigEditor.knowledge(base: "work", budget: 9000, profile: "b", home: home.url, brain: home.url.appending(path: "brain"))
+        let save = try ReviewConfigEditor.knowledge(base: "work", budget: 9000, profile: "b", home: home.url)
         #expect(save.new == "project: b  # mine\ngitlab: { host: https://g, project_path: a/b }\nknowledge_budget: 9000 # small\nknowledge_base: \"work\"\n")
         let cleared = ReviewConfigEditor.settingTopLevel("knowledge_budget", nil, in: save.new)
         #expect(!cleared.contains("knowledge_budget") && cleared.contains("knowledge_base: \"work\""))
-        #expect(throws: (any Error).self) { try ReviewConfigEditor.knowledge(base: "a\"b", budget: nil, profile: "b", home: home.url, brain: home.url) }
+        #expect(throws: (any Error).self) { try ReviewConfigEditor.knowledge(base: "a\"b", budget: nil, profile: "b", home: home.url) }
     }
 }

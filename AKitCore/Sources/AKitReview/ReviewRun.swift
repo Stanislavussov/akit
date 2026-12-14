@@ -38,9 +38,9 @@ public enum ReviewRuns {
     }
 
     /// The configuration a run would use, without gathering anything (`akit review config show`).
-    public static func plan(mr: MergeRequestRef?, project: String?, choices: ReviewRunChoices, env: HarnessEnvironment, brain: URL?) throws -> ReviewRunSpec {
+    public static func plan(mr: MergeRequestRef?, project: String?, choices: ReviewRunChoices, env: HarnessEnvironment) throws -> ReviewRunSpec {
         let home = env.homeDirectory
-        let catalog = ReviewCatalog.load(home: home, brain: brain)
+        let catalog = ReviewCatalog.load(home: home)
         let profile = catalog.profile(for: mr, named: project)
         if let project, profile == nil { throw Failure(message: "There is no project profile \(project) in \(ReviewPaths(home: home).projects.path).") }
         let ref = mr ?? profile.map { MergeRequestRef(host: $0.gitlabHost, projectPath: $0.gitlabProjectPath, iid: 1) }
@@ -51,15 +51,15 @@ public enum ReviewRuns {
 
     /// Resolves the configuration, makes the run folder and gathers the context pack (steps 1–2):
     /// the fetch pass reads the merge request through Pi's MCP servers.
-    public static func start(mr: MergeRequestRef, project: String?, choices: ReviewRunChoices, env: HarnessEnvironment, brain: URL?,
+    public static func start(mr: MergeRequestRef, project: String?, choices: ReviewRunChoices, env: HarnessEnvironment,
                              options: ReviewPasses.Options = .init()) async throws -> ReviewGather.Result {
         let home = env.homeDirectory
-        let catalog = ReviewCatalog.load(home: home, brain: brain)
+        let catalog = ReviewCatalog.load(home: home)
         let profile = catalog.profile(for: mr, named: project)
         if let project, profile == nil { throw Failure(message: "There is no project profile \(project).") }
         let id = newID(for: mr)
         // A merge request is read through Pi's MCP servers (R69): it runs on Pi whatever harness
-        // the brain or the project prefers.
+        // the global review.yaml or the project prefers.
         if choices.settings.harness == .claudeCode {
             throw Failure(message: "Claude Code reviews only a local workspace (akit review local): a merge request is read through Pi's MCP servers.")
         }
@@ -105,9 +105,9 @@ public enum ReviewRuns {
     /// A review of a local workspace (Orca, herdr, any clone): the commits since the base, the
     /// uncommitted changes, or both. No fetch pass and nothing for GitLab: the findings stay in AKit.
     public static func startLocal(_ target: ReviewLocalTarget, project: String?, choices: ReviewRunChoices, env: HarnessEnvironment,
-                                  brain: URL?, options: ReviewPasses.Options = .init()) async throws -> ReviewGather.Result {
+                                  options: ReviewPasses.Options = .init()) async throws -> ReviewGather.Result {
         let home = env.homeDirectory
-        let catalog = ReviewCatalog.load(home: home, brain: brain)
+        let catalog = ReviewCatalog.load(home: home)
         let profile = project.flatMap { name in catalog.profiles.first { $0.slug == name } }
         if let project, profile == nil { throw Failure(message: "There is no project profile \(project).") }
         let ref = MergeRequestRef.local(target.repository)

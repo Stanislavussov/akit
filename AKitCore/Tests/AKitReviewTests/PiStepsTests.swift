@@ -97,7 +97,7 @@ struct PiStepsTests {
         choices.pi.steps.append(ReviewStepConfig(command: "/run scout", maxFindings: 2, minSeverity: .high))
         var profile = ReviewProfile(slug: "app", project: "app", gitlabHost: "https://gitlab.test", gitlabProjectPath: "team/app")
         profile.pi = ReviewPiExtras(flags: ["--exclude-tools", "find"], steps: [ReviewStepConfig(command: "/run reviewer")])
-        let catalog = ReviewCatalog.load(home: home.url, brain: nil)
+        let catalog = ReviewCatalog.load(home: home.url)
         let spec = try ReviewResolver.resolve(catalog: catalog, profile: profile, choices: choices, mergeRequest: FakeMergeRequest.ref, id: "x",
                                               pi: library).spec
         let steps = try #require(spec.steps)
@@ -127,7 +127,7 @@ struct PiStepsTests {
     @Test func anUnknownStepOrADeniedFlagStopsTheRun() {
         let home = Self.piHome()
         let library = ReviewPiLibrary.load(env: home.env)
-        let catalog = ReviewCatalog.load(home: home.url, brain: nil)
+        let catalog = ReviewCatalog.load(home: home.url)
         func resolve(_ steps: [String] = [], flags: [String] = []) -> String? {
             var choices = ReviewRunChoices()
             choices.pi = ReviewPiExtras(flags: flags, steps: steps.map { ReviewStepConfig(command: $0) })
@@ -175,10 +175,9 @@ struct PiStepsTests {
         gitlab: { host: https://gitlab.test, project_path: team/app }
         pi: { steps: ["/run reviewer"] }
         """)
-        let brain = home.url.appending(path: "brain")
-        home.write("brain/layers/review/review.yaml", "pi: { flags: [\"--no-approve\"] }\n")
-        let catalog = ReviewCatalog.load(home: home.url, brain: brain)
-        #expect(catalog.brainPi.flags == ["--no-approve"])
+        home.write(".akit/local/review/review.yaml", "pi: { flags: [\"--no-approve\"] }\n")
+        let catalog = ReviewCatalog.load(home: home.url)
+        #expect(catalog.globalPi.flags == ["--no-approve"])
         #expect(catalog.profiles.first?.pi.steps.map(\.command) == ["/run reviewer"])
     }
 
@@ -220,7 +219,7 @@ extension ReviewProcessTests {
             home.write(".pi/agent/agents/api-reviewer.md", "---\nname: api-reviewer\ntools: read, bash\nmodel: fake/m2\n---\nFind every consumer.\n")
             var choices = ReviewRunFixture.choices
             choices.pi = ReviewPiExtras(flags: ["--name", "akit"], steps: [ReviewStepConfig(command: "/run api-reviewer check the API")])
-            let started = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+            let started = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             let run = ReviewRunFixture(home: home, head: "", folder: ReviewPaths(home: home.url).run(started.spec.id))
             run.fake("step-pi-api-reviewer", """
             {"findings":[{"file":"src/Auth.swift","line":3,"title":"A consumer breaks","evidence":"log(\\"Auth: \\\\(header)\\")",

@@ -3,11 +3,14 @@ import Foundation
 /// The starting text of a new role, scenario or project profile: New Role…, New Scenario…,
 /// New Profile… in the app and `akit review role|scenario|profile new` in the terminal.
 public enum ReviewTemplates {
+    /// Manual: a global role is a skill in `~/.agents/skills`, which the harnesses would otherwise
+    /// list in every request (AF12).
     public static func role(_ id: String) -> String {
         """
         ---
         name: review-\(id)
         description: "Review a change for …"
+        disable-model-invocation: true
         akit-review:
           min_severity: low
           max_findings: 6

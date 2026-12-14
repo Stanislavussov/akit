@@ -41,20 +41,19 @@ struct ConfigTests {
     }
 
     @Test func rejectsBadRoles() {
-        #expect(throws: ReviewRole.Failure.self) { try ReviewRole.parse("no header", source: .brain) }
-        #expect(throws: ReviewRole.Failure.self) { try ReviewRole.parse("---\nname: security\n---\n", source: .brain) }
+        #expect(throws: ReviewRole.Failure.self) { try ReviewRole.parse("no header", source: .global) }
+        #expect(throws: ReviewRole.Failure.self) { try ReviewRole.parse("---\nname: security\n---\n", source: .global) }
         #expect(throws: ReviewRole.Failure.self) {
-            try ReviewRole.parse("---\nname: review-x\nakit-review:\n  min_severity: huge\n---\n", source: .brain)
+            try ReviewRole.parse("---\nname: review-x\nakit-review:\n  min_severity: huge\n---\n", source: .global)
         }
     }
 
-    /// Brain → project → run, each value with the level that set it.
+    /// Global → project → run, each value with the level that set it.
     @Test func resolvesThreeLevels() throws {
         let home = TempHome()
-        let brain = home.url.appending(path: "brain")
-        home.write("brain/layers/review/review.yaml", "posting:\n  max_inline: 6\n  confidence_threshold: 0.7\ncost:\n  cap_credits_per_run: 90\n")
-        home.write("brain/layers/review/skills/review-security/SKILL.md",
-                   "---\nname: review-security\ndescription: Brain security\nakit-review:\n  max_findings: 2\n---\nBrain text\n")
+        home.write(".akit/local/review/review.yaml", "posting:\n  max_inline: 6\n  confidence_threshold: 0.7\ncost:\n  cap_credits_per_run: 90\n")
+        home.write(".agents/skills/review-security/SKILL.md",
+                   "---\nname: review-security\ndescription: Global security\nakit-review:\n  max_findings: 2\n---\nGlobal text\n")
         home.write(".akit/local/review/projects/orders.yaml", """
         project: orders-service
         gitlab: { host: https://gitlab.test/, project_path: team/app }
@@ -68,7 +67,7 @@ struct ConfigTests {
         """)
         home.write(".akit/local/review/projects/orders/skills/review-orders-integration/SKILL.md",
                    "---\nname: review-orders-integration\ndescription: Work-only\n---\nCheck the queue contracts.\n")
-        let catalog = ReviewCatalog.load(home: home.url, brain: brain)
+        let catalog = ReviewCatalog.load(home: home.url)
         #expect(catalog.problems.isEmpty, "\(catalog.problems)")
         let profile = try #require(catalog.profile(for: FakeMergeRequest.ref))
         #expect(profile.slug == "orders" && profile.tracker?.org == "corp" && profile.mcp == ReviewMCPAccess())
@@ -79,13 +78,13 @@ struct ConfigTests {
                                                        id: "r1")
         #expect(spec.scenario == Sourced("bugfix", .project))
         #expect(spec.roles.map(\.id) == ["regressions", "bug-hunter", "contracts", "requirements", "tests", "orders-integration", "security"])
-        #expect(roles.first { $0.id == "security" }?.source == .brain)
+        #expect(roles.first { $0.id == "security" }?.source == .global)
         #expect(roles.first { $0.id == "orders-integration" }?.source == .project)
         #expect(spec.roles.first { $0.id == "security" }?.maxFindings == 2)
         #expect(spec.posting.maxInline == Sourced(5, .project))
         #expect(spec.posting.confidenceThreshold == Sourced(0.9, .run))
         #expect(spec.posting.severityThreshold == Sourced(.medium, .builtIn))
-        #expect(spec.capCredits == Sourced(90, .brain))
+        #expect(spec.capCredits == Sourced(90, .global))
         #expect(spec.verifier.value.thinking == "high")
         #expect(ReviewResolver.describe(spec).contains("max_inline: 5  [project]"))
 
@@ -103,7 +102,7 @@ struct ConfigTests {
         home.write(".akit/local/review/projects/broken.yaml", "project: x\n")
         home.write(".akit/local/review/projects/bad-regex.yaml",
                    "gitlab: { host: h, project_path: p }\ntracker: { org: o, project: p, wi_ref_regex: \"(\" }\n")
-        let catalog = ReviewCatalog.load(home: home.url, brain: nil)
+        let catalog = ReviewCatalog.load(home: home.url)
         #expect(catalog.profiles.isEmpty)
         #expect(catalog.problems.count == 2)
     }
@@ -204,8 +203,7 @@ extension ReviewProcessTests {
 
         @Test func gathersTheContextPack() async throws {
             let (home, head) = try setUp()
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env,
-                                                    brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             let folder = ReviewPaths(home: home.url).run(result.spec.id)
             #expect(result.spec.headSHA == head)
             #expect(result.spec.workItems == [41])
@@ -274,8 +272,7 @@ extension ReviewProcessTests {
             let versions = home.url.appending(path: "fake/calls/fetch-1001.json")
             let text = try String(contentsOf: versions, encoding: .utf8).replacingOccurrences(of: #"\"b1b1b1b1\""#, with: "\\\"\(base)\\\"")
             try Data(text.utf8).write(to: versions)
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env,
-                                                    brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             #expect(result.snapshot.refs?.baseSHA == base)
             let auth = try #require(result.snapshot.diffs.first { $0.newPath == "src/Auth.swift" })
             #expect(auth.diff.contains("+    guard !header.isEmpty else { return }") && !auth.diff.contains("made up"))
@@ -288,7 +285,7 @@ extension ReviewProcessTests {
             try FileManager.default.removeItem(at: home.url.appending(path: "fake/calls"))
             home.write("fake/calls/fetch-1.json", #"{"pass":"fetch","tool":"mcp__gitlab__get_merge_request","input":"{}","text":["Error: 401 Unauthorized"],"isError":true}"#)
             do {
-                _ = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+                _ = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
                 Issue.record("expected a failure")
             } catch {
                 #expect(error.localizedDescription.contains("read no merge request team/app!7"), "\(error.localizedDescription)")
@@ -300,7 +297,7 @@ extension ReviewProcessTests {
             let (home, _) = try setUp()
             FakeMergeRequest.serve(home, head: "--output=/tmp/x", diff: "@@ -1 +1 @@\n-a\n+b\n")
             await #expect(throws: ReviewGather.Failure.self) {
-                try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+                try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             }
             #expect(ReviewGather.isCommitID("46a85fb") && !ReviewGather.isCommitID("-c x") && !ReviewGather.isCommitID("old"))
             #expect(ReviewGather.isBranchName("main") && ReviewGather.isBranchName("release/1.2"))
@@ -310,7 +307,7 @@ extension ReviewProcessTests {
         @Test func aMissingTrackerServerIsAGap() async throws {
             let (home, head) = try setUp()
             FakeMergeRequest.serve(home, head: head, diff: "@@ -1 +1 @@\n-a\n+b\n", workItems: false)
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             #expect(result.gaps.contains { $0.system == "azure-devops" && $0.needed == "Work item #41" && $0.why.contains("didn't read it") })
         }
 
@@ -319,7 +316,7 @@ extension ReviewProcessTests {
         @Test func noNumberInTheBranchReviewsTheCodeAlone() async throws {
             let (home, head) = try setUp()
             FakeMergeRequest.serve(home, head: head, diff: "@@ -1 +1 @@\n-a\n+b\n", branch: "fix/auth-log")
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             #expect(result.spec.workItems.isEmpty && result.workItems.isEmpty, "items the fetch pass read anyway are dropped")
             #expect(!result.gaps.contains { $0.needed.contains("ork item") || $0.needed.contains("cceptance") })
             let folder = ReviewPaths(home: home.url).run(result.spec.id)

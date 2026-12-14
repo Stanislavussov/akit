@@ -4246,7 +4246,7 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 <!-- section: review-links -->
 
 - Отправку модели разрешает политика отправки: [Settings](#settings) → **Lab**. Каждый проход виден в [Lab](#lab) на вкладке **Sends**.
-- Общие роли и сценарии лежат в [Brain](#brain), в слое `review`.
+- Общие роли — скиллы `review-<id>` на экране [Skills](#skills), с переключателем Auto/Manual; сценарии лежат в `~/.akit/local/review`.
 - Все надписи экрана: [словарь](terms#terms-review).
 
 ### Knowledge

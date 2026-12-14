@@ -71,7 +71,7 @@ extension ReviewProcessTests {
             try FileManager.default.removeItem(at: run.home.url.appending(path: "fake/consumers-impact.json"))
             try FileManager.default.removeItem(at: run.home.url.appending(path: "fake/calls-impact"))
             try await Task.sleep(for: .seconds(1.1))   // a new run id (seconds)
-            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: run.home.env, brain: nil)
+            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: run.home.env)
             let folder = ReviewPaths(home: run.home.url).run(second.spec.id)
             let lines = LockedBox<[String]>([])
             _ = try await ReviewPasses.run(folder: folder, env: run.home.env,
@@ -392,7 +392,7 @@ struct ConsumerCheckTests {
     }
 
     @Test func impactComesFromTheLevels() throws {
-        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"), brain: nil)
+        let catalog = ReviewCatalog.load(home: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
         var choices = ReviewRunChoices()
         #expect(try ReviewResolver.resolve(catalog: catalog, profile: nil, choices: choices, mergeRequest: FakeMergeRequest.ref, id: "x").spec
             .impact == Sourced(.auto, .builtIn))

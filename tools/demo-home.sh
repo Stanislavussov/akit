@@ -155,34 +155,6 @@ file "$BRAIN/layers/take-home/templates/SUBMISSION.md" <<'EOF'
 ## How to run it
 EOF
 
-# A review scenario of the brain that links a skill (Review → Scenarios, Skills).
-file "$BRAIN/layers/review/scenarios/api-change.yaml" <<'EOF'
-id: api-change
-title: API change
-roles: { required: [contracts, api-review], optional: [tests, security] }
-checks:
-  - "Does every changed endpoint keep its old responses for clients that haven't updated?"
-  - "Are new errors and pagination consistent with the rest of the API?"
-context_required: [full_files]
-skills: [api-design]
-EOF
-file "$BRAIN/layers/review/skills/review-api-review/SKILL.md" <<'EOF'
----
-name: review-api-review
-description: "Review HTTP API changes: resources, status codes, errors, pagination, versioning"
-akit-review:
-  min_severity: low
-  max_findings: 6
-  needs: [diff, full_files]
-  do_not_comment:
-    - naming taste
-  skills: [api-design]
----
-
-- A changed response field without a new version: old clients break.
-- A new error without the API's error shape.
-EOF
-
 # Dated 40 days back: Insights counts a brain skill's sessions from the commit that wrote its description.
 git -C "$BRAIN" add -A
 GIT_AUTHOR_DATE="$(date -v-40d +%Y-%m-%dT%H:%M:%S)" git -C "$BRAIN" commit -qm "Add demo layers and skills"
@@ -216,6 +188,38 @@ EOF
 }
 own_skill commit-message "Write a commit message from the staged diff: an imperative summary line and a short why." "Summary line of 72 characters at most."
 own_skill release-notes "Draft release notes from the commits since the last tag, grouped into features, fixes and chores." "One line per change, newest first."
+
+# AKit Review's global scenario and role (AF12): the role is a Manual skill in ~/.agents/skills,
+# the scenario sits in ~/.akit/local/review; both link api-design (Review → Scenarios, Skills).
+# Review links only skills of ~/.agents/skills, so api-design is there too.
+own_skill api-design "Design HTTP APIs: resources, errors, pagination and versioning." "Consistency beats cleverness."
+file "$DEMO/.akit/local/review/scenarios/api-change.yaml" <<'EOF'
+id: api-change
+title: API change
+roles: { required: [contracts, api-review], optional: [tests, security] }
+checks:
+  - "Does every changed endpoint keep its old responses for clients that haven't updated?"
+  - "Are new errors and pagination consistent with the rest of the API?"
+context_required: [full_files]
+skills: [api-design]
+EOF
+file "$DEMO/.agents/skills/review-api-review/SKILL.md" <<'EOF'
+---
+name: review-api-review
+description: "Review HTTP API changes: resources, status codes, errors, pagination, versioning"
+disable-model-invocation: true
+akit-review:
+  min_severity: low
+  max_findings: 6
+  needs: [diff, full_files]
+  do_not_comment:
+    - naming taste
+  skills: [api-design]
+---
+
+- A changed response field without a new version: old clients break.
+- A new error without the API's error shape.
+EOF
 
 # A skill that lives only in notes-mac (not from the brain): Skills → Move to Global… takes it.
 # (.claude/skills there is a link to .agents/skills.)

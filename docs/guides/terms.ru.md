@@ -1114,7 +1114,7 @@ Friction («трение») — места, где агент спотыкалс
 - **Pi reads a copy of the workspace at the reviewed commit, never the workspace itself. The findings stay in AKit.**: нижняя строка окна. AKit делает свой worktree на коммите ревью; ваша папка не меняется. Подробнее: [Что AKit делает с копией](review#local-safety)
 - **Harness** (New Review…, Review Settings…): кто ведёт проходы ревью копии: Pi или Claude Code. Claude Code читает только копию и пакет контекста (Read, Grep, Glob), без MCP-серверов. Ревью MR всегда идёт на Pi. Подробнее: [Ревью на Claude Code](review#local-claude)
 - **Claude Code reads a copy of the workspace at the reviewed commit, never the workspace itself. The findings stay in AKit.**: нижняя строка окна при Harness = Claude Code. Подробнее: [Ревью на Claude Code](review#local-claude)
-- **Save Claude Code Settings…** (Review Settings… → Harness): записывает модели, effort и доступ к GitHub для Claude Code в блок `claude:` файла `review.yaml` в brain, сначала показывает diff. Подробнее: [Ревью на Claude Code](review#local-claude)
+- **Save Claude Code Settings…** (Review Settings… → Harness): записывает модели, effort и доступ к GitHub для Claude Code в блок `claude:` глобального `review.yaml`, сначала показывает diff. Подробнее: [Ревью на Claude Code](review#local-claude)
 - **GitHub** (New Review… → Local Workspace, при Harness = Claude Code) и **Claude Code: read public code on GitHub** (Review Settings… → Harness): разрешают ревью на Claude Code читать публичный код на GitHub (**WebFetch**, только `github.com`, `api.github.com`, `raw.githubusercontent.com`). **Reads public code** — да, **Off** — нет, **From the configuration (…)** — как в `claude: github`. Подробнее: [Ревью на Claude Code](review#local-claude)
 - **· local reviews only** (Settings → Sending policy): эта запись списка разрешённых пускает в Claude Code только ревью локальной копии, ничего больше (`akit lab policy allow claude-code … --local-review-only`). Подробнее: [Ревью на Claude Code](review#local-claude)
 - **A local review stays in AKit: nothing goes to GitLab.**: строка на странице ревью копии, после режима и того, что вошло. **Send Drafts…** у такого ревью нет. Подробнее: [Ревью локальной копии](review#local)
@@ -1146,8 +1146,8 @@ Friction («трение») — места, где агент спотыкалс
 - **Failed**: ошибка. Подсказка у метки и оранжевая строка говорят причину. **Run Passes** запускает проходы снова. Подробнее: [Следить за ревью](review#run-progress)
 - **Review Again…**: кнопка рядом с **Log…** и пункт меню ревью в списке. Открывает **New Review…** с тем же MR, сценарием, заметками, ссылками и моделями и включённым **Full review**. Подробнее: [Новое ревью того же MR](review#reruns-new)
 - **Stopped**: вы нажали **Stop** или отказались превысить предел кредитов. Подробнее: [Следить за ревью](review#run-progress)
-- **built-in**: роль или сценарий встроены в AKit. Они действуют, пока в brain нет своих. Подробнее: [Три уровня](review#config-levels)
-- **brain**: из слоя `review` в brain. Действует во всех проектах на всех Mac. Подробнее: [Три уровня](review#config-levels)
+- **built-in**: роль или сценарий встроены в AKit. Они действуют, пока на уровне **Global** нет своих с тем же id. Подробнее: [Три уровня](review#config-levels)
+- **global**: с уровня **Global**: роль из `~/.agents/skills`, сценарий или `review.yaml` из `~/.akit/local/review`. Действует во всех проектах на этом Mac. Подробнее: [Три уровня](review#config-levels)
 - **project**: своя копия проекта, только на этом Mac. Подробнее: [Копия для проекта](review#config-project)
 - **run**: значение задано для одного ревью (в **New Review…** или флагом команды). Видно в `akit review config show`. Подробнее: [config show](review#config-show)
 
@@ -1182,7 +1182,7 @@ Friction («трение») — места, где агент спотыкалс
 - **No map for this run**: у ревью нет карты (старое ревью без worktree). **Review Again…** делает новое ревью с картой. Подробнее: [Вкладка Map](review#map-tab)
 - **Other repositories: Auto / Off / Always**: в **New Review…** и **Review Settings…**: искать ли использования изменения в других репозиториях GitLab. **Auto** — когда есть граница. Подробнее: [Other repositories и Summary language](review#map-settings)
 - **Summary language**: язык обзора и подписей схемы. Комментарии в GitLab от него не зависят. Подробнее: [Язык обзора](review#map-language)
-- **Overview and other repositories**: блок **Review Settings…** с этими двумя списками для **Default** (brain) или проекта из **Rules of**. Изменение показывает diff перед **Save**. Подробнее: [Other repositories и Summary language](review#map-settings)
+- **Overview and other repositories**: блок **Review Settings…** с этими двумя списками для **Default** (глобальный `review.yaml`) или проекта из **Rules of**. Изменение показывает diff перед **Save**. Подробнее: [Other repositories и Summary language](review#map-settings)
 
 ### Карточка запроса
 <!-- section: terms-review-card -->
@@ -1231,13 +1231,9 @@ Friction («трение») — места, где агент спотыкалс
 ### Страницы Roles, Scenarios и Quality
 <!-- section: terms-review-config -->
 
-- **Level**: уровень настройки. **Brain** — общие роли всех проектов. «Project: …» — что видит этот проект, с его копиями. Подробнее: [Три уровня](review#config-levels)
-- **Add to Brain**: записать встроенные роли, сценарии и `review.yaml` в слой `review` brain и сделать коммит. Подробнее: [Изменить роль в brain](review#config-brain)
-- **Save… / Revert**: **Save…** показывает diff и сохраняет (в brain — с коммитом). **Revert** возвращает текст. Подробнее: [Изменить роль в brain](review#config-brain)
-- **Save Anyway**: кнопка сохранения в brain на рабочем Mac, если в тексте нашлись рабочие слова: хосты, пути проектов, организации, адреса почты. Подробнее: [Рабочие слова](review#config-work-words)
-- **Duplicate to Project…**: сделать копию роли или сценария только для этого проекта, на этом Mac. Подробнее: [Копия для проекта](review#config-project)
-- **Reset to Brain**: переместить копию проекта в Корзину; снова действует роль из brain. Подробнее: [Копия для проекта](review#config-project)
-- **New Role… / New Scenario…**: новая роль или сценарий из шаблона, на выбранном уровне. Подробнее: [Новая роль](review#config-new)
+- **Level**: уровень настройки. **Global** — общие роли и сценарии всех проектов. «Project: …» — что видит этот проект, с его копиями. Подробнее: [Три уровня](review#config-levels)
+- **Open in …** / значок папки: открыть файл роли, сценария или `review.yaml` в редакторе или показать в Finder. Менять их — агенту или вам в редакторе, страницы только показывают. Подробнее: [Как изменить](review#config-change)
+- **Skills / Roles, in run order / Scenarios**: строки над текстом: на какие скиллы ссылается роль или сценарий, какие роли идут в сценарии (знак `?` — по желанию), в каких сценариях идёт роль. Подробнее: [Посмотреть роль](review#config-roles)
 - **Defaults (review.yaml)**: модели, уровень рассуждения, пороги (`severity_threshold`, `confidence_threshold`, `max_inline`), предел кредитов и `max_changed_lines`. Подробнее: [Где менять пороги](review#noise-thresholds)
 - **By role / By scenario / By model**: точность = одобрено / (одобрено + отклонено). Пример: «security 100% 1 approved, 0 rejected». Подробнее: [Качество](review#quality-read)
 - **Why findings were rejected / Missed (added by you)**: причины отклонений с числом и ваши записи **Add Missed…**. Подробнее: [Что считается](review#quality-labels)

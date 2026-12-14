@@ -43,14 +43,14 @@ struct RepositoryUnitTests {
     @Test func setupSaveSetsOnlyTheSetupKey() throws {
         let home = TempHome()
         home.write(".akit/local/review/projects/b.yaml", "project: b\ngitlab: { host: https://g, project_path: a/b }\nsetup:\n  - npm i\n  - make\nconstraints: []\n")
-        let save = try ReviewConfigEditor.setup(["npm ci", "echo \"hi\""], profile: "b", home: home.url, brain: home.url.appending(path: "brain"))
+        let save = try ReviewConfigEditor.setup(["npm ci", "echo \"hi\""], profile: "b", home: home.url)
         #expect(save.new == "project: b\ngitlab: { host: https://g, project_path: a/b }\nconstraints: []\nsetup: [\"npm ci\",\"echo \\\"hi\\\"\"]\n"
                 || save.new == "project: b\ngitlab: { host: https://g, project_path: a/b }\nsetup: [\"npm ci\",\"echo \\\"hi\\\"\"]\nconstraints: []\n")
         #expect(try ReviewProfile.parse(save.new, slug: "b").setup.map(\.run) == ["npm ci", "echo \"hi\""])
-        let cleared = try ReviewConfigEditor.setup([], profile: "b", home: home.url, brain: home.url.appending(path: "brain"))
+        let cleared = try ReviewConfigEditor.setup([], profile: "b", home: home.url)
         #expect(!cleared.new.contains("setup") && cleared.new.contains("constraints: []"))
         home.write(".akit/local/review/projects/c.yaml", "gitlab: { host: https://g, project_path: a/c }\nsetup:\n  - { name: deps, run: npm ci, timeout_s: 3600 }\n")
-        #expect(throws: (any Error).self) { try ReviewConfigEditor.setup(["npm ci"], profile: "c", home: home.url, brain: home.url) }
+        #expect(throws: (any Error).self) { try ReviewConfigEditor.setup(["npm ci"], profile: "c", home: home.url) }
     }
 
     @Test func removalRunsGitOnlyInAKnownClone() async throws {
@@ -80,7 +80,7 @@ struct RepositoryUnitTests {
     }
 
     @Test func fetchPromptSkipsWhatGitKnows() throws {
-        var spec = try ReviewRuns.plan(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunChoices(), env: TempHome().env, brain: nil)
+        var spec = try ReviewRuns.plan(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunChoices(), env: TempHome().env)
         let plain = ReviewPrompts.fetch(spec: spec)
         #expect(plain.contains("diffs_first") && plain.contains("Spend at most 25 calls"))
         spec.repository = ReviewRepository.Use(clone: "/x", owned: true, branch: nil,
@@ -126,7 +126,7 @@ extension ReviewProcessTests {
             try ReviewRunFixture.prepare(home)
             var choices = ReviewRunFixture.choices
             choices.setup = ["test -f installed.txt", "false", "echo never"]
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: choices, env: home.env)
             let folder = ReviewPaths(home: home.url).run(result.spec.id)
             let worktree = folder.appending(path: "worktree")
             let branch = "akit-review/\(result.spec.id)"
@@ -162,7 +162,7 @@ extension ReviewProcessTests {
             """)
             FakeMergeRequest.serve(home, head: head, diff: "@@ -1,3 +1,4 @@\n import Foundation\n func auth(header: String) {\n+    log(\"Auth: \\(header)\")\n }\n")
             try ReviewRunFixture.prepare(home)
-            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             let folder = ReviewPaths(home: home.url).run(result.spec.id)
             let worktree = folder.appending(path: "worktree")
             let branch = "akit-review/\(result.spec.id)"
@@ -210,7 +210,7 @@ extension ReviewProcessTests {
             let diff = "@@ -1,3 +1,4 @@\n import Foundation\n func auth(header: String) {\n+    log(\"Auth: \\(header)\")\n }\n"
             FakeMergeRequest.serve(home, head: head, diff: diff)
             try ReviewRunFixture.prepare(home)
-            let first = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+            let first = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             let firstFolder = ReviewPaths(home: home.url).run(first.spec.id)
             #expect(first.spec.repository?.reusedFrom == nil)
             // Something only this worktree has: installed packages, say.
@@ -225,8 +225,7 @@ extension ReviewProcessTests {
             FakeMergeRequest.serve(home, head: pushed, diff: diff)
             try await Task.sleep(for: .seconds(1.1))   // a new run id (seconds)
             let lines = LockedBox<[String]>([])
-            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env,
-                                                    brain: nil, options: .init(progress: { line in lines.update { $0.append(line) } }))
+            let second = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, options: .init(progress: { line in lines.update { $0.append(line) } }))
             let secondTree = ReviewPaths(home: home.url).run(second.spec.id).appending(path: "worktree")
             #expect(second.spec.repository?.reusedFrom == first.spec.id)
             #expect(home.git(secondTree, "rev-parse", "HEAD") == pushed)
@@ -247,8 +246,7 @@ extension ReviewProcessTests {
             FakeMergeRequest.serve(home, head: rewritten, diff: diff)
             try await Task.sleep(for: .seconds(1.1))
             lines.update { $0 = [] }
-            let third = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env,
-                                                   brain: nil, options: .init(progress: { line in lines.update { $0.append(line) } }))
+            let third = try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: ReviewRunFixture.choices, env: home.env, options: .init(progress: { line in lines.update { $0.append(line) } }))
             let thirdTree = ReviewPaths(home: home.url).run(third.spec.id).appending(path: "worktree")
             #expect(third.spec.repository?.reusedFrom == second.spec.id)
             #expect(home.git(thirdTree, "rev-parse", "HEAD") == rewritten)

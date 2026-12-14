@@ -91,8 +91,8 @@ struct ReviewView: View {
             Group {
                 switch page {
                 case .runs: runs
-                case .roles: ReviewConfigView(kind: .role, brain: app.brainRoot)
-                case .scenarios: ReviewConfigView(kind: .scenario, brain: app.brainRoot)
+                case .roles: ReviewConfigView(kind: .role)
+                case .scenarios: ReviewConfigView(kind: .scenario)
                 case .quality: ReviewQualityView()
                 }
             }
@@ -114,7 +114,7 @@ struct ReviewView: View {
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()
-                .help("Runs: your reviews. Roles and Scenarios: what a review checks, from the brain or a project. Quality: how often you approve what each role finds.")
+                .help("Runs: your reviews. Roles and Scenarios: what a review checks, global or a project's. Quality: how often you approve what each role finds.")
             }
             ToolbarItem {
                 Button("New Review…", systemImage: "plus") { showNew = true }
@@ -130,9 +130,9 @@ struct ReviewView: View {
             }
         }
         .sheet(isPresented: Binding(get: { showNew || model.again != nil }, set: { if !$0 { showNew = false; model.again = nil } })) {
-            NewReviewSheet(brain: app.brainRoot, again: model.again)
+            NewReviewSheet(again: model.again)
         }
-        .sheet(isPresented: $showSettings) { ReviewSettingsSheet(brain: app.brainRoot) }
+        .sheet(isPresented: $showSettings) { ReviewSettingsSheet() }
         .sheet(isPresented: $showLogWindow) { ReviewLiveLogSheet() }
     }
 

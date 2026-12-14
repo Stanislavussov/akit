@@ -13,7 +13,7 @@ public struct ReviewRole: Sendable, Hashable, Identifiable {
     /// What the role needs from the context pack: `diff`, `full_files`, `wi`, `history`, `tests`.
     public var needs: [String]
     public var doNotComment: [String]
-    /// `skills:`: names of other skills (brain, Claude Code, Pi, agents) a pass of this role loads too.
+    /// `skills:`: names of other skills (`~/.agents/skills`) a pass of this role loads too.
     public var skills: [String] = []
     /// The whole file, frontmatter included: what Pi loads with `--skill`.
     public var text: String
@@ -57,6 +57,16 @@ public struct ReviewRole: Sendable, Hashable, Identifiable {
                               text: text, source: source, file: file)
         role.skills = try ReviewYAML.skillNames(review["skills"], where: where_)
         return role
+    }
+
+    /// The text a run keeps: without `disable-model-invocation`, which hides a skill loaded with
+    /// `--skill` from the model (Discuss loads the roles so). A global role has it: in
+    /// `~/.agents/skills` it is Manual, so the harnesses don't list it in every request (AF12).
+    public var runText: String {
+        let lines = text.components(separatedBy: "\n")
+        guard lines.first == "---", let end = lines.dropFirst().firstIndex(of: "---") else { return text }
+        let header = lines[1..<end].filter { !$0.hasPrefix("disable-model-invocation:") }
+        return ([lines[0]] + header + lines[end...]).joined(separator: "\n")
     }
 }
 

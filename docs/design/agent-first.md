@@ -6,7 +6,8 @@ is still open). Steps 0, 1 and 2 built 2026-12-13. The boundary between AKit and
 AF8–AF12 accepted the same day (AF9 and AF10 revised the same evening: the source stays where
 the harness reads it); `akit import skills`, `akit layer new` and `akit layer skill add` were built
 ahead of step 3 on a branch and wait for the Brain screen's fate. The Skills screen shrank (AF11)
-on the same branch 2026-12-13. Next: code review takes its roles from `.agents` (AF12). Steps 3–5 are not started. The parity table was
+on the same branch 2026-12-13, and code review took its roles from `.agents` there on 2026-12-14
+(AF12). Next: the review of the other modules. Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -104,8 +105,11 @@ What the boundary changes (2026-12-13):
   and Pi switches); their commands stay. Skills of Claude plugins, claude.ai and Pi packages, and
   real folders in `~/.claude/skills`, are not listed; `akit skills state` still shows them.
 - **Code review** (AF12) takes its roles (`review-*` skills) and the skills they link from
-  `.agents` instead of the brain's `layers/review`. Open: where the scenarios and `review.yaml`
-  go.
+  `.agents` instead of the brain's `layers/review`. Built 2026-12-14: a global role is a Manual
+  skill in `~/.agents/skills`, the scenarios and `review.yaml` sit in `~/.akit/local/review`
+  (the user's choice), Review → Roles and Scenarios only show them, and an agent changes them in
+  the file or with `akit review role|scenario|defaults …`. `~/.agents` got its own git (no remote,
+  `local/` ignored) the same day.
 - **The brain's layers and render** (the home's `core`, the one project `col-fe`), the Brain
   screen, Flows' rendering, layer evals and how `/akit` and `/akit-context` are installed are
   decided in the review of the other modules; until then they work as before. The shared
@@ -162,7 +166,8 @@ Accepted on 2026-12-13, with the [boundary](#boundary-akit-and-the-harness):
   (revised the same day).
 - **AF11. The Skills screen** lists the skills of `.agents` and switches Auto or Manual; skills.sh
   is a tab of it; the other actions leave the screen, their commands stay.
-- **AF12. Code review** takes its roles and the skills they link from `.agents`.
+- **AF12. Code review** takes its roles and the skills they link from `.agents` (built 2026-12-14;
+  scenarios and `review.yaml` in `~/.akit/local/review`; Roles and Scenarios only show).
 
 ## Parity table
 
@@ -363,9 +368,10 @@ its rows are added here in the same commit.
 | Review → Send Drafts… / Publish Now… | | `akit review post [--publish]` | built |
 | Review → Log…, Debug…, Why Missed? | | `akit review log\|debug\|why-missed` | built |
 | Review → a run → Delete… | `ReviewGather.removeWorktree`, `ReviewLinked.removeWorktrees`, `Trash.move`: three calls in the app (`Review/ReviewModel.swift:375-384`) | — | missing — step 4.10 (`ReviewRuns.delete`, `akit review delete RUN`) |
-| Roles / Scenarios → new, save, duplicate, reset, Write with AI… | `ReviewConfigEditor` | `akit review role\|scenario new\|save\|duplicate\|reset\|write` | built |
-| Roles / Scenarios → Delete… | `ReviewConfigEditor` (unverified) | — | missing — not in a step yet |
-| Roles / Scenarios → add the built-ins | (unverified; `Review/ReviewConfigView.swift:60, 88`) | — | missing — step 4.10 (`akit review add-builtins`) |
+| Roles / Scenarios → new, save, duplicate, reset, Write with AI… | `ReviewConfigEditor` | `akit review role\|scenario new\|save\|duplicate\|reset\|write` | UI removed (AF12), command kept |
+| Roles / Scenarios → Link Skill, Add Role, Add to Scenario, the role's order | `ReviewSkillLinks`, `ReviewScenarioRoles` | `akit review role\|scenario link\|unlink`, `akit review scenario add-role\|remove-role\|move-role` | UI removed (AF12), command kept |
+| Roles / Scenarios → Delete… | `ReviewConfigEditor.planDelete`, `applyDelete` | `akit review role\|scenario delete` | UI removed (AF12), command kept |
+| Roles / Scenarios → Add to Brain | `ReviewConfigEditor.addBuiltIns` | — | removed (AF12): `show` then `save` makes a built-in item global |
 | Review Settings… (defaults, a profile) | `ReviewConfigEditor` | `akit review defaults\|profile save --file` (whole file) | built — one key at a time is step 4.10 (`profile set SLUG key=value`, `defaults set key=value`) |
 | Review → drafts host → publishes directly (reset) | `ReviewWorkflow.setPublishesDirectly` (`AKitReview/ReviewWorkflow.swift:272`, `Review/ReviewModel.swift:370`) | — | missing — step 4.10 (`akit review drafts-host HOST --reset`) |
 

@@ -2,8 +2,8 @@ import AKitFoundation
 import Foundation
 import Yams
 
-/// Where review keeps its files. Work configuration and runs live only in
-/// `~/.akit/local/review/`, never in the brain (R1).
+/// Where review keeps its files: in `~/.akit/local/review/`, which stays on this Mac (R1), but
+/// the global roles, which are skills in `~/.agents/skills` (AF12).
 public struct ReviewPaths: Sendable {
     public let home: URL
 
@@ -20,64 +20,64 @@ public struct ReviewPaths: Sendable {
     /// `projects/<slug>/scenarios/<id>.yaml`.
     public func projectFolder(_ slug: String) -> URL { projects.appending(path: slug, directoryHint: .isDirectory) }
 
-    /// The brain layer with the generic roles, scenarios and defaults.
-    public static func brainLayer(brain: URL) -> URL { brain.appending(path: "layers/review", directoryHint: .isDirectory) }
+    /// The global roles: `review-<id>` skills in the shared skills folder, where the harnesses
+    /// read them too (agent-first.md, AF12).
+    public var roles: URL { home.appending(path: ".agents/skills", directoryHint: .isDirectory) }
+    /// The global scenarios, `scenarios/<id>.yaml`.
+    public var scenarios: URL { folder.appending(path: "scenarios", directoryHint: .isDirectory) }
+    /// The global defaults.
+    public var defaults: URL { folder.appending(path: "review.yaml") }
 }
 
-/// Everything review can be configured from, read from disk: the brain layer `review` (or the
-/// built-ins where it has nothing), the project profiles and their own roles and scenarios.
+/// Everything review can be configured from, read from disk: the global roles, scenarios and
+/// defaults (or the built-ins where there are none), the project profiles and their own roles and
+/// scenarios.
 public struct ReviewCatalog: Sendable {
-    /// Roles and scenarios of the brain (built-ins for ids the brain lacks).
+    /// The global roles and scenarios (built-ins for the ids without one).
     public var roles: [ReviewRole]
     public var scenarios: [ReviewScenario]
     /// The built-in `review.yaml`.
     public var builtInDefaults: ReviewSettingsPatch
-    /// The brain's `review.yaml`; empty when it has none.
-    public var brainDefaults: ReviewSettingsPatch
-    /// `pi:` of the brain's `review.yaml`: flags and steps for every run.
-    public var brainPi = ReviewPiExtras()
+    /// The global `review.yaml`; empty when there is none.
+    public var globalDefaults: ReviewSettingsPatch
+    /// `pi:` of the global `review.yaml`: flags and steps for every run.
+    public var globalPi = ReviewPiExtras()
     public var profiles: [ReviewProfile]
     /// Project roles and scenarios by profile slug.
     public var projectRoles: [String: [ReviewRole]]
     public var projectScenarios: [String: [ReviewScenario]]
     /// Files that couldn't be read, with why. They are left out, never guessed.
     public var problems: [String]
-    /// `removed:` of the brain's review.yaml: roles and scenarios the user deleted. A built-in one
+    /// `removed:` of the global review.yaml: roles and scenarios the user deleted. A built-in one
     /// stays hidden, and a scenario or profile that still names one skips it.
     public var removedRoles: Set<String> = []
     public var removedScenarios: Set<String> = []
-    /// The skills a role or a scenario can link (`skills:`): the brain's and the harnesses' own.
+    /// The skills a role or a scenario can link (`skills:`): those of `~/.agents/skills`.
     public var skills: [ReviewRoleWriter.Skill] = []
 
-    public static func load(home: URL, brain: URL?) -> ReviewCatalog {
+    public static func load(home: URL) -> ReviewCatalog {
+        let paths = ReviewPaths(home: home)
         var problems: [String] = []
         var removed = (roles: Set<String>(), scenarios: Set<String>())
-        if let brain, let text = try? String(contentsOf: ReviewPaths.brainLayer(brain: brain).appending(path: "review.yaml"), encoding: .utf8),
-           let block = (try? ReviewYAML.map(text))?["removed"] as? [String: Any] {
+        let defaultsText = try? String(contentsOf: paths.defaults, encoding: .utf8)
+        if let defaultsText, let block = (try? ReviewYAML.map(defaultsText))?["removed"] as? [String: Any] {
             removed = (Set(ReviewYAML.strings(block["roles"])), Set(ReviewYAML.strings(block["scenarios"])))
         }
         var roles = Dictionary(uniqueKeysWithValues: ReviewBuiltIns.roles.filter { !removed.roles.contains($0.id) }.map { ($0.id, $0) })
         var scenarios = Dictionary(uniqueKeysWithValues: ReviewBuiltIns.scenarios.filter { !removed.scenarios.contains($0.id) }.map { ($0.id, $0) })
         let builtInDefaults = (try? ReviewSettingsPatch.parse(ReviewYAML.map(ReviewBuiltIns.defaultsYAML), where: "built-in")) ?? ReviewSettingsPatch()
-        var brainDefaults = ReviewSettingsPatch()
-        var brainPi = ReviewPiExtras()
-        if let brain {
-            let layer = ReviewPaths.brainLayer(brain: brain)
-            for role in readRoles(in: layer.appending(path: "skills"), source: .brain, problems: &problems) { roles[role.id] = role }
-            for scenario in readScenarios(in: layer.appending(path: "scenarios"), source: .brain, problems: &problems) {
-                scenarios[scenario.id] = scenario
-            }
-            let file = layer.appending(path: "review.yaml")
-            if let text = try? String(contentsOf: file, encoding: .utf8) {
-                do {
-                    brainDefaults = try ReviewSettingsPatch.parse(ReviewYAML.map(text), where: file.path)
-                    brainPi = try ReviewPiExtras.parse(ReviewYAML.map(text)["pi"], where: file.path)
-                } catch {
-                    problems.append(error.localizedDescription)
-                }
+        var globalDefaults = ReviewSettingsPatch()
+        var globalPi = ReviewPiExtras()
+        for role in readRoles(in: paths.roles, source: .global, problems: &problems) { roles[role.id] = role }
+        for scenario in readScenarios(in: paths.scenarios, source: .global, problems: &problems) { scenarios[scenario.id] = scenario }
+        if let defaultsText {
+            do {
+                globalDefaults = try ReviewSettingsPatch.parse(ReviewYAML.map(defaultsText), where: paths.defaults.path)
+                globalPi = try ReviewPiExtras.parse(ReviewYAML.map(defaultsText)["pi"], where: paths.defaults.path)
+            } catch {
+                problems.append(error.localizedDescription)
             }
         }
-        let paths = ReviewPaths(home: home)
         var profiles: [ReviewProfile] = []
         var projectRoles: [String: [ReviewRole]] = [:]
         var projectScenarios: [String: [ReviewScenario]] = [:]
@@ -99,13 +99,13 @@ public struct ReviewCatalog: Sendable {
         }
         var catalog = ReviewCatalog(roles: ReviewCatalog.ordered(Array(roles.values), ReviewBuiltIns.roleIDs),
                                     scenarios: ReviewCatalog.ordered(Array(scenarios.values), ReviewBuiltIns.scenarioIDs),
-                                    builtInDefaults: builtInDefaults, brainDefaults: brainDefaults,
+                                    builtInDefaults: builtInDefaults, globalDefaults: globalDefaults,
                                     profiles: profiles.sorted { $0.slug < $1.slug }, projectRoles: projectRoles,
                                     projectScenarios: projectScenarios, problems: problems)
-        catalog.brainPi = brainPi
+        catalog.globalPi = globalPi
         catalog.removedRoles = removed.roles
         catalog.removedScenarios = removed.scenarios
-        catalog.skills = ReviewRoleWriter.skills(brain: brain, home: home).filter { $0.file != nil }
+        catalog.skills = ReviewRoleWriter.skills(home: home).filter { $0.file != nil }
         return catalog
     }
 
@@ -116,7 +116,7 @@ public struct ReviewCatalog: Sendable {
         return profiles.first { $0.matches(mr) }
     }
 
-    /// Roles as a project sees them: the brain's, with the project's own copies and roles on top.
+    /// Roles as a project sees them: the global ones, with the project's own copies and roles on top.
     public func roles(for profile: ReviewProfile?) -> [ReviewRole] {
         var byID = Dictionary(uniqueKeysWithValues: roles.map { ($0.id, $0) })
         for role in profile.flatMap({ projectRoles[$0.slug] }) ?? [] { byID[role.id] = role }
@@ -129,10 +129,13 @@ public struct ReviewCatalog: Sendable {
         return ReviewCatalog.ordered(Array(byID.values), scenarios.map(\.id))
     }
 
+    /// The `review-*` skills of a folder. The global one holds the user's other skills too: there
+    /// only a skill with an `akit-review:` block is a role (one from skills.sh may be named so).
     static func readRoles(in folder: URL, source: ReviewSource, problems: inout [String]) -> [ReviewRole] {
-        FileWalk.children(of: folder).compactMap { skill in
+        FileWalk.children(of: folder).filter { $0.lastPathComponent.hasPrefix("review-") }.compactMap { skill in
             let file = skill.appending(path: "SKILL.md")
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+            if source == .global, !text.contains("\nakit-review:") { return nil }
             do {
                 let role = try ReviewRole.parse(text, source: source, file: file)
                 guard role.skillName == skill.lastPathComponent else {

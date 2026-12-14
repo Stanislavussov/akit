@@ -84,7 +84,7 @@ final class ReviewModel {
     // MARK: - Running
 
     /// Gather, then the passes, in the background of the app.
-    func start(mr: MergeRequestRef, project: String?, choices: ReviewRunChoices, brain: URL) {
+    func start(mr: MergeRequestRef, project: String?, choices: ReviewRunChoices) {
         guard task == nil else { return }
         alerts = []
         activity = Activity(title: "Reviewing \(mr.label)")
@@ -95,7 +95,7 @@ final class ReviewModel {
             await Cancellation.$scope.withValue(scope) {
             do {
                 let options = ReviewPasses.Options(progress: { line in Task { @MainActor in self?.log(line) } })
-                let result = try await ReviewRuns.start(mr: mr, project: project, choices: choices, env: env, brain: brain, options: options)
+                let result = try await ReviewRuns.start(mr: mr, project: project, choices: choices, env: env, options: options)
                 self?.activity?.runID = result.spec.id
                 self?.reload(select: result.spec.id)
                 try await self?.passes(ReviewPaths(home: env.homeDirectory).run(result.spec.id))
@@ -109,7 +109,7 @@ final class ReviewModel {
 
     /// A local workspace: the range is made first (a snapshot of the uncommitted changes when
     /// the mode takes them), then Gather and the passes, as for a merge request.
-    func startLocal(_ inspection: ReviewLocal.Inspection, mode: ReviewLocalTarget.Mode, project: String?, choices: ReviewRunChoices, brain: URL) {
+    func startLocal(_ inspection: ReviewLocal.Inspection, mode: ReviewLocalTarget.Mode, project: String?, choices: ReviewRunChoices) {
         guard task == nil else { return }
         alerts = []
         activity = Activity(title: "Reviewing \(inspection.repository) (local)")
@@ -121,7 +121,7 @@ final class ReviewModel {
             do {
                 let target = try await ReviewLocal.target(inspection, mode: mode, env: env)
                 let options = ReviewPasses.Options(progress: { line in Task { @MainActor in self?.log(line) } })
-                let result = try await ReviewRuns.startLocal(target, project: project, choices: choices, env: env, brain: brain, options: options)
+                let result = try await ReviewRuns.startLocal(target, project: project, choices: choices, env: env, options: options)
                 self?.activity?.runID = result.spec.id
                 self?.reload(select: result.spec.id)
                 try await self?.passes(ReviewPaths(home: env.homeDirectory).run(result.spec.id))
@@ -383,7 +383,7 @@ final class ReviewModel {
         }
     }
 
-    func catalog(brain: URL) -> ReviewCatalog { ReviewCatalog.load(home: home, brain: brain) }
+    func catalog() -> ReviewCatalog { ReviewCatalog.load(home: home) }
 
     private func attempt(_ body: () throws -> Void) {
         do {

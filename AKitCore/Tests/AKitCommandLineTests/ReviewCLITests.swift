@@ -20,7 +20,7 @@ extension AKitCLITests {
         review: { max_inline: 4 }
 
         """)
-        let shown = await review(["config", "show", "--project", "app", "--scenario", "bugfix", "--brain", home.appending(path: "none").path])
+        let shown = await review(["config", "show", "--project", "app", "--scenario", "bugfix"])
         #expect(shown.code == 0, "\(shown)")
         #expect(shown.out.contains("scenario: bugfix  [run]"))
         #expect(shown.out.contains("max_inline: 4  [project]"))
@@ -77,13 +77,12 @@ extension AKitCLITests {
         review: { models: { verifier: fake/strong }, thinking: { verifier: high } }
 
         """)
-        let none = home.appending(path: "none").path
-        let shown = await review(["config", "show", "--project", "app", "--brain", none, "--verifier-thinking", "low"])
+        let shown = await review(["config", "show", "--project", "app", "--verifier-thinking", "low"])
         #expect(shown.code == 0, "\(shown)")
         // The passes think `high` by default (R68); the verifier's line takes the run's level.
         let verifier = shown.out.split(separator: "\n").first { $0.contains("fake/strong") } ?? ""
         #expect(verifier.contains("low") && !verifier.contains("thinking high"), "\(shown.out)")
-        #expect(await review(["config", "show", "--project", "app", "--brain", none, "--verifier-thinking", "huge"]).err
+        #expect(await review(["config", "show", "--project", "app", "--verifier-thinking", "huge"]).err
             .contains("--verifier-thinking is one of off, minimal"))
         #expect(await review(["--help"]).out.contains("--verifier-thinking L"))
     }
@@ -96,8 +95,7 @@ extension AKitCLITests {
 
         """)
         try write("notes.md", "CSV is decided.\n")
-        let none = home.appending(path: "none").path
-        let shown = await review(["config", "show", "--project", "app", "--brain", none, "--note", "Focus on retries.", "--note-file", "notes.md",
+        let shown = await review(["config", "show", "--project", "app", "--note", "Focus on retries.", "--note-file", "notes.md",
                                   "--link", "https://www.figma.com/design/AbC/Checkout", "--extra-server", "figma,playwright"])
         #expect(shown.code == 0, "\(shown)")
         #expect(shown.out.contains("context server (read only): confluence  [project]"))
@@ -105,11 +103,11 @@ extension AKitCLITests {
         #expect(shown.out.contains("context server (read only): playwright  [run]  ! a browser, file or web fetch server"))
         #expect(shown.out.contains("Links [run]:\n  https://www.figma.com/design/AbC/Checkout"))
         #expect(shown.out.contains("Notes [run]: 34 characters"), "both notes, joined: \(shown.out)")
-        let base = await review(["config", "show", "--project", "app", "--brain", none, "--extra-server", "gitlab-corp"])
+        let base = await review(["config", "show", "--project", "app", "--extra-server", "gitlab-corp"])
         #expect(base.out.contains("! extra server gitlab-corp is one of the run's own servers"), "\(base.out)")
-        let http = await review(["config", "show", "--project", "app", "--brain", none, "--link", "http://intranet/spec"])
+        let http = await review(["config", "show", "--project", "app", "--link", "http://intranet/spec"])
         #expect(http.code != 0 && http.err.contains("not an https link"))
-        #expect(await review(["config", "show", "--brain", none, "--note-file", "missing.md"]).err.contains("Can't read the notes file"))
+        #expect(await review(["config", "show", "--note-file", "missing.md"]).err.contains("Can't read the notes file"))
         #expect(await review(["--help"]).out.contains("--link URL"))
     }
 
@@ -120,11 +118,10 @@ extension AKitCLITests {
         review: { impact: off }
 
         """)
-        let none = home.appending(path: "none").path
-        #expect(await review(["config", "show", "--project", "app", "--brain", none]).out.contains("impact: off  [project]"))
-        let shown = await review(["config", "show", "--project", "app", "--brain", none, "--impact", "always"])
+        #expect(await review(["config", "show", "--project", "app"]).out.contains("impact: off  [project]"))
+        let shown = await review(["config", "show", "--project", "app", "--impact", "always"])
         #expect(shown.code == 0 && shown.out.contains("impact: always  [run]"), "\(shown)")
-        #expect(await review(["config", "show", "--brain", none, "--impact", "maybe"]).err.contains("--impact takes auto, off or always"))
+        #expect(await review(["config", "show", "--impact", "maybe"]).err.contains("--impact takes auto, off or always"))
         #expect(await review(["--help"]).out.contains("--impact auto|off|always"))
     }
 
@@ -135,12 +132,11 @@ extension AKitCLITests {
         knowledge_base: work
 
         """)
-        let none = home.appending(path: "none").path
-        let profile = await review(["config", "show", "--project", "app", "--brain", none])
+        let profile = await review(["config", "show", "--project", "app"])
         #expect(profile.out.contains("knowledge_base: work  [project]") && profile.out.contains("knowledge_budget: 8000  [built-in]"), "\(profile)")
-        let run = await review(["config", "show", "--project", "app", "--brain", none, "--knowledge-base", "~/kb", "--knowledge-budget", "4000"])
+        let run = await review(["config", "show", "--project", "app", "--knowledge-base", "~/kb", "--knowledge-budget", "4000"])
         #expect(run.out.contains("knowledge_base: ~/kb  [run]") && run.out.contains("knowledge_budget: 4000  [run]"), "\(run)")
-        let zero = await review(["config", "show", "--project", "app", "--brain", none, "--knowledge-budget", "0"])
+        let zero = await review(["config", "show", "--project", "app", "--knowledge-budget", "0"])
         #expect(zero.code != 0 && zero.err.contains("--knowledge-budget needs a whole number above 0"))
         #expect(await review(["--help"]).out.contains("--knowledge-budget N"))
     }
@@ -210,11 +206,10 @@ extension AKitCLITests {
         review: { summary_language: de }
 
         """)
-        let none = home.appending(path: "none").path
-        #expect(await review(["config", "show", "--project", "app", "--brain", none]).out.contains("summary_language: de (German)  [project]"))
-        let shown = await review(["config", "show", "--project", "app", "--brain", none, "--summary-language", "RU"])
+        #expect(await review(["config", "show", "--project", "app"]).out.contains("summary_language: de (German)  [project]"))
+        let shown = await review(["config", "show", "--project", "app", "--summary-language", "RU"])
         #expect(shown.code == 0 && shown.out.contains("summary_language: ru (Russian)  [run]"), "\(shown)")
-        #expect(await review(["config", "show", "--brain", none, "--summary-language", "xx"]).err.contains("--summary-language is one of en, ru"))
+        #expect(await review(["config", "show", "--summary-language", "xx"]).err.contains("--summary-language is one of en, ru"))
         #expect(await review(["--help"]).out.contains("--summary-language CODE"))
     }
 

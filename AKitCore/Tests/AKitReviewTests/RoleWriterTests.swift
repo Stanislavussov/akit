@@ -25,7 +25,7 @@ extension ReviewProcessTests {
                 "usage": ["input": 1500, "output": 400, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 1900, "cost": ["total": 0.01]],
             ] as [String: Any]]
             home.write("fake/answer.jsonl", String(decoding: try JSONSerialization.data(withJSONObject: message), as: UTF8.self) + "\n")
-            home.write("review/layers/review/review.yaml", "models: { passes: fake/m1 }\n")
+            home.write(".akit/local/review/review.yaml", "models: { passes: fake/m1 }\n")
             return home
         }
 
@@ -50,13 +50,15 @@ extension ReviewProcessTests {
 
         @Test func piWritesTheRoleWithThePickedSkillAndNoTools() async throws {
             let home = try home(answer: Self.draft)
-            home.write(".claude/skills/house-style/SKILL.md", "---\nname: house-style\ndescription: Our rules\n---\nUSE-HOUSE-STYLE\n")
-            let brain = home.url.appending(path: "review")
-            let skills = ReviewRoleWriter.skills(brain: brain, home: home.url)
-            #expect(skills.first == .builtIn && skills.contains { $0.name == "house-style" && $0.place == "Claude Code" })
-            let skill = try ReviewRoleWriter.skill(named: "house-style", brain: brain, home: home.url, cwd: home.url)
-            let request = ReviewRoleWriter.Request(id: "i18n", description: "Strings must come from the translation files.", skill: skill, level: .brain)
-            let result = try await ReviewRoleWriter.write(request, brain: brain, env: home.env)
+            home.write(".agents/skills/house-style/SKILL.md", "---\nname: house-style\ndescription: Our rules\n---\nUSE-HOUSE-STYLE\n")
+            // Only ~/.agents/skills: a skill only Claude Code sees can't write a role.
+            home.write(".claude/skills/claude-only/SKILL.md", "---\nname: claude-only\ndescription: Claude's\n---\nX\n")
+            let skills = ReviewRoleWriter.skills(home: home.url)
+            #expect(skills.first == .builtIn && skills.contains { $0.name == "house-style" && $0.place == "agents" })
+            #expect(!skills.contains { $0.name == "claude-only" })
+            let skill = try ReviewRoleWriter.skill(named: "house-style", home: home.url, cwd: home.url)
+            let request = ReviewRoleWriter.Request(id: "i18n", description: "Strings must come from the translation files.", skill: skill, level: .global)
+            let result = try await ReviewRoleWriter.write(request, env: home.env)
             #expect(result.save.new.hasPrefix("---\nname: review-i18n\n") && !result.save.new.contains("Here it is"))
             #expect(result.save.old == nil && result.save.diff.contains("+ name: review-i18n") && result.model == "fake/m1")
             let args = try String(contentsOf: home.url.appending(path: "fake/args.txt"), encoding: .utf8)
@@ -77,13 +79,12 @@ extension ReviewProcessTests {
             home.write(".akit/local/review/projects/shop.yaml", "gitlab: { host: https://gitlab.test, project_path: team/shop }\nreview: { models: { passes: fake/m2 }, thinking: { passes: high } }\n")
             let token = "ghp_" + String(repeating: "a1B2", count: 9)
             let skill = home.write("skills/mine/SKILL.md", "---\nname: mine\n---\nToken \(token)\n")
-            let brain = home.url.appending(path: "review")
             #expect(throws: ReviewRoleWriter.Failure.self) {
-                try ReviewRoleWriter.skill(named: home.url.appending(path: ".pi/agent/auth.json").path, brain: brain, home: home.url, cwd: home.url)
+                try ReviewRoleWriter.skill(named: home.url.appending(path: ".pi/agent/auth.json").path, home: home.url, cwd: home.url)
             }
-            let picked = try ReviewRoleWriter.skill(named: skill.deletingLastPathComponent().path, brain: brain, home: home.url, cwd: home.url)
+            let picked = try ReviewRoleWriter.skill(named: skill.deletingLastPathComponent().path, home: home.url, cwd: home.url)
             let request = ReviewRoleWriter.Request(id: "text", description: "Copy", skill: picked, level: .project("shop"))
-            let result = try await ReviewRoleWriter.write(request, brain: brain, env: home.env)
+            let result = try await ReviewRoleWriter.write(request, env: home.env)
             #expect(result.model == "fake/m2" && result.save.level == .project("shop"))
             let args = try String(contentsOf: home.url.appending(path: "fake/args.txt"), encoding: .utf8)
             #expect(args.contains("fake/m2") && args.contains("high"), "\(args)")
@@ -93,9 +94,9 @@ extension ReviewProcessTests {
 
         @Test func aDraftThatIsNoRoleIsRefusedWithTheDraft() async throws {
             let home = try home(answer: "---\nname: review-other\n---\nchecks\n")
-            let request = ReviewRoleWriter.Request(id: "i18n", description: "Translations", level: .brain)
+            let request = ReviewRoleWriter.Request(id: "i18n", description: "Translations", level: .global)
             await #expect {
-                try await ReviewRoleWriter.write(request, brain: home.url.appending(path: "review"), env: home.env)
+                try await ReviewRoleWriter.write(request, env: home.env)
             } throws: { error in
                 guard let failure = error as? ReviewRoleWriter.Failure else { return false }
                 return failure.message.contains("isn't a valid role") && failure.draft?.contains("review-other") == true
@@ -103,7 +104,7 @@ extension ReviewProcessTests {
             let prompt = try String(contentsOf: try #require(FileWalk.children(of: ReviewPaths(home: home.url).folder.appending(path: "role-writer")).first)
                 .appending(path: "prompt.md"), encoding: .utf8)
             #expect(prompt.contains("name: review-role-writer"), "the built-in skill by default")
-            #expect(throws: ReviewRoleWriter.Failure.self) { try ReviewRoleWriter.skill(named: "nope", brain: nil, home: home.url, cwd: home.url) }
+            #expect(throws: ReviewRoleWriter.Failure.self) { try ReviewRoleWriter.skill(named: "nope", home: home.url, cwd: home.url) }
         }
 
         @Test func theAnswerIsCutToTheSkillFile() {
@@ -115,7 +116,7 @@ extension ReviewProcessTests {
             #expect(ReviewRoleWriter.role(from: "```markdown\n---\nname: review-x\n---\nE.g.\n```swift\nlet a = 1\n```\nend\n```\nBye")
                     == "---\nname: review-x\n---\nE.g.\n```swift\nlet a = 1\n```\nend\n")
             #expect((try? ReviewRole.parse(ReviewRoleWriter.builtInSkill.replacingOccurrences(of: "review-role-writer", with: "review-x"),
-                                           source: .brain)) != nil, "the built-in skill has a valid frontmatter")
+                                           source: .global)) != nil, "the built-in skill has a valid frontmatter")
         }
     }
 }

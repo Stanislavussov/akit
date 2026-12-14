@@ -1,17 +1,17 @@
-import AKitBrain
 import AKitFoundation
 import AKitReview
 import Foundation
 
-/// `akit review roles|scenarios|role|scenario|defaults|profile`: what Review → Roles and
-/// Scenarios does in the app, for the terminal and for agents (`docs/design/review.md`, R9–R10,
-/// R17). Every save shows its diff first; `--yes` writes it (a brain save is committed).
+/// `akit review roles|scenarios|role|scenario|defaults|profile`: review's configuration, for the
+/// terminal and for agents; Review → Roles and Scenarios in the app only shows it
+/// (`docs/design/review.md`, R9–R10; agent-first.md, AF12). Every save shows its diff first;
+/// `--yes` writes it.
 extension AKitCLI {
     static let reviewConfigUsage = """
-    Roles, scenarios and configuration (as Review → Roles and Scenarios in the app):
+    Roles, scenarios and configuration (Review → Roles and Scenarios in the app shows them):
       akit review roles [--project P] [--json]
       akit review scenarios [--project P] [--json]
-                                        Every role or scenario with its source (built-in, brain,
+                                        Every role or scenario with its source (built-in, global,
                                         project); --project lists what that project sees
       akit review role show ID [--project P]
       akit review role new ID [--project P] [--file PATH|-] [--yes]
@@ -23,11 +23,12 @@ extension AKitCLI {
       akit review role skills [--json]
       akit review role link|unlink ID SKILL… [--project P] [--yes]
       akit review role delete ID [--project P] [--yes]
-                                        new: a role from the template (or from --file; - reads
-                                        stdin) as skills/review-ID/SKILL.md. save: replace its text.
-                                        Without --project it goes to the brain layer review
-                                        (committed); with it, to the project's own copy on this
-                                        Mac. duplicate: the brain's text as the project's copy.
+                                        new: a role from the template (Manual, so harnesses don't
+                                        list it) or --file (- reads stdin). save: replace its text.
+                                        Without --project it is global: ~/.agents/skills/
+                                        review-ID/SKILL.md; with it, the project's own copy in
+                                        ~/.akit/local/review. duplicate: the global text as the
+                                        project's copy.
                                         reset: the project's copy goes to the Trash. Each prints
                                         the diff; --yes does it. write: Pi drafts the role from
                                         your words with a writing skill (default: AKit's own
@@ -40,13 +41,14 @@ extension AKitCLI {
                                         the Trash with every project's own copy, and its id to
                                         removed: in review.yaml (a built-in one stays hidden;
                                         scenarios naming it skip it). With --project only that
-                                        project's own role (one the brain lacks) goes
+                                        project's own role (one that isn't global) goes
       akit review scenario show|new|save|duplicate|reset|write|skills|link|unlink ID …
       akit review scenario delete ID [--keep-roles] [--project P] [--yes]
       akit review scenario add-role ID ROLE [--optional] [--project P] [--yes]
       akit review scenario remove-role ID ROLE [--project P] [--yes]
       akit review scenario move-role ID ROLE --up|--down [--project P] [--yes]
-                                        The same for a scenario (scenarios/ID.yaml). write: Pi
+                                        The same for a scenario (~/.akit/local/review/scenarios/
+                                        ID.yaml). write: Pi
                                         drafts it from the problem you describe (default skill
                                         review-scenario-writer), with only existing roles and
                                         linkable skills. delete also moves the roles only this
@@ -57,7 +59,7 @@ extension AKitCLI {
                                         remove-role takes it out; move-role runs it one place
                                         earlier or later. Roles run in the listed order
       akit review defaults show | save --file PATH|- [--yes]
-                                        The brain's review.yaml: models, thresholds, caps
+                                        ~/.akit/local/review/review.yaml: models, thresholds, caps
       akit review profile show SLUG | new SLUG [--file PATH|-] [--yes] | save SLUG --file PATH|- [--yes]
                                         A project profile (~/.akit/local/review/projects/SLUG.yaml)
     """
@@ -110,7 +112,7 @@ extension AKitCLI {
 
     /// `role|scenario|defaults|profile ACTION …`.
     static func reviewConfig(_ kind: ReviewConfigEditor.Kind, args: inout Arguments, project: String?, file: String?, yes: Bool,
-                             brain: URL, env: HarnessEnvironment, cwd: URL, out: (String) -> Void, err: (String) -> Void,
+                             env: HarnessEnvironment, cwd: URL, out: (String) -> Void, err: (String) -> Void,
                              input: () -> Data, trash: (URL) throws -> URL?) async throws -> Int32 {
         let home = env.homeDirectory
         let name = kind.rawValue
@@ -132,7 +134,7 @@ extension AKitCLI {
                 throw Failure(message: "akit review role|scenario skills lists the skills that can write or be linked.")
             }
             try args.finish()
-            let skills = ReviewRoleWriter.skills(brain: brain, home: home, for: kind)
+            let skills = ReviewRoleWriter.skills(home: home, for: kind)
             if json {
                 let rows = skills.map { ["name": $0.name, "description": $0.description, "place": $0.place, "file": $0.file?.path ?? ""] }
                 let encoder = JSONEncoder()
@@ -176,8 +178,8 @@ extension AKitCLI {
         if let project, !ReviewYAML.isID(project) { throw Failure(message: "\(project) is not a project profile id.") }
         if kind == .profile, project != nil { throw Failure(message: "A profile is named by its slug, without --project.") }
         if kind == .defaults, project != nil { throw Failure(message: "A project's defaults live in its profile's review: block (akit review profile save).") }
-        let level: ReviewConfigEditor.Level = kind == .profile ? .project(id) : project.map { .project($0) } ?? .brain
-        let catalog = ReviewCatalog.load(home: home, brain: brain)
+        let level: ReviewConfigEditor.Level = kind == .profile ? .project(id) : project.map { .project($0) } ?? .global
+        let catalog = ReviewCatalog.load(home: home)
         for problem in catalog.problems { err("akit: \(problem)") }
         if kind != .profile, project != nil { _ = try reviewProfile(project, catalog: catalog) }
 
@@ -193,7 +195,7 @@ extension AKitCLI {
             return text
         }
 
-        func finishSave(_ save: ReviewConfigEditor.Save) async throws -> Int32 {
+        func finishSave(_ save: ReviewConfigEditor.Save) throws -> Int32 {
             out("\(save.old == nil ? "New" : "Change to") \(name) \(save.id.isEmpty ? "review.yaml" : save.id) in \(save.level.title): \(save.file.path)")
             if save.diff.isEmpty {
                 out("No change.")
@@ -201,27 +203,20 @@ extension AKitCLI {
             }
             for line in save.diff { out(line) }
             for note in save.notes { err("akit: \(note)") }
-            if !save.workWords.isEmpty {
-                err("akit: this is a work Mac, and the text names \(save.workWords.joined(separator: ", ")) from your work profiles. "
-                    + "The brain may go to your personal GitHub: keep work names in a project copy (--project P) instead.")
-            }
             if save.old == nil, kind == .profile, file == nil {
                 out("Fill in gitlab: and checkout: (and tracker:, mcp: if needed) before a review uses it: "
                     + "akit review profile save \(id) --file PATH.")
             }
             guard yes else {
-                out("Nothing written. Run again with --yes to save" + (save.level == .brain ? " (committed in the brain)." : "."))
+                out("Nothing written. Run again with --yes to save.")
                 return 0
             }
-            if save.level == .brain, let problem = await BrainGit.commitProblem(brain: brain, env: env) {
-                throw Failure(message: problem)
-            }
             do {
-                try await ReviewConfigEditor.apply(save, brain: brain, env: env)
+                try ReviewConfigEditor.apply(save)
             } catch {
                 throw Failure(message: error.localizedDescription)
             }
-            out("Saved" + (save.level == .brain ? " and committed in the brain." : "."))
+            out("Saved.")
             return 0
         }
 
@@ -229,12 +224,12 @@ extension AKitCLI {
             switch action {
             case "show":
                 if file != nil || yes { throw Failure(message: "show takes no --file or --yes.") }
-                let url = ReviewConfigEditor.file(kind, id: id, level: level, home: home, brain: brain)
+                let url = ReviewConfigEditor.file(kind, id: id, level: level, home: home)
                 if let text = try? String(contentsOf: url, encoding: .utf8) {
                     out(text)
                     return 0
                 }
-                // What the level sees: a project falls back to the brain, the brain to the built-ins.
+                // What the level sees: a project falls back to the global level, that to the built-ins.
                 let profile = try kind == .profile ? nil : reviewProfile(project, catalog: catalog)
                 let text: String? = switch kind {
                 case .role: catalog.roles(for: profile).first { $0.id == id }?.text
@@ -250,7 +245,7 @@ extension AKitCLI {
                 return 0
             case "new":
                 guard kind != .defaults else { throw Failure(message: "The defaults already exist: akit review defaults show, then save --file.") }
-                let url = ReviewConfigEditor.file(kind, id: id, level: level, home: home, brain: brain)
+                let url = ReviewConfigEditor.file(kind, id: id, level: level, home: home)
                 if FileManager.default.fileExists(atPath: url.path) {
                     throw Failure(message: "\(level.title) already has \(name) \(id): change it with akit review \(name) save \(id) --file PATH.")
                 }
@@ -260,13 +255,13 @@ extension AKitCLI {
                 default: ReviewTemplates.profile.replacingOccurrences(of: "project: my-service\n", with: "project: \(id)\n")
                 }
                 let text = try readText() ?? template
-                // A new brain item over a built-in one replaces it in every project.
+                // A new global item over a built-in one replaces it in every project.
                 let builtIn = kind == .role ? ReviewBuiltIns.roles.contains { $0.id == id } : kind == .scenario && ReviewBuiltIns.scenarios.contains { $0.id == id }
-                if builtIn, level == .brain {
+                if builtIn, level == .global {
                     out("Note: \(name) \(id) is built into AKit; this text replaces it in every project. To change it instead, "
                         + "akit review \(name) show \(id), edit that text, then akit review \(name) save \(id) --file PATH.")
                 }
-                return try await finishSave(try ReviewConfigEditor.plan(kind, id: id, text: text, level: level, home: home, brain: brain))
+                return try finishSave(try ReviewConfigEditor.plan(kind, id: id, text: text, level: level, home: home))
             case "write":
                 guard kind == .role || kind == .scenario else {
                     throw Failure(message: "Only a role or a scenario can be written with AI: akit review \(name) write ID --describe TEXT.")
@@ -288,7 +283,7 @@ extension AKitCLI {
                 }
                 let skill: ReviewRoleWriter.Skill
                 do {
-                    skill = try skillName.map { try ReviewRoleWriter.skill(named: $0, brain: brain, home: home, cwd: cwd, for: kind) } ?? .builtIn(for: kind)
+                    skill = try skillName.map { try ReviewRoleWriter.skill(named: $0, home: home, cwd: cwd, for: kind) } ?? .builtIn(for: kind)
                 } catch let failure as ReviewRoleWriter.Failure {
                     throw Failure(message: failure.message)
                 }
@@ -299,7 +294,7 @@ extension AKitCLI {
                 let lines = LineBox()
                 let result: ReviewRoleWriter.Result
                 do {
-                    result = try await ReviewRoleWriter.write(request, brain: brain, env: env, progress: { lines.add($0) })
+                    result = try await ReviewRoleWriter.write(request, env: env, progress: { lines.add($0) })
                 } catch let failure as ReviewRoleWriter.Failure {
                     lines.drain(out)
                     if let draft = failure.draft { out(draft) }
@@ -310,33 +305,33 @@ extension AKitCLI {
                 }
                 lines.drain(out)
                 out(String(format: "Pi wrote it with %@ (%@, ≈ %.1f credits).", skill.name, result.model.isEmpty ? "Pi's default model" : result.model, result.credits))
-                return try await finishSave(result.save)
+                return try finishSave(result.save)
             case "save":
                 guard let text = try readText() else { throw Failure(message: "Give the new text: --file PATH, or --file - for stdin.") }
-                return try await finishSave(try ReviewConfigEditor.plan(kind, id: id, text: text, level: level, home: home, brain: brain))
+                return try finishSave(try ReviewConfigEditor.plan(kind, id: id, text: text, level: level, home: home))
             case "duplicate":
                 guard let project, kind == .role || kind == .scenario else {
-                    throw Failure(message: "akit review \(name) duplicate ID --project P: the brain's \(name) as the project's own copy.")
+                    throw Failure(message: "akit review \(name) duplicate ID --project P: the global \(name) as the project's own copy.")
                 }
-                if file != nil { throw Failure(message: "duplicate copies the brain's text; use new or save for your own.") }
-                if FileManager.default.fileExists(atPath: ReviewConfigEditor.file(kind, id: id, level: level, home: home, brain: brain).path) {
+                if file != nil { throw Failure(message: "duplicate copies the global text; use new or save for your own.") }
+                if FileManager.default.fileExists(atPath: ReviewConfigEditor.file(kind, id: id, level: level, home: home).path) {
                     throw Failure(message: "\(project) already has its own \(name) \(id).")
                 }
-                return try await finishSave(try ReviewConfigEditor.duplicate(kind, id: id, toProject: project, catalog: catalog, home: home, brain: brain))
+                return try finishSave(try ReviewConfigEditor.duplicate(kind, id: id, toProject: project, catalog: catalog, home: home))
             case "reset":
                 guard let project, kind == .role || kind == .scenario else {
                     throw Failure(message: "akit review \(name) reset ID --project P: the project's own copy goes to the Trash.")
                 }
-                let url = ReviewConfigEditor.file(kind, id: id, level: level, home: home, brain: brain)
+                let url = ReviewConfigEditor.file(kind, id: id, level: level, home: home)
                 guard FileManager.default.fileExists(atPath: url.path) else { throw Failure(message: "\(project) has no own \(name) \(id).") }
                 let target = kind == .role ? url.deletingLastPathComponent() : url
-                let inBrain = kind == .role ? catalog.roles.contains { $0.id == id } : catalog.scenarios.contains { $0.id == id }
-                let after = inBrain ? "the brain's \(name) \(id) applies again" : "\(project) has no \(name) \(id) any more"
+                let isGlobal = kind == .role ? catalog.roles.contains { $0.id == id } : catalog.scenarios.contains { $0.id == id }
+                let after = isGlobal ? "the global \(name) \(id) applies again" : "\(project) has no \(name) \(id) any more"
                 guard yes else {
                     out("Would move \(target.path) to the Trash; \(after). Run again with --yes to do it.")
                     return 0
                 }
-                try ReviewConfigEditor.resetToBrain(kind, id: id, project: project, home: home, brain: brain, trash: trash)
+                try ReviewConfigEditor.resetToGlobal(kind, id: id, project: project, home: home, trash: trash)
                 out("Moved \(target.path) to the Trash; \(after).")
                 return 0
             case "link", "unlink":
@@ -369,7 +364,7 @@ extension AKitCLI {
                 } catch let failure as ReviewSkillLinks.Failure {
                     throw Failure(message: failure.message)
                 }
-                return try await finishSave(try ReviewConfigEditor.plan(kind, id: id, text: edited, level: level, home: home, brain: brain))
+                return try finishSave(try ReviewConfigEditor.plan(kind, id: id, text: edited, level: level, home: home))
             case "add-role", "remove-role", "move-role":
                 guard let role = roleName else { throw Failure(message: "Which role?") }
                 if file != nil { throw Failure(message: "\(action) changes the text itself; use save --file for your own.") }
@@ -388,12 +383,12 @@ extension AKitCLI {
                 } catch let failure as ReviewScenarioRoles.Failure {
                     throw Failure(message: failure.message)
                 }
-                return try await finishSave(try ReviewConfigEditor.plan(.scenario, id: id, text: edited, level: level, home: home, brain: brain))
+                return try finishSave(try ReviewConfigEditor.plan(.scenario, id: id, text: edited, level: level, home: home))
             case "delete":
                 guard kind == .role || kind == .scenario else { throw Failure(message: "Only a role or a scenario can be deleted.") }
                 if file != nil { throw Failure(message: "delete takes no --file.") }
                 let removal = try ReviewConfigEditor.planDelete(kind, id: id, level: level, withRoles: !keepRoles, catalog: catalog,
-                                                                home: home, brain: brain)
+                                                                home: home)
                 out("Delete \(name) \(id) in \(level.title):")
                 for line in ReviewConfigEditor.describe(removal) { out("  " + line) }
                 for edit in removal.edits {
@@ -401,11 +396,11 @@ extension AKitCLI {
                     for line in edit.diff { out(line) }
                 }
                 guard yes else {
-                    out("Nothing changed. Run again with --yes to do it" + (level == .brain ? " (committed in the brain)." : "."))
+                    out("Nothing changed. Run again with --yes to do it.")
                     return 0
                 }
-                try await ReviewConfigEditor.applyDelete(removal, brain: brain, env: env, trash: trash)
-                out("Deleted" + (level == .brain ? " and committed in the brain." : "."))
+                try ReviewConfigEditor.applyDelete(removal, home: home, trash: trash)
+                out("Deleted.")
                 return 0
             default:
                 throw Failure(message: "akit review \(name) takes show, new, save, duplicate, reset, write, link, unlink, delete (a scenario also add-role, remove-role, move-role), not \(action).")

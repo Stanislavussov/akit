@@ -19,7 +19,7 @@ public enum ReviewRoleWriter {
     public struct Skill: Hashable, Sendable, Identifiable {
         public var name: String
         public var description: String
-        /// Where it comes from: "built-in", "brain", "Claude Code", "Pi", "agents".
+        /// Where it comes from: "built-in", "agents", or "file" (named by its path).
         public var place: String
         /// Its SKILL.md; nil for the built-in one.
         public var file: URL?
@@ -43,34 +43,26 @@ public enum ReviewRoleWriter {
     public static let builtInName = "review-role-writer"
     public static let builtInScenarioName = "review-scenario-writer"
 
-    /// The skills on this Mac that could write a role or a scenario: the built-in one, then the
-    /// brain's, then the harnesses' global ones. Review roles (`review-*`) are left out. The same
-    /// skills (without the built-in) are what a role or a scenario can link.
-    public static func skills(brain: URL?, home: URL, for kind: ReviewConfigEditor.Kind = .role) -> [Skill] {
-        var folders: [(URL, String)] = []
-        if let brain { folders.append((brain.appending(path: "skills"), "brain")) }
-        folders += [(home.appending(path: ".claude/skills"), "Claude Code"), (home.appending(path: ".pi/agent/skills"), "Pi"),
-                    (home.appending(path: ".agents/skills"), "agents")]
-        var seen = Set<String>()
+    /// The skills on this Mac that could write a role or a scenario: the built-in one, then those
+    /// of `~/.agents/skills` (AF12). Review roles (`review-*`) are left out. The same skills
+    /// (without the built-in) are what a role or a scenario can link.
+    public static func skills(home: URL, for kind: ReviewConfigEditor.Kind = .role) -> [Skill] {
         var found = [Skill.builtIn(for: kind)]
-        for (folder, place) in folders {
-            for skill in FileWalk.children(of: folder).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                let file = skill.appending(path: "SKILL.md")
-                guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
-                let key = file.resolvingSymlinksInPath().path
-                guard !skill.lastPathComponent.hasPrefix("review-"), seen.insert(key).inserted else { continue }
-                let map = ReviewYAML.frontmatter(text).flatMap { try? ReviewYAML.map($0) } ?? [:]
-                found.append(Skill(name: map["name"] as? String ?? skill.lastPathComponent, description: map["description"] as? String ?? "",
-                                   place: place, file: file))
-            }
+        let folders = FileWalk.children(of: ReviewPaths(home: home).roles).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        for skill in folders where !skill.lastPathComponent.hasPrefix("review-") {
+            let file = skill.appending(path: "SKILL.md")
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let map = ReviewYAML.frontmatter(text).flatMap { try? ReviewYAML.map($0) } ?? [:]
+            found.append(Skill(name: map["name"] as? String ?? skill.lastPathComponent, description: map["description"] as? String ?? "",
+                               place: "agents", file: file))
         }
         return found
     }
 
     /// A skill named on the command line: a path to a SKILL.md or its folder, else a name from
     /// `skills`.
-    public static func skill(named text: String, brain: URL?, home: URL, cwd: URL, for kind: ReviewConfigEditor.Kind = .role) throws -> Skill {
-        let all = skills(brain: brain, home: home, for: kind)
+    public static func skill(named text: String, home: URL, cwd: URL, for kind: ReviewConfigEditor.Kind = .role) throws -> Skill {
+        let all = skills(home: home, for: kind)
         if text.contains("/") || text.hasPrefix("~") {
             let path = text.hasPrefix("~/") ? home.path + text.dropFirst() : text
             var url = path.hasPrefix("/") ? URL(filePath: path) : cwd.appending(path: path)
@@ -116,7 +108,7 @@ public enum ReviewRoleWriter {
 
     /// Runs the pass and returns the checked role as a save to show. Throws when Pi can't run
     /// or its answer isn't a role (the failure carries the draft).
-    public static func write(_ request: Request, brain: URL, env: HarnessEnvironment, timeout: TimeInterval = 10 * 60,
+    public static func write(_ request: Request, env: HarnessEnvironment, timeout: TimeInterval = 10 * 60,
                              progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> Result {
         let home = env.homeDirectory
         guard ReviewYAML.isID(request.id) else { throw Failure(message: "\(request.id): use a-z, 0-9 and -.") }
@@ -125,7 +117,7 @@ public enum ReviewRoleWriter {
         let words = request.description.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { throw Failure(message: scenario ? "Say what the scenario is for." : "Say what the role checks.") }
         guard let pi = env.findExecutable("pi") else { throw Failure(message: "Pi (pi) is not installed.") }
-        let catalog = ReviewCatalog.load(home: home, brain: brain)
+        let catalog = ReviewCatalog.load(home: home)
         let profile = request.level.slug.flatMap { slug in catalog.profiles.first { $0.slug == slug } }
         // The review's passes model at this level; an empty model or thinking in the request keeps it.
         let passes = configuredModel(catalog: catalog, profile: profile)
@@ -172,14 +164,14 @@ public enum ReviewRoleWriter {
         do {
             if scenario {
                 // Only roles that exist: a name the model made up would stop every run of it.
-                let parsed = try ReviewScenario.parse(draft, source: .brain)
+                let parsed = try ReviewScenario.parse(draft, source: .global)
                 let unknown = parsed.roleIDs.filter { id in !existing.contains { $0.id == id } }
                 guard unknown.isEmpty else {
                     throw ReviewConfigEditor.Failure(message: "it names roles that don't exist: \(unknown.joined(separator: ", ")).")
                 }
                 guard !parsed.required.isEmpty else { throw ReviewConfigEditor.Failure(message: "it has no required role.") }
             }
-            let save = try ReviewConfigEditor.plan(request.kind, id: request.id, text: draft, level: request.level, home: home, brain: brain)
+            let save = try ReviewConfigEditor.plan(request.kind, id: request.id, text: draft, level: request.level, home: home)
             return Result(save: save, model: model.model, credits: ReviewCredits.of(output.usage))
         } catch {
             throw Failure(message: "Pi's draft isn't a valid \(request.kind.rawValue): \(error.localizedDescription) The draft is in \(draftFile.path).",
@@ -219,11 +211,11 @@ public enum ReviewRoleWriter {
         return text + "\n"
     }
 
-    /// The passes model a review at this level would use: the project's `review:`, the brain's,
+    /// The passes model a review at this level would use: the project's `review:`, the global one,
     /// the built-in one.
     public static func configuredModel(catalog: ReviewCatalog, profile: ReviewProfile?) -> ReviewModelChoice {
         var choice = catalog.builtInDefaults.passes ?? ReviewModelChoice(model: "")
-        for patch in [catalog.brainDefaults.passes, profile?.settings.passes].compactMap({ $0 }) {
+        for patch in [catalog.globalDefaults.passes, profile?.settings.passes].compactMap({ $0 }) {
             if !patch.model.isEmpty { choice.model = patch.model }
             if !patch.thinking.isEmpty { choice.thinking = patch.thinking }
         }
@@ -400,7 +392,7 @@ extension ReviewRoleWriter {
 }
 
 extension ReviewConfigEditor.Level {
-    /// The project's slug; nil for the brain.
+    /// The project's slug; nil for the global level.
     public var slug: String? {
         if case .project(let slug) = self { slug } else { nil }
     }

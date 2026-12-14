@@ -11,11 +11,22 @@ public enum ReviewSeverity: String, Codable, Sendable, CaseIterable, Comparable 
 
 /// Where a configuration value came from (`docs/design/review.md`, "Levels").
 public enum ReviewSource: String, Codable, Sendable {
-    /// Shipped with AKit: used while the brain has no `review` layer (or lacks the item).
+    /// Shipped with AKit: used while there is no global item with its id.
     case builtIn = "built-in"
-    case brain
+    /// Every project's: roles in `~/.agents/skills`, the rest in `~/.akit/local/review`
+    /// (agent-first.md, AF12).
+    case global
     case project
     case run
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        // @NOTE: runs saved before AF12 call the global level "brain".
+        guard let source = ReviewSource(rawValue: raw == "brain" ? "global" : raw) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "No review source \(raw)."))
+        }
+        self = source
+    }
 }
 
 /// A value and the level that set it.

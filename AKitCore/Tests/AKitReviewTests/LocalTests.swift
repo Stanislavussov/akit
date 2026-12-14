@@ -74,7 +74,7 @@ extension ReviewProcessTests {
             let (home, repo) = try workspace()
             let inspection = try await ReviewLocal.inspect(path: repo, env: home.env)
             let target = try await ReviewLocal.target(inspection, mode: .all, env: home.env)
-            let result = try await ReviewRuns.startLocal(target, project: nil, choices: ReviewRunFixture.choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.startLocal(target, project: nil, choices: ReviewRunFixture.choices, env: home.env)
             let folder = ReviewPaths(home: home.url).run(result.spec.id)
             #expect(result.spec.id.hasSuffix("-shop-local") && result.spec.mergeRequest.label == "shop (local)")
             #expect(result.spec.local?.mode == .all && result.spec.headSHA == target.head)

@@ -57,7 +57,7 @@ extension ReviewProcessTests {
             home.write("bin/claude", Self.fakeClaude, executable: true)
             let inspection = try await ReviewLocal.inspect(path: repo, env: home.env)
             let target = try await ReviewLocal.target(inspection, mode: .all, env: home.env)
-            let result = try await ReviewRuns.startLocal(target, project: nil, choices: Self.choices, env: home.env, brain: nil)
+            let result = try await ReviewRuns.startLocal(target, project: nil, choices: Self.choices, env: home.env)
             let spec = result.spec
             #expect(spec.onClaude && spec.harness?.source == .run)
             #expect(spec.passes.value == ReviewModelChoice(model: "sonnet", thinking: "high"), "the built-in claude: models, not Pi's")
@@ -120,12 +120,11 @@ extension ReviewProcessTests {
         @Test func readsGitHubWhenAllowed() async throws {
             let (home, repo) = try LocalTests().workspace()
             home.write("bin/claude", Self.fakeClaude, executable: true)
-            home.write("brain/layers/review/review.yaml", "claude: { github: true }\n")
+            home.write(".akit/local/review/review.yaml", "claude: { github: true }\n")
             let inspection = try await ReviewLocal.inspect(path: repo, env: home.env)
             let target = try await ReviewLocal.target(inspection, mode: .all, env: home.env)
-            let brain = home.url.appending(path: "brain")
-            let spec = try await ReviewRuns.startLocal(target, project: nil, choices: Self.choices, env: home.env, brain: brain).spec
-            #expect(spec.github == Sourced(true, .brain) && spec.readsGitHub)
+            let spec = try await ReviewRuns.startLocal(target, project: nil, choices: Self.choices, env: home.env).spec
+            #expect(spec.github == Sourced(true, .global) && spec.readsGitHub)
             let folder = ReviewPaths(home: home.url).run(spec.id)
             _ = try await ReviewPasses.run(folder: folder, env: home.env)
             let brief = args(home, "brief")
@@ -139,8 +138,8 @@ extension ReviewProcessTests {
 
             var off = Self.choices
             off.settings.claudeGitHub = false
-            let quiet = try await ReviewRuns.startLocal(target, project: nil, choices: off, env: home.env, brain: brain).spec
-            #expect(quiet.github == Sourced(false, .run) && !quiet.readsGitHub, "--no-github wins over the brain")
+            let quiet = try await ReviewRuns.startLocal(target, project: nil, choices: off, env: home.env).spec
+            #expect(quiet.github == Sourced(false, .run) && !quiet.readsGitHub, "--no-github wins over the global review.yaml")
         }
 
         @Test func refusesWhatNeedsMCPOrPi() async throws {
@@ -149,23 +148,23 @@ extension ReviewProcessTests {
             let target = try await ReviewLocal.target(inspection, mode: .all, env: home.env)
             var withLink = Self.choices
             withLink.links = ["https://example.com/design"]
-            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: withLink, env: home.env, brain: nil) }
+            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: withLink, env: home.env) }
             var withServer = Self.choices
             withServer.extraServers = ["wiki"]
-            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: withServer, env: home.env, brain: nil) }
+            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: withServer, env: home.env) }
             var withStep = Self.choices
             withStep.pi = ReviewPiExtras(flags: [], steps: [ReviewStepConfig(command: "/skill:x")])
-            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: withStep, env: home.env, brain: nil) }
+            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: withStep, env: home.env) }
             var piThinking = Self.choices
             piThinking.settings.verifier = ReviewModelChoice(model: "", thinking: "minimal")
-            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: piThinking, env: home.env, brain: nil) }
+            await #expect(throws: ReviewResolver.Failure.self) { try await ReviewRuns.startLocal(target, project: nil, choices: piThinking, env: home.env) }
             await #expect(throws: ReviewRuns.Failure.self) {
-                try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: Self.choices, env: home.env, brain: nil)
+                try await ReviewRuns.start(mr: FakeMergeRequest.ref, project: nil, choices: Self.choices, env: home.env)
             }
             var gitHubOnPi = ReviewRunChoices()
             gitHubOnPi.settings.claudeGitHub = true
             await #expect(throws: ReviewResolver.Failure.self, "--github is for Claude Code") {
-                try await ReviewRuns.startLocal(target, project: nil, choices: gitHubOnPi, env: home.env, brain: nil)
+                try await ReviewRuns.startLocal(target, project: nil, choices: gitHubOnPi, env: home.env)
             }
         }
     }
