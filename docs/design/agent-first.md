@@ -7,7 +7,8 @@ AF8–AF12 accepted the same day (AF9 and AF10 revised the same evening: the sou
 the harness reads it); `akit import skills`, `akit layer new` and `akit layer skill add` were built
 ahead of step 3 on a branch and wait for the Brain screen's fate. The Skills screen shrank (AF11)
 on the same branch 2026-12-13, and code review took its roles from `.agents` there on 2026-12-14
-(AF12). Next: the review of the other modules. Steps 3–5 are not started. The parity table was
+(AF12). The module review began 2026-12-14: Instructions analyze and Rewrite with Skill… are
+removed (branch `cut-instructions-analyze`, not merged). Next: the rest of the module review. Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -121,7 +122,7 @@ What the boundary changes (2026-12-13):
 |---|---|---|---|---|
 | Setting | A saved choice that changes what AKit or a harness does | A text file: `~/.akit/…`, the brain, the knowledge base, the harness's file | Agent or person, through one core function; the command shows a preview, `--yes` writes | brain folder, project folders, review language, translation model, scrub patterns, a feature's model |
 | Operation | A one-time change of files | Whatever the operation writes | Agent or person: `plan` → `apply`, preview, `--yes`; some are person-only | Apply a layer, move a skill, delete an MCP server, accept a proposal |
-| View state | How a screen looks; changes nothing outside the app | UserDefaults / `@AppStorage` | The person, in the app; no command | `review.log.expandAll` (`Review/ReviewView.swift:24`), `knowledgeNoteListHidden` (`Knowledge/KnowledgeView.swift:21`), `proposalDiffWhole` / `proposalDiffSize` (`Knowledge/ProposalDiffView.swift:150-151`), `brain.global.source` (`GlobalInstructionsView.swift:18`), open areas and folded groups (`Knowledge/KnowledgeModel.swift:35, 47`), `worklogShowWeekend` (`WorkLog/WorkLogModel.swift:288`), the last skill of Rewrite with Skill… (`InstructionsView.swift:1076`), AKit Todo's tab and Keep on Top (`AKitTodo/TodoModel.swift:20, 26`) |
+| View state | How a screen looks; changes nothing outside the app | UserDefaults / `@AppStorage` | The person, in the app; no command | `review.log.expandAll` (`Review/ReviewView.swift:24`), `knowledgeNoteListHidden` (`Knowledge/KnowledgeView.swift:21`), `proposalDiffWhole` / `proposalDiffSize` (`Knowledge/ProposalDiffView.swift:150-151`), `brain.global.source` (`GlobalInstructionsView.swift:18`), open areas and folded groups (`Knowledge/KnowledgeModel.swift:35, 47`), `worklogShowWeekend` (`WorkLog/WorkLogModel.swift:288`), AKit Todo's tab and Keep on Top (`AKitTodo/TodoModel.swift:20, 26`) |
 | Consent | A guard against the agent itself | UserDefaults, or a file marked person-only | The person only; no command sets it | Ask before Ask AKit sends (`SettingsView.swift:23, 198-211`; `AskAKit.swift:179-221`), Ask Pi's Don't ask again (`Knowledge/KnowledgeAskPanel.swift:189-201`) |
 
 AKit's own bookkeeping, like the installed release tag (`AppUpdate.swift:65, 127`) and Meetings'
@@ -142,8 +143,8 @@ Accepted by the user on 2026-12-13 (the recommended option of each).
   read and written by `AKitConfig` in `AKitFoundation` with `FileLock` and an atomic write. Not a
   field in `~/.akit/machine.json`.
 - **AF2. Models of features:** a `models` field in `LabSettings` (`~/.akit/lab/settings.json`),
-  keyed by feature (`ask-akit`, `instructions-review`, `instructions-rewrite`, `worklog-fill`,
-  `agent-reports`, `kb-ask`). `translationAgent`, `knowledgeCheckAgent` and
+  keyed by feature (`ask-akit`, `worklog-fill`, `agent-reports`, `kb-ask`; `instructions-review`
+  and `instructions-rewrite` left with their features, 2026-12-14). `translationAgent`, `knowledgeCheckAgent` and
   `knowledgeCheckModels` stay separate fields. Not a separate `models.json`.
 - **AF3. Meetings from the command:** `AKitCommandLine` depends on the `MeetingsCore` package
   (no cycle: Meetings doesn't depend on AKitCore). Changing `AKitCore/Package.swift` still needs
@@ -210,8 +211,8 @@ its rows are added here in the same commit.
 | UI action | Core function | Command | Status |
 |---|---|---|---|
 | Ask AKit → agent, model, effort | `@AppStorage` (`AskAKit.swift:490-492`) | — | missing — step 3 (`akit models set ask-akit …`) |
-| Global Instructions → Model Review… model | `@AppStorage instructions.analyze.*` (`GlobalInstructionsView.swift:750-752`) | `akit instructions analyze --agent --model` per call | missing — step 3 |
-| Rewrite with Skill… model | `@AppStorage rewrite.*` (`InstructionsView.swift:1077-1079`) | — | missing — step 3 |
+| Global Instructions → Model Review… model | — | — | removed 2026-12-14 (module review) |
+| Rewrite with Skill… model | — | — | removed 2026-12-14 (module review) |
 | Work Log → Auto-Fill: model, thinking, language | UserDefaults `worklogFill*` (`WorkLog/WorkLogModel.swift:436-447`) | `akit worklog fill --model --thinking --language` per call | missing — step 3 |
 | Agent Reports → model, thinking, language | UserDefaults `agentReports*` (`ErrorAnalysis/AgentReportsTab.swift:55-63`) | `akit reports summarize --model --thinking` per call | missing — step 3 |
 | Ask Pi → model, thinking per model | UserDefaults (`Knowledge/KnowledgeAskPanel.swift:60-73, 339`) | — | missing — step 3 |
@@ -300,11 +301,11 @@ its rows are added here in the same commit.
 | Edit… | `InstructionEdit.editing` (`AppModel.swift:448`) | — | missing — step 4.4 (`akit instructions edit`) |
 | Import to Brain… | `InstructionImport` (`AppModel.swift:295`) | — | missing — step 4.4 (`akit instructions import`) |
 | Move to Global… / Move to Project… | `InstructionMove` (`AppModel.swift:310-323`) | — | missing — step 4.4 (`akit instructions move`) |
-| Rewrite with Skill… | `InstructionRewrite`, with the send check and scrub in the app (`AppModel.swift:427-470`) | — | missing — step 4.4 (the check into the core, then `akit instructions rewrite`) |
+| Rewrite with Skill… | — | — | removed 2026-12-14 (module review) |
 | Global Instructions → Edit… | `GlobalInstructions.EditPlan` (`AppModel.swift:353`) | `akit instructions global set FILE\|-` | built |
 | Global Instructions → Update Blocks… | `GlobalInstructions.HomeBlocks` (`AppModel.swift:366-373`) | — | missing — step 4.4 (`akit instructions global update`) |
 | Global Instructions → Take Over… | `GlobalInstructions.TakeOverPlan` (`AppModel.swift:382-396`) | — | missing — step 4.4 (`akit instructions global take-over`) |
-| Global Instructions → Analysis | `InstructionAnalysis.run` with `projects` and `inventory` (`AppModel.swift:408-418`) | `akit instructions analyze`, without them (`InstructionsCommand.swift:284`) | built — the input differs; step 4.4 |
+| Global Instructions → Analysis | — | — | removed 2026-12-14 (module review), with `akit instructions analyze` |
 | Global Instructions → Loaded in Sessions | | `akit instructions seen` | built |
 
 ### Flows
@@ -397,7 +398,6 @@ file first); commands ignored `--json` without a word (now refused). Still open:
 - `--answers FILE` returns the file before `--layers`, `--targets` and `--set` are read, so they
   are dropped without a word (`AKitCLI.swift:1885-1891`). Step 4.3.
 - Flows → Save writes without the check that `akit flow` runs. Step 4.5.
-- `akit instructions analyze` runs without the projects and the inventory the app passes. Step 4.4.
 - The default files of Apply are decided twice (app and command). Step 4.3.
 - An eval's verdict is saved when its comparison is shown (`BrainView.swift:158`), not when its
   last cell ends, so a command-only run has no verdict badge until the app shows it. Step 4.8.

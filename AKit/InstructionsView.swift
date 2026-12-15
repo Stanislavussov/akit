@@ -1,10 +1,8 @@
 import AKitFoundation
 import AKitHarnesses
 import AKitInstructions
-import AKitLab
 import AKitModel
 import AKitProjectSetup
-import AKitSkills
 import AppKit
 import SwiftUI
 
@@ -27,9 +25,8 @@ struct InstructionsView: View {
     @State private var removalError: String?
     /// Import to Brain… of a section (its sheet).
     @State private var importing: SectionImport?
-    /// Edit… and Rewrite with Skill… of a file (their sheets).
+    /// Edit… of a file (its sheet).
     @State private var editing: InstructionEntry?
-    @State private var rewriting: InstructionEntry?
     /// Move to Global… / Move to Project… of a section (their sheets).
     @State private var movingUp: SectionImport?
     @State private var movingDown: SectionImport?
@@ -55,7 +52,7 @@ struct InstructionsView: View {
                                           rendered: rendered, canImport: model.brain != nil,
                                           onRemove: { planRemoval(of: $0, in: entry) },
                                           onImport: { importing = SectionImport(section: $0, file: entry.file, level: entry.level, project: project) },
-                                          onEdit: { editing = entry }, onRewrite: { rewriting = entry },
+                                          onEdit: { editing = entry },
                                           onMove: { section in
                                               let request = SectionImport(section: section, file: entry.file, level: entry.level, project: project)
                                               if entry.level == .global { movingDown = request } else { movingUp = request }
@@ -122,9 +119,6 @@ struct InstructionsView: View {
         .sheet(item: $editing) { entry in
             EditInstructionSheet(entry: entry, rendered: rendered) { reload += 1 }
         }
-        .sheet(item: $rewriting) { entry in
-            RewriteInstructionSheet(entry: entry, reader: harness ?? .claudeCode, rendered: rendered) { reload += 1 }
-        }
         .sheet(item: $movingUp) { request in
             MoveToGlobalSectionSheet(request: request, rendered: rendered) { reload += 1 }
         }
@@ -156,10 +150,10 @@ struct InstructionsView: View {
                 let request = SectionImport(section: section, file: entry.file, level: entry.level, project: project)
                 if tab == "move-up" { movingUp = request } else { movingDown = request }
             }
-            // Snapshots: `--tab edit` / `rewrite` open Edit… / Rewrite with Skill… for the selected file.
-            if let tab = DebugSnapshot.options?.tab, tab == "edit" || tab == "rewrite", editing == nil, rewriting == nil, reload == 0,
+            // Snapshots: `--tab edit` opens Edit… for the selected file.
+            if DebugSnapshot.options?.tab == "edit", editing == nil, reload == 0,
                let entry = made.entries.first(where: { $0.id == selection }) {
-                if tab == "edit" { editing = entry } else { rewriting = entry }
+                editing = entry
             }
             // Snapshots: `--tab import` opens Import to Brain… for the selected file's first section.
             if DebugSnapshot.options?.tab == "import", importing == nil, reload == 0,
@@ -358,7 +352,6 @@ private struct InstructionDetailView: View {
     let onRemove: (InstructionSection) -> Void
     let onImport: (InstructionSection) -> Void
     let onEdit: () -> Void
-    let onRewrite: () -> Void
     /// Move to Global… (a project's or an above file) or Move to Project… (a global file).
     let onMove: (InstructionSection) -> Void
 
@@ -371,8 +364,6 @@ private struct InstructionDetailView: View {
                     if !rendered.contains(InstructionEdit.realPath(entry.file)) {
                         Button("Edit…", systemImage: "pencil", action: onEdit)
                             .help("Edit the file here: a diff before it is saved, and a backup")
-                        Button("Rewrite with Skill…", systemImage: "wand.and.stars", action: onRewrite)
-                            .help("Let a model rewrite the file by a skill's guidance (a writing skill, say); you see the diff before anything is written")
                     }
                     if ExternalEditor.appURL != nil {
                         Button("Open in \(ExternalEditor.name)", systemImage: "square.and.pencil") { ExternalEditor.open(entry.file) }
@@ -1058,130 +1049,6 @@ private struct EditInstructionSheet: View {
         }
     }
 }
-
-/// Rewrite with Skill…: a skill, the harness that runs the call, a request → the model's
-/// rewrite as a diff → Apply (backup first). Nothing is written before Apply.
-private struct RewriteInstructionSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let entry: InstructionEntry
-    /// The harness the screen shows: the file's reader, the data's origin.
-    let reader: HarnessID
-    let rendered: Set<String>
-    let onDone: () -> Void
-    /// The running call: Cancel (or closing the sheet) stops it.
-    @State private var call: Task<Void, Never>?
-    @State private var skillID: Skill.ID?
-    /// The last choices, for the next rewrite (this Mac only).
-    @AppStorage("rewrite.skill") private var lastSkill = ""
-    @AppStorage("rewrite.harness") private var harnessRaw = LabHarness.claudeCode.rawValue
-    @AppStorage("rewrite.model") private var modelName = ""
-    @AppStorage("rewrite.effort") private var effort = "high"
-    @State private var request = "Make it clearer and shorter; keep every rule."
-    @State private var plan: InstructionEdit.Plan?
-    @State private var problem: String?
-    @State private var busy = false
-
-    private var skills: [Skill] {
-        var seen: Set<String> = []
-        return model.skills.filter { seen.insert($0.name).inserted }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    private var harness: Binding<LabHarness> {
-        Binding(get: { LabHarness(rawValue: harnessRaw) ?? .claudeCode }, set: { harnessRaw = $0.rawValue })
-    }
-
-    /// The agent the call runs with: the harness, model and effort picked here.
-    private var agent: LabAgent {
-        LabAgent(harness: harness.wrappedValue, model: modelName.trimmingCharacters(in: .whitespaces), effort: effort)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Rewrite \(entry.file.lastPathComponent) with a Skill").font(.title2.bold())
-            Text("One model call through the harness's own sign-in rewrites the file by the skill's guidance. AKit's core block is not sent and stays as it is. You see the diff before anything is written.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Form {
-                Picker("Skill", selection: $skillID) {
-                    ForEach(skills) { Text($0.name).tag(Optional($0.id)) }
-                }
-                .help(skills.first { $0.id == skillID }.map { $0.description } ?? "")
-                // Harness, model (with the models it offers) and effort, as in Lab.
-                // Snapshots start from the harness's defaults, never this Mac's remembered choice.
-                ReviewAgentFields(harness: harness, modelName: $modelName, effort: $effort, keepsValues: DebugSnapshot.options == nil)
-                TextField("Request", text: $request, prompt: Text("What should change"))
-            }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .scrollContentBackground(.hidden)
-            .frame(height: 230)
-            .disabled(busy || plan != nil)
-            if let plan {
-                InstructionPlanReview(plan: plan)
-            } else if busy {
-                ProgressView("Waiting for \(agent.label)…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                Spacer()
-            }
-            if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout).fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                if plan != nil { Button("Rewrite Again") { plan = nil; run() } }
-                Spacer()
-                Button("Cancel") { call?.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
-                if let plan {
-                    Button("Apply") {
-                        do {
-                            try InstructionEdit.apply(plan, env: .current)
-                            onDone()
-                            dismiss()
-                        } catch {
-                            problem = error.localizedDescription
-                        }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .help("Back up \(entry.file.tildePath), then write the rewrite. Refused if the file changed since it was sent.")
-                } else {
-                    Button("Rewrite", action: run)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(busy || skillID == nil || (agent.harness == .claudeCode && agent.model.isEmpty))
-                        .help("Send the file (without AKit's block) and the skill in one call to \(agent.label); it shows in Lab → Sends")
-                }
-            }
-        }
-        .padding(20)
-        .frame(width: 720, height: 560)
-        .onDisappear { call?.cancel() }
-        .onAppear {
-            if skillID == nil {
-                // The last skill used here, else a writing skill when there is one, else the first.
-                let remembered = DebugSnapshot.options == nil ? lastSkill : ""
-                skillID = (skills.first { $0.name == remembered } ?? skills.first { $0.name.localizedCaseInsensitiveContains("writ") } ?? skills.first)?.id
-            }
-        }
-    }
-
-    private func run() {
-        guard let skill = model.skills.first(where: { $0.id == skillID }) else { return }
-        lastSkill = skill.name
-        busy = true
-        problem = nil
-        call = Task {
-            do {
-                plan = try await model.rewriteInstruction(entry.file, skill: skill, request: request, agent: agent, reader: reader,
-                                                          rendered: rendered)
-            } catch is CancellationError {
-                // Cancelled with the sheet: nothing to show.
-            } catch {
-                problem = error.localizedDescription
-            }
-            busy = false
-        }
-    }
-}
-
 
 extension InstructionsView {
     /// What a file's row shows, for Ask AKit About This.

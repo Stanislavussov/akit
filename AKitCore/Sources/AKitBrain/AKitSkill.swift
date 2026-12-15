@@ -71,9 +71,6 @@ akit instructions remove FILE (--line N | --section HEADING) [--yes]  # drop one
 akit instructions global [--json]   # the global instructions: core's AGENTS.md text, its block in each global file
 akit instructions global set FILE|- [--yes]  # new global text: diff; --yes commits it to the brain, writes the blocks
 akit instructions seen [--days N] [--json]   # instruction files the recorded sessions really loaded: global + per project
-akit instructions analyze [--part size|review|sessions] [--days N] [--agent claude-code|pi --model M] [--json]
-                                # findings about the global text: size+repeats (no model), a model's review,
-                                # rules broken / asked by hand in recorded sessions (model; send policy applies)
 akit pi packages [install [SOURCE] | remove SOURCE] [--yes]  # Pi's packages; pi does the install
 akit answers [PROJECT]          # saved answers of a project
 akit plan  [PROJECT] [ANSWERS] [--json]  # every change with a diff; never writes
@@ -198,9 +195,7 @@ The global instructions are that text: change them with `akit instructions globa
 (show the diff, then `--yes` after the user agrees), never by editing `~/.claude/CLAUDE.md` or
 Pi's AGENTS.md by hand. `akit instructions global --json` says, per global file, whether the
 block is current, other tools' blocks (left alone) and the user's own sections not in the
-brain yet (Brain → Global Instructions → Take Over… moves them). When the user asks whether
-the global text is good, run `akit instructions analyze --json` first (no model); the
-review and sessions parts send text to a model, so ask before running them. When AKit
+brain yet (Brain → Global Instructions → Take Over… moves them). When AKit
 doesn't find a global AGENTS.md the user says is there, run `akit instructions seen --json`:
 it lists the files Claude Code and Pi sessions loaded, and `akitLooksHere: false` marks a
 global file in another folder (a PI_CODING_AGENT_DIR only the shell sets).
