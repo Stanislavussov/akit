@@ -222,6 +222,12 @@ struct InstructionScannerTests {
         #expect(InstructionText.frontMatterKeys("---\npaths: a\n").isEmpty)
     }
 
+    @Test func aBlockBehindAnOpenFenceIsHidden() {
+        let block = "<!-- akit:core:start -->\n## Core\nRun the tests.\n<!-- akit:core:end -->\n"
+        #expect(InstructionText.hidesBlock("## Notes\n```bash\nmake test\n\n" + block))
+        #expect(!InstructionText.hidesBlock("## Notes\n```bash\nmake test\n```\n\n" + block))
+    }
+
     @Test func crlfFilesSplitIntoSectionsAndImports() throws {
         let text = "# T\r\n\r\n## Build\r\nmake\r\n## Test\r\nsee @docs/test.md\r\n"
         let sections = InstructionText.sections(text)

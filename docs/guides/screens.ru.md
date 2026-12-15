@@ -1867,33 +1867,6 @@ akit skills port --check-only ПАПКА
 - Если файл изменился после открытия окна, **Save** откажет.
 - Файлы, которые AKit записал из brain, не редактируются здесь: кнопки нет.
 
-#### Средне: переписать файл со скиллом (Rewrite with Skill)
-<!-- section: instructions-rewrite -->
-
-Пример: инструкции стали длинными. Вы хотите, чтобы модель переписала их короче по правилам вашего скилла для текстов.
-
-1. Выберите файл и нажмите **Rewrite with Skill…** в карточке.
-2. В окне выберите:
-   - **Skill** — скилл, по правилам которого модель перепишет текст. Сначала стоит скилл, выбранный в прошлый раз, иначе скилл со словом «writ» в имени;
-   - **Harness** — через кого идёт вызов: Claude Code или Pi;
-   - **Model** — модель. Меню **Models** показывает варианты: для Claude Code — алиасы (`opus`, `sonnet` …), для Pi — модели, к которым у Pi есть доступ;
-   - **Effort** (у Pi — **Thinking**) — сколько модель думает;
-   - **Request** — что изменить.
-
-   Окно запоминает скилл, агента, модель и effort до следующего раза.
-3. Нажмите **Rewrite**. AKit делает один вызов модели через вход выбранного агента. Вызов виден в **Lab** → **Sends**.
-4. Окно покажет diff: что модель предлагает изменить. **Rewrite Again** просит ещё раз.
-5. Нажмите **Apply**, чтобы записать (с резервной копией). Без **Apply** файл не меняется.
-
-![Окно Rewrite CLAUDE.local.md with a Skill: поля Skill (write-a-plan), Harness (Claude Code), Model (opus) с меню Models, Effort (high) и Request (Make it clearer and shorter; keep every rule.); кнопки Cancel и Rewrite](images/instructions-rewrite.png)
-
-- Блок AKit в модель не уходит: вместо него AKit ставит метку и потом возвращает блок на место. Если ответ потерял метку, AKit ничего не пишет.
-- Если правила отправки замаскировали бы часть файла или скилла (секрет, адрес почты), AKit файл не отправляет и пишет, какие правила сработали. Иначе ответ вернул бы замаскированный текст вместо настоящего.
-- Переписать можно файлы, которые читают Claude Code или Pi: выберите одного из них на экране. Если **Harness** — другой агент, нужен разрешающий пункт в правилах отправки.
-- Если файл изменился, пока модель отвечала, **Apply** откажет: ваши правки не пропадут.
-- **Cancel** останавливает вызов модели.
-- Вызов подчиняется правилам отправки и месячному лимиту из **Settings** (как разборы сессий).
-
 #### Сложно: сделать раздел проекта общим (Move to Global)
 <!-- section: instructions-move-global -->
 
@@ -1960,7 +1933,7 @@ akit skills port --check-only ПАПКА
 - `akit instructions ПАПКА --harness claude|pi|codex|opencode` — для другой папки и одного агента.
 - `akit instructions --global` — только общие файлы.
 - Строки `twice` и `differs` в конце — повторённые разделы и разделы с одним заголовком и разным текстом.
-- `akit instructions global` — глобальный текст из brain и состояние блока в каждом общем файле; `global set FILE --yes` меняет его. `akit instructions analyze` — анализ ([подробнее](#brain-global-analysis)).
+- `akit instructions global` — глобальный текст из brain и состояние блока в каждом общем файле; `global set FILE --yes` меняет его.
 
 ## Activity: как агенты работали
 <!-- section: activity -->
@@ -2884,9 +2857,9 @@ brain: слой core, текст AGENTS.md
 ~/.pi/agent/AGENTS.md    ← Pi
 ```
 
-Когда нужно: вы хотите прочитать общий текст, поменять его в одном месте или понять, что в нём лишнее.
+Когда нужно: вы хотите прочитать общий текст или поменять его в одном месте.
 
-![Brain → Global Instructions: вверху кнопки Edit…, Take Over… и Update Blocks…; блок Text с разделами Answer style и Commits, 157 bytes ≈ 39 tokens in every request, переключатель Source; блок Global Files (2): ~/.claude/CLAUDE.md (Claude, OpenCode) с зелёной меткой Current, строкой TEAMKIT block, lines 1–5: another tool writes it; AKit leaves it alone и строкой Your own text, 56 bytes, not in the brain: ## Tests; ~/.pi/agent/AGENTS.md (Pi) с оранжевой меткой Out of date; блок Analysis с кнопками Size and Repeats, Model Review…, Check Sessions…, таблицей Most expensive sections и находкой HIGH Broken: commit only when asked; блок Loaded in Sessions с кнопкой Refresh, оранжевой строкой AKit found no Pi sessions of the last 30 days, разделом Global и списком Projects (1): ~/Projects/notes-mac](images/brain-global.png)
+![Brain → Global Instructions: вверху кнопки Edit…, Take Over… и Update Blocks…; блок Text с разделами Answer style и Commits, 157 bytes ≈ 39 tokens in every request, переключатель Source; блок Global Files (2): ~/.claude/CLAUDE.md (Claude, OpenCode) с зелёной меткой Current, строкой TEAMKIT block, lines 1–5: another tool writes it; AKit leaves it alone и строкой Your own text, 56 bytes, not in the brain: ## Tests; ~/.pi/agent/AGENTS.md (Pi) с оранжевой меткой Out of date; блок Loaded in Sessions с кнопкой Refresh, оранжевой строкой AKit found no Pi sessions of the last 30 days, разделом Global и списком Projects (1): ~/Projects/notes-mac](images/brain-global.png)
 
 1. Откройте **Brain** и выберите **Global Instructions** вверху списка.
 2. **Text** — общий текст. Он нарисован как Markdown. Переключатель **Source** показывает его как есть.
@@ -2941,32 +2914,6 @@ brain: слой core, текст AGENTS.md
 - **Раздел остаётся в файле**, если AKit не может его убрать: текст до первого `##` с заголовком `#`, текст сразу после блока другой программы, файл, в который AKit не пишет блок. Строка «Stays in the file» говорит почему. Такой раздел сначала не отмечен: иначе модель получит его дважды.
 - Раздел уходит из файла, только когда блок этого файла уже содержит его. Так ни одна сессия не останется без правила.
 - Текст без заголовка `##` можно забрать только в пустой brain: иначе он прилип бы к разделу перед ним.
-
-#### Сложно: анализ глобальных инструкций
-<!-- section: brain-global-analysis -->
-
-Блок **Analysis** на странице **Global Instructions** отвечает на вопрос «хорош ли мой общий текст». Три вида проверки, каждую можно запустить отдельно:
-
-| Кнопка | Что делает | Модель |
-|---|---|---|
-| **Size and Repeats** | Сколько токенов стоит каждый раздел за 30 дней: размер × число запросов, которые записали ваши сессии. Где проекты повторяют раздел или держат другую его версию. Большие разделы | нет |
-| **Model Review…** | Модель читает общие файлы и названия ваших скиллов и MCP-серверов. Находит противоречия, размытые правила, правила без эффекта, устаревшие названия, правила не на своём месте | да |
-| **Check Sessions…** | AKit берёт ваши реакции из записанных сессий за 30 дней (прерывания, отказы, плохие оценки, «нет, я же сказал…», следующее сообщение) вместе с тем, что агент сделал перед этим. Модель находит правила, которые агент нарушал, и то, что вы просите руками, но правила нет | да |
-
-![Окно Model Review: поля Harness (Claude Code), Model (opus), Effort (high); строка The call goes through the harness's own sign-in, under the send policy and the monthly limit; it shows in Lab → Sends; кнопки Cancel и Run](images/brain-global-review.png)
-
-1. Начните с **Size and Repeats**: она не вызывает модель и работает сразу.
-2. Для **Model Review…** и **Check Sessions…** выберите агента, модель и effort, потом нажмите **Run**.
-3. Находки стоят списком, сверху самые серьёзные. У каждой метка серьёзности (`CRITICAL` … `NIT`), заголовок, почему это проблема, раздел и файл, уверенность модели.
-4. У находки с **Suggested change** раскройте предложение. **Use in Edit…** открывает **Edit…** с уже вставленной правкой. Вы видите diff до коммита.
-
-- **Broken: …** — правило, которое агент нарушал; в строке **Also** ключи сессий.
-- **Missing: …** — правило, которого нет. Предложение — новый раздел.
-- Если раздела нет в brain (он в вашем тексте в файле), **Use in Edit…** нет: сначала **Take Over…**.
-- Вызов модели идёт через вход самого агента, по правилам отправки и с месячным лимитом. Он виден в **Lab** → **Sends**.
-- Находки хранятся в `~/.akit/lab/analysis/instructions.json` только на этом Mac: проверка по сессиям цитирует ваши сообщения. Новый запуск проверки заменяет только её находки.
-- Стоимость считается по записанным запросам, без цен. Модель с кэшем платит за повтор меньше, но место в контексте раздел занимает всегда.
-- **В терминале:** `akit instructions analyze` (размер и повторы), `--part review` или `--part sessions` с `--agent claude-code|pi --model M`; `--json` — для агента.
 
 #### Сложно: Worktrees на странице проекта
 <!-- section: brain-worktrees -->

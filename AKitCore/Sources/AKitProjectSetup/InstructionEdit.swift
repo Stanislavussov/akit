@@ -86,7 +86,7 @@ public enum InstructionEdit {
                     before: before, after: Data(after.utf8))
     }
 
-    /// Edit… and Rewrite with Skill…: the file with a whole new text, as a plan with its diff.
+    /// Edit…: the file with a whole new text, as a plan with its diff.
     /// `original`: the bytes the text was made from (when the editor opened, or what the model
     /// got); the plan is refused when the file is no longer that, so Apply never undoes a change
     /// made meanwhile. Refused for a file AKit renders, and when AKit's core block would change
@@ -103,7 +103,7 @@ public enum InstructionEdit {
         guard let old = original.map({ String(data: $0, encoding: .utf8) }) ?? "" else {
             throw Failure(message: "\(shown) can't be read as text.")
         }
-        if InstructionRewrite.hidesBlock(old) || InstructionRewrite.hidesBlock(text) {
+        if InstructionText.hidesBlock(old) || InstructionText.hidesBlock(text) {
             throw Failure(message: "A code fence before AKit's core block never closes, so AKit can't tell the block from the text. Close the fence first.")
         }
         // The blocks as written, line for line (indentation included: a marker indented 4 spaces

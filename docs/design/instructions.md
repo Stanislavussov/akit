@@ -78,7 +78,10 @@ prose without trapping; Cancel stops the call. The send origin is the harness th
 other than that reader needs the send policy's allow list. A file the scrub would mask (an e-mail
 address counts) is refused with the rules that matched. Not handled: the editor's smart quotes.
 The sheet picks the skill and the agent (harness, model with the models it offers, effort: Lab's
-`ReviewAgentFields`) and remembers them on this Mac (2026-10-14, asked by the user). Step 0 (the facts below) is done: checked the same day in
+`ReviewAgentFields`) and remembers them on this Mac (2026-10-14, asked by the user). Rewrite with
+Skill… was removed 2026-12-14 by the module review (no call in the send log); Edit… keeps the
+check for a block behind an unclosed fence (`InstructionText.hidesBlock`). Step 0 (the facts
+below) is done: checked the same day in
 the installed harnesses' code and docs.
 
 ## Problem

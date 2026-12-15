@@ -1,5 +1,11 @@
 # Global instructions: one AGENTS.md in the brain
 
+Removed 2026-12-14 by the module review (the user's decision; the send log has no call of
+it): the analysis — the Analysis box with Size and Repeats, Model Review… and Check
+Sessions…, `InstructionAnalysis`, `akit instructions analyze`. Findings saved before stay in
+`~/.akit/lab/analysis/instructions.json`; nothing reads them. The rest of this doc is the
+design as built in 2026-10.
+
 Status: asked 2026-10-30 ("manage the global AGENTS.md in the brain: open, read, edit,
 analyze"). Decided the same day by the user: the text lives in the brain's core layer (D22),
 and the analysis has three parts: size and repeats, a model's review, and the recorded

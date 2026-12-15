@@ -153,22 +153,6 @@ struct GlobalTakeOverTests {
     }
 }
 
-struct GlobalSuggestionTests {
-    let core = "Lead.\n\n## Commits\nShort.\n\n## Style\nTabs."
-
-    @Test func aSuggestionReplacesRemovesOrAddsASection() {
-        #expect(GlobalInstructions.applying("## Commits\nImperative, 72 chars.", toSection: "## commits", in: core)
-                == "Lead.\n\n## Commits\nImperative, 72 chars.\n\n## Style\nTabs.")
-        #expect(GlobalInstructions.applying("", toSection: "Style", in: core) == "Lead.\n\n## Commits\nShort.")
-        #expect(GlobalInstructions.applying("## Tests\nFirst.", toSection: nil, in: core) == core + "\n\n## Tests\nFirst.")
-        #expect(GlobalInstructions.applying("## X\ny", toSection: "## Missing", in: core) == nil, "not in core: Take Over first")
-        #expect(GlobalInstructions.applying(core + "\nMore.", toSection: nil, in: core) == nil, "a whole rewrite is not appended")
-        #expect(GlobalInstructions.applying("## Style\nOther.", toSection: nil, in: core) == nil, "core has ## Style")
-        #expect(GlobalInstructions.applying("Imperative.", toSection: "## Commits", in: core) == nil, "no heading")
-        #expect(GlobalInstructions.applying("## Style\nTabs.", toSection: "## Style", in: core) == nil, "no change")
-    }
-}
-
 /// Review round 2026-10-30: another tool's block is never taken, moved or cut.
 struct GlobalManagedBlockTests {
     let move: SkillMoveTests

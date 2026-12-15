@@ -37,6 +37,13 @@ public enum InstructionText {
     public static let akitStart = "<!-- akit:core:start -->"
     public static let akitEnd = "<!-- akit:core:end -->"
 
+    /// A marker line of AKit's block that `sections` didn't take as one (a code fence before it
+    /// never closes): AKit can't tell its block from the text.
+    public static func hidesBlock(_ text: String) -> Bool {
+        let markers = lines(text).filter { $0.trimmingCharacters(in: .whitespacesAndNewlines) == akitStart }.count
+        return markers != sections(text).filter(\.isAKitBlock).count
+    }
+
     /// The file split into sections, in order; blank leads are left out. Headings inside
     /// fenced code blocks don't split.
     public static func sections(_ text: String) -> [InstructionSection] {
