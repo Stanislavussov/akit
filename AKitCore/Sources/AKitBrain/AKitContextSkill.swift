@@ -95,7 +95,7 @@ ID` may mark a duplicate or a contradiction: tell the user (and propose a better
 have one); the marks never accept or reject anything.
 
 ```
-akit kb propose --note AREA/NAME (--file F | --stdin) [--set KEY=VALUE]… [--reason T] [--json]
+akit kb propose --note AREA/NAME (--file F | --stdin) [--set KEY=VALUE]… [--attach IMAGE]… [--reason T] [--json]
                                                    # existing note: ## Heading blocks (each
                                                    # replaces that section or is added), or the
                                                    # whole note starting with its # title (it
@@ -105,7 +105,13 @@ akit kb propose --note AREA/NAME (--file F | --stdin) [--set KEY=VALUE]… [--re
                                                    # inbox/<id>.md and prints the diff Accept
                                                    # would write; refused for a secret, a broken
                                                    # [[link]], a path outside areas/.
-                                                   # --json: {id, path, kind, target, checks, diff}
+                                                   # --attach: an image (png, jpg, gif, webp,
+                                                   # heic, svg, pdf; ≤ 20 MB; name of letters,
+                                                   # digits, . _ -) the text shows as
+                                                   # ![caption](assets/NAME); Accept puts it in
+                                                   # assets/ beside the note. Never inline
+                                                   # base64 images: the text holds ≤ 256 KB.
+                                                   # --json: {id, path, kind, target, checks, diff, images}
 akit kb propose --arrow "A -kind-> B" [--map MAP] [--reason T] [--json]
                                                    # a relation between two notes (kind = what
                                                    # flows); the user draws it on the map

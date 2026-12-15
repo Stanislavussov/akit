@@ -610,7 +610,7 @@ struct KnowledgeCLITests {
         let inbox = try json(await akit("kb", "inbox", "--json").out)
         let entries = try #require(inbox["proposals"] as? [[String: Any]])
         #expect(entries.count == 3)
-        #expect(Set(entries[0].keys) == ["id", "path", "kind", "target", "reason", "created", "author", "set", "arrow", "checks", "modelCheck"])
+        #expect(Set(entries[0].keys) == ["id", "path", "kind", "target", "reason", "created", "author", "set", "arrow", "checks", "modelCheck", "images"])
         #expect(entries.first { $0["id"] as? String == id }?["reason"] as? String == "from the code")
         #expect(await akit("kb", "inbox").out.contains("\(arrowID)  arrow payments/orders-api -events-> payments/billing"))
 
@@ -635,6 +635,36 @@ struct KnowledgeCLITests {
         #expect(Int(try await git("rev-list", "--count", "HEAD")) == Int(commits)! + 1)
         #expect(try await git("status", "--porcelain").hasPrefix("?? inbox/"))
         #expect(await akit("kb", "accept", "nope").err.contains("No proposal nope"))
+    }
+
+    /// K47: --attach brings images: they wait beside the proposal, kb inbox lists them, and Accept
+    /// commits them into assets/ beside the note with the note.
+    @Test func proposeAttachesImagesThatAcceptCommits() async throws {
+        #expect(await akit("kb", "init", "--world", "work").code == 0)
+        #expect(await akit("kb", "new-note", "payments", "billing", "--kind", "service").code == 0)
+        let picture = home.appending(path: "flow-1.png")
+        try Data("a picture".utf8).write(to: picture)
+
+        let proposed = await akit(["kb", "propose", "--note", "payments/billing", "--stdin", "--attach", picture.path, "--json"],
+                                  stdin: "## Flow\n\n![The flow](assets/flow-1.png)\n")
+        #expect(proposed.code == 0, "\(proposed.err)")
+        let answer = try json(proposed.out)
+        let id = try #require(answer["id"] as? String)
+        #expect(answer["images"] as? [String] == ["inbox/\(id).assets/flow-1.png"])
+        #expect((answer["checks"] as? [[String: Any]])?.map { $0["name"] as? String } == ["secret", "target", "links", "images"])
+        #expect(await akit("kb", "inbox").out.contains("images: flow-1.png"))
+
+        // Refused: an image no link shows, --attach without --note, a file that isn't there.
+        let unlinked = await akit(["kb", "propose", "--note", "payments/billing", "--stdin", "--attach", picture.path], stdin: "## Flow\nText.\n")
+        #expect(unlinked.code == 2 && unlinked.err.contains("No ![caption](assets/NAME) link shows flow-1.png"))
+        #expect(await akit("kb", "propose", "--arrow", "billing -> billing", "--attach", picture.path).err.contains("--attach goes with --note"))
+        #expect(await akit(["kb", "propose", "--note", "payments/billing", "--stdin", "--attach", "/nowhere/x.png"], stdin: "x").err
+            .contains("Can't read /nowhere/x.png"))
+
+        let accepted = await akit("kb", "accept", id, "--yes")
+        #expect(accepted.code == 0 && accepted.out.contains("and 1 image (areas/payments/assets/flow-1.png)"), "\(accepted.err)")
+        #expect(try Data(contentsOf: base.appending(path: "areas/payments/assets/flow-1.png")) == Data("a picture".utf8))
+        #expect(try await git("status", "--porcelain").isEmpty)
     }
 
     /// K39: kb edit shows the diff without --yes and writes nothing; --yes backs the note up,
