@@ -191,7 +191,8 @@ reads run records and writes a `STOP` file.
   The extension creates and owns the worktree **outside the project tree**, by Review's
   path rule (`~/.akit/local/flows/runs/<run>/worktree`, as Review's `~/.akit/local/review/runs/<run>/worktree`); only records live in `.pi/akit-flow/`. After 14 days with a dead lock AKit runs
   `git worktree remove` only if the worktree is clean; a dirty one is kept and flagged in
-  Runs (like R61), never deleted. Merge or MR stays the user's choice.
+  Runs (like R61), never deleted. One git can't read (its repository was deleted) is kept
+  too, without the flag: there is nothing to commit in it. Merge or MR stays the user's choice.
 - **F9 Resume and commits.** The truth is `events.jsonl` plus the commit trailers; `run.json`
   is a cache, rebuilt on resume. Each finished step is a commit on the run branch with
   trailers `Flow-Run:`, `Flow-Step:`, `Flow-Attempt:`. `/flow resume` continues after the last
