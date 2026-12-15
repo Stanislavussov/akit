@@ -94,9 +94,6 @@ final class AppModel {
 
     /// A brain skill the Brain screen should select when it appears (set by "Show in Brain").
     var revealBrainSkill: String?
-    /// A layer whose set Error Analysis → Evals should show when it appears (set by Brain's
-    /// "Show in Error Analysis" and "Edit in Set…").
-    var revealLayerSet: String?
 
     /// What the Attention screen lists, problems first (docs/design/attention.md), and what the
     /// person dismissed there; read again every 30 seconds (`watchAttention`).
@@ -110,12 +107,6 @@ final class AppModel {
     var revealMCPCheck: String?
     /// A brain layer the Brain screen should select (Attention → Open).
     var revealBrainLayer: String?
-
-    /// Opens Error Analysis → Evals on the layer's set.
-    func showLayerSet(_ layer: String) {
-        revealLayerSet = layer
-        section = .analysis
-    }
 
     /// Opens the Skills screen on the skill in this folder.
     func showSkill(inFolder folder: URL) {
@@ -1114,8 +1105,6 @@ final class AppModel {
     var labAutoStartPaused = false
     /// The batch files of error analysis runs, by batch id (reloaded with the runs).
     var labBatches: [String: Batch] = [:]
-    /// The control tasks of control runs, by task id (reloaded with the runs).
-    var labControlTasks: [String: ControlTask] = [:]
     /// When the send log last changed: model calls of the Error Analysis screen and the
     /// `akit` command write it too, not only Lab runs (reloaded with the runs).
     var labSendsChanged: Date?

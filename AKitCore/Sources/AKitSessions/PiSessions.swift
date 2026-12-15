@@ -73,7 +73,7 @@ public enum PiSessions {
 
     /// Pi's `pi -p --mode json` stream (a Lab agent's `agent.jsonl`) as a transcript: each
     /// finished message (`message_end`) goes through the same code as a message entry of the
-    /// session log, so a check reads a control cell exactly like an indexed session. A stream
+    /// session log, so a check reads a Lab agent's run exactly like an indexed session. A stream
     /// has no branches; lines that aren't JSON (Pi's own notices) are skipped.
     public static func transcript(ofStream lines: [String]) -> SessionTranscript {
         var builder = TranscriptBuilder()

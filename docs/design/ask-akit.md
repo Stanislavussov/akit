@@ -103,7 +103,10 @@ id), which replaces any of them a fact still quotes: texts as whole words across
 ids as exact tokens of any length (`export-1a2b`, not a plain "Export"), and emergent mode
 names as whole word sequences of any length ("Scope creep", not the word "scope")
 (tested in `AskAKitTests` and, with ids made by `ControlTasks.newID` and `Clustering.slug`, in
-`NeutralNamesTests`). A batch's pause reason, a worker's free text, is not sent. The user's own typed question and the chat are sent as
+`NeutralNamesTests`). A batch's pause reason, a worker's free text, is not sent. Control tasks were removed
+2026-12-14 by the module review: `ControlTask.neutralName`, `ControlTask.sessionDerivedIDs`,
+`ControlTasks.storedTasks`, `Paired.readOnlyTask` and Lab's tasks left the redaction with them;
+modes keep theirs. The user's own typed question and the chat are sent as
 written. The MCP pane sends names only, never a value (no arguments, the URL's host, the names
 of environment variables and headers).
 
@@ -163,8 +166,8 @@ Ask AKit About This is in the context menus of:
 | Sessions | every session row; the Usage tab's rows, the Analysis tab's metrics, context rent and tool outcome tiles |
 | Usage | the summary tiles and every row of the table |
 | Insights | owners, recommendation cards, Skill Listing, Changes, every row of the Skills, MCP Servers and Tools tables |
-| Lab | every run row and the run detail's rows; the batch section (summary, steps, every session and its status badge); the control task and its oracle result |
-| Error Analysis | Modes table; Review cards (candidates, routes, tough calls, spot checks, umbrellas); Bootstrap (reserved sessions, agreement rows, similar cases, finds); Reports (tiles, frequency rows, transition matrix cells); Evals (layer sets, tasks, task fields, comparison setups, verdicts); the mode page (header, code check, judge, fix, routed notes) |
+| Lab | every run row and the run detail's rows; the batch section (summary, steps, every session and its status badge); the control task and its oracle result (removed 2026-12-14) |
+| Error Analysis | Modes table; Review cards (candidates, routes, tough calls, spot checks, umbrellas); Bootstrap (reserved sessions, agreement rows, similar cases, finds); Reports (tiles, frequency rows, transition matrix cells); Evals (layer sets, tasks, task fields, comparison setups, verdicts; removed 2026-12-14); the mode page (header, code check, judge, fix, routed notes) |
 | Brain | layers, projects, skills; the detail panes' field grids and skill mode badges |
 
 Screen facts beyond AppModel's counts: Insights (scope, window, recommendations), Sessions (the

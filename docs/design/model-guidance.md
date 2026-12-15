@@ -5,6 +5,12 @@ review is open, and the questions are D5–D10 in [`README.md`](README.md). Fact
 Claude Code, Pi and the providers' guides that this design relies on are marked "to verify"
 and are checked in step 0, before any code.
 
+2026-12-14: its proof lost its base. Layer evals (Brain → layer → Evaluate…, the verdicts
+per agent, the isolation check, control cells) were removed by the module review, so the
+[Proof](#proof) section, step 8, V6, the "Eval of a note" row and the "not evaluated" warning
+(D8) are void. Open question for the user (D29 in `README.md`): does this proposal stay —
+with another proof or none — or is it dropped? The rest is unchanged until then.
+
 ## Problem
 
 Providers publish prompting advice per model and a migration guide per release. A new model
@@ -24,7 +30,7 @@ arrives every few months. Today the setup in the brain doesn't follow it:
    the provider's guide, compares it with the layers and proposes changes as a diff. The
    user accepts the diff; nothing is changed before that.
 3. **Proof.** A model note stays only when an eval on the user's own tasks shows that it
-   helps for that model.
+   helps for that model. Void since 2026-12-14: layer evals were removed (see the status).
 
 ```
   new model in the index            Lab → New Run… → Model Guidance
@@ -241,6 +247,9 @@ Rules of the task text:
 
 ## Proof
 
+Void since 2026-12-14: layer evals, which this proof runs on, were removed by the module
+review (D29 asks whether the proposal stays). Below is the design as proposed.
+
 AKit has its own runner for this (layer evals; `error-analysis.md` decided against
 promptfoo), so no new tool.
 
@@ -268,7 +277,7 @@ promptfoo), so no new tool.
 | Model change inside a session | on the next start event | on the next agent start | |
 | Recorded in the index | yes | yes | |
 | Guidance review | yes | yes | |
-| Eval of a note | yes | no (I2) | |
+| Eval of a note | void (layer evals removed 2026-12-14) | void | |
 
 ## To verify first (step 0, no code)
 
@@ -279,7 +288,7 @@ promptfoo), so no new tool.
 | V3 | Pi: `before_agent_start` may return a changed system prompt; where the current provider and model are; whether a handler order problem exists with other extensions | delivery |
 | V4 | Pi: the system prompt with a note is byte-stable between turns (pty proof) | cache |
 | V5 | The providers' guide and migration URLs, and whether they are stable per model | guide sources |
-| V6 | A control cell's clone gets the hook's output (the plugin is in the home folder) | proof |
+| V6 | A control cell's clone gets the hook's output (the plugin is in the home folder) | proof (void: control cells removed 2026-12-14) |
 | V7 | The model ids each harness reports for the models the user runs | the globs |
 
 A fact that fails changes the design before step 1, not after.
@@ -298,7 +307,7 @@ One step is one branch, as in the design map. Each ends with its button.
 | 5 | Record active notes: spool, index, Sessions → Overview | "which note did this session have?" |
 | 6 | Guide sources in the brain; Lab run `guidance`; the proposal page with Accept… and Plan…; `akit lab guidance` | the one-button review |
 | 7 | Insights finding "New model" with Review Model Guidance… and Dismiss… | the trigger |
-| 8 | Layer evals: the isolation rule for notes; the plan's "not evaluated for this model" warning | proof |
+| 8 | Void since 2026-12-14 (layer evals removed). Layer evals: the isolation rule for notes; the plan's "not evaluated for this model" warning | proof |
 
 Steps 1–5 (notes) and 6–7 (review) don't depend on each other after step 1. The review is
 useful without notes, because most of its proposals are removals; D10 asks which comes
@@ -310,7 +319,7 @@ first. The in-app guide `screens.ru.md` gets the new buttons in the commits that
 - Codex and OpenCode delivery.
 - `setting` changes written by AKit (a default effort per harness) through JSON merge.
 - "The guide changed" finding: fetch the sources on a schedule and compare hashes.
-- Pi notes in layer evals (with Pi as a cell agent).
+- Pi notes in layer evals (with Pi as a cell agent). Void since 2026-12-14.
 
 ## Risks
 
@@ -319,6 +328,7 @@ first. The in-app guide `screens.ru.md` gets the new buttons in the commits that
   removals.
 - **Trusting the guide.** A guide describes the vendor's tasks, not the user's. Guard: the
   proof step; a review's commit says "from the guide, not evaluated" until a verdict exists.
+  (The proof step is void since 2026-12-14; see the status.)
 - **Hidden context.** Text that no committed file shows is hard to notice. Guards: the
   block's heading, the recorded note names, Sessions → Overview.
 - **The hook starts to print.** A bug there reaches every session's context. Guards: fail

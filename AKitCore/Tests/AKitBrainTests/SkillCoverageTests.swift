@@ -12,8 +12,7 @@ struct SkillCoverageTests {
     static let prose: Set<String> = ["and", "does"]
 
     static var usages: [String] {
-        [AKitCLI.usage, AKitCLI.labUsage, AKitCLI.analysisUsage, AKitCLI.analysisEvaluateUsage, AKitCLI.analysisReportUsage,
-         AKitCLI.analysisControlUsage, AKitCLI.analysisLayerSetUsage, AKitCLI.analysisModesUsage, AKitCLI.worklogUsage,
+        [AKitCLI.usage, AKitCLI.labUsage, AKitCLI.analysisUsage, AKitCLI.analysisReportUsage, AKitCLI.analysisModesUsage, AKitCLI.worklogUsage,
          AKitCLI.skillPortUsage, AKitCLI.mcpUsage, AKitCLI.correctionsUsage, AKitCLI.knowledgeUsage, AKitCLI.reportsUsage,
          AKitCLI.reviewUsage, AKitCLI.reviewConfigUsage, AKitCLI.moveUsage, AKitCLI.translateUsage, AKitCLI.instructionsUsage,
          AKitCLI.instructionsSeenUsage, AKitCLI.instructionsRemoveUsage, AKitCLI.instructionsGlobalUsage,

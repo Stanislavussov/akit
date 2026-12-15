@@ -39,10 +39,6 @@ struct AnalysisData: Sendable {
     /// How far each mode's check can be trusted.
     var trust: [String: CheckTrust] = [:]
     var fixes: [String: FixDraft] = [:]
-    /// Controlled eval tasks, oldest first.
-    var controlTasks: [ControlTask] = []
-    /// Layer sets, by layer name.
-    var layerSets: [LayerSet] = []
 
     var current: [Mode] { modes.filter(\.isCurrent) }
 
@@ -106,8 +102,6 @@ struct AnalysisData: Sendable {
         data.splits = validation.splits()
         data.trust = Validation.trustMap(modes: data.modes, env: env)
         data.fixes = Dictionary(FixStore(env: env).all().map { ($0.modeID, $0) }, uniquingKeysWith: { first, _ in first })
-        data.controlTasks = ControlTasks.list(env: env)
-        data.layerSets = LayerSets.list(env: env)
         return data
     }
 }
@@ -129,8 +123,6 @@ final class AnalysisModel {
     /// Reports: the batch shown and the one compared with it.
     var reportBatch: String? = DebugSnapshot.options?.tab == "reports" ? DebugSnapshot.options?.select : nil
     var compareBatch: String? = DebugSnapshot.options?.tab == "reports" ? DebugSnapshot.options?.query : nil
-    /// Evals: the layer whose set the tab should select when it appears (Brain → Show in Error Analysis).
-    var evalsFocus: String?
     /// The last rebuild: all notes clustered from scratch, shown and never saved.
     var rebuild: [Clustering.Candidate]?
     /// The last pool judge run per mode: sessions where the judge found the mode and no note did.

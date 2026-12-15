@@ -36,7 +36,7 @@ struct LabView: View {
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()
-                .help("Runs: reviews, replays, error analysis batches and control cells. Sends: every model call that sent session data or code out.")
+                .help("Runs: reviews, replays and error analysis batches. Sends: every model call that sent session data or code out.")
             }
             ToolbarItem {
                 Button("New Run…", systemImage: "plus") { showNewRun = true }
@@ -135,14 +135,9 @@ private struct LabRunRow: View {
                 if let agent = run.spec.agent, agent.harness != .claudeCode {
                     Text(agent.harness.title)
                 }
-                // A control cell's own mark covers its hidden tests.
-                if let tests = run.result?.tests, run.result?.control == nil {
+                if let tests = run.result?.tests {
                     Image(systemName: tests.status == .passed ? "checkmark.seal" : "xmark.seal")
                         .foregroundStyle(tests.status == .passed ? .green : .red)
-                }
-                if let control = run.result?.control {
-                    Image(systemName: control.flagged ? "flag" : control.passed ? "checkmark.seal" : "xmark.seal")
-                        .foregroundStyle(control.flagged ? .orange : control.passed ? .green : .red)
                 }
                 if let batch = run.result?.batch {
                     Text("\(batch.done)/\(batch.total) done" + (batch.failed > 0 ? ", \(batch.failed) failed" : ""))
@@ -315,7 +310,8 @@ private struct LabRunDetail: View {
                 case .review: review
                 case .replay: replay
                 case .analysis: LabBatchSection(run: run, select: select)
-                case .control: LabControlSection(run: run)
+                // Control cells were removed 2026-12-14 (module review): an old one shows as a plain run.
+                case .control: EmptyView()
                 }
                 if let metrics = run.result?.metrics {
                     VStack(alignment: .leading, spacing: 8) {

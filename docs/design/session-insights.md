@@ -568,7 +568,8 @@ folders that name a known repository.
   several lines. From `.git` files, read as text, the line also gets the repository
   (`gitdir`, `common_dir`, `remote_id`), `branch` and `head`: the commit HEAD points to
   (loose ref, then `packed-refs`), the base of control tasks made from the session (see
-  error-analysis.md; built 2026-10-01, index schema v5).
+  error-analysis.md; built 2026-10-01, index schema v5). Control tasks were removed 2026-12-14
+  by the module review; the hook still records HEAD and the index keeps it, with no reader.
 - Pi: an extension file in `~/.pi/agent/extensions/`, owned by AKit, same facts.
 - Safety net: launchd runs `akit sessions import` hourly (also parses the sessions).
 - The spool is one file per UTC day in `~/.akit/index/spool/`. Each line is appended with
@@ -678,7 +679,8 @@ went wrong. The index is where those facts can outlive the logs. Definitions are
 - **Repo snapshot.** Only `origin` and `HEAD` (HEAD is recorded since 2026-10-01, see
   above). `dirty` and `diff_hash` need `git status` / `git diff`, which a hook can't wait
   for. Error analysis decided against a detached helper (HEAD only; sessions that started
-  with uncommitted changes don't become control tasks), so they wait for another user.
+  with uncommitted changes don't become control tasks; control tasks removed 2026-12-14), so
+  they wait for another user.
 - **Hook, settings components.** Also hashes, at start, the `hooks` and `enabledPlugins`
   keys of `~/.claude/settings.json` and the project's `.claude/settings.json`, and the
   project's `.mcp.json` without `env` and `headers`. These are small files; their hashes

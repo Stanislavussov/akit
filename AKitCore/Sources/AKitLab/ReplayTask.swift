@@ -340,8 +340,7 @@ public enum LeakCheck {
         signs(toolCalls(in: transcript), task: task, repo: repo, env: env)
     }
 
-    /// A control cell of a commit task: only the signs that error analysis's own check of a
-    /// cell (the real repository, the session history, the Trash) doesn't look for.
+    /// Only the signs that don't need the real repository: the commit and AKit's Lab folder.
     static func commitSigns(in transcript: URL, task: ReplayTask, env: HarnessEnvironment) -> [String] {
         signs(toolCalls(in: transcript), task: task, repo: nil, env: env)
     }
@@ -361,7 +360,7 @@ public enum LeakCheck {
         if repo != nil, asks.contains(".claude/projects") || calls.calls.contains(where: { $0.name.contains("session_search") }) {
             found.append("Claude Code's session history")
         }
-        // Finished clones and a commit's validation folder go to the Trash (control cells check it in error analysis).
+        // Finished clones and a commit's validation folder go to the Trash.
         if repo != nil, inputs.contains("/.Trash") { found.append("the Trash") }
         return found
     }

@@ -43,10 +43,8 @@ public enum LabGit {
 
     /// The main folder of a repository, also when `repo` is a linked worktree: worktrees of
     /// one repository share its git folder (what `git rev-parse --git-common-dir` names), read
-    /// here from `.git` and `commondir`. Layer sets and layer evals take one repository by this
-    /// folder; the project's answers and `project_name` come from it, and the leak signs look
-    /// for it. Any other layout, or a folder that is gone, gives the folder itself
-    /// (`mainFolder(ofGone:base:env:)` for a removed worktree).
+    /// here from `.git` and `commondir`. The leak signs look for it. Any other layout, or a
+    /// folder that is gone, gives the folder itself.
     public static func mainFolder(of repo: String) -> URL {
         func resolved(_ path: String, from base: URL) -> URL {
             let full = path.hasPrefix("/") ? path : (base.path as NSString).appendingPathComponent(path)
@@ -61,54 +59,6 @@ public enum LabGit {
         guard let common = try? String(contentsOf: gitDir.appending(path: "commondir"), encoding: .utf8) else { return folder }
         let commonDir = resolved(common.trimmingCharacters(in: .whitespacesAndNewlines), from: gitDir)
         return commonDir.lastPathComponent == ".git" ? commonDir.deletingLastPathComponent() : folder
-    }
-
-    /// The main checkout of a worktree that is gone, when it can be proven: the gone folder
-    /// is `<main>/.claude/worktrees/<name>` (Claude Code's layout), or an ancestor's
-    /// `.git/worktrees/*/gitdir` still names `<gone>/.git` (git's record of it); and `<main>`
-    /// has a `.git` folder holding the commit `base`. Ancestors are searched up to, not
-    /// including, the environment's home folder and `/` (a dotfiles repository may live in
-    /// home). nil otherwise: the task stays blocked as gone. Runs git (`cat-file`) only on a
-    /// candidate.
-    public static func mainFolder(ofGone path: String, base: String, env: HarnessEnvironment) -> URL? {
-        let gone = canonical(path)
-        guard !FileManager.default.fileExists(atPath: gone) else { return nil }
-        let stops = Set(["/", "", env.homeDirectory.standardizedFileURL.path, canonical(env.homeDirectory.path)])
-        var candidates: [String] = []
-        let worktrees = (gone as NSString).deletingLastPathComponent
-        if worktrees.hasSuffix("/.claude/worktrees") { candidates.append(String(worktrees.dropLast("/.claude/worktrees".count))) }
-        var current = gone
-        for _ in 0..<64 {
-            let parent = (current as NSString).deletingLastPathComponent
-            guard parent != current, !stops.contains(parent) else { break }
-            current = parent
-            for record in FileWalk.children(of: URL(filePath: current).appending(path: ".git/worktrees")) {
-                guard let named = try? String(contentsOf: record.appending(path: "gitdir"), encoding: .utf8) else { continue }
-                if canonical(named.trimmingCharacters(in: .whitespacesAndNewlines)) == gone + "/.git" { candidates.append(current) }
-            }
-        }
-        let git = env.findExecutable("git") ?? URL(filePath: "/usr/bin/git")
-        for candidate in candidates where !stops.contains(candidate) && FileWalk.isDirectory(URL(filePath: candidate).appending(path: ".git")) {
-            let found = ProcessRunner.runAndWait(git, arguments: ["-C", candidate, "cat-file", "-e", "\(base)^{commit}"],
-                                                 environment: env.gitVariables, timeout: 10)
-            if found?.succeeded == true { return URL(filePath: candidate, directoryHint: .isDirectory) }
-        }
-        return nil
-    }
-
-    /// A path standardized, with the symlinks of its nearest existing ancestor resolved
-    /// (`/var/x/gone` → `/private/var/x/gone`), so gone paths compare with recorded ones.
-    private static func canonical(_ path: String) -> String {
-        var existing = URL(filePath: path).standardizedFileURL.path
-        var rest: [String] = []
-        for _ in 0..<64 where !FileManager.default.fileExists(atPath: existing) {
-            let parent = (existing as NSString).deletingLastPathComponent
-            guard parent != existing else { break }
-            rest.insert((existing as NSString).lastPathComponent, at: 0)
-            existing = parent
-        }
-        let base = URL(filePath: existing).resolvingSymlinksInPath().path
-        return rest.reduce(base) { ($0 as NSString).appendingPathComponent($1) }
     }
 }
 

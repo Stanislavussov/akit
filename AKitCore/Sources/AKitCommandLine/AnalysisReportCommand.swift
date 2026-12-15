@@ -41,8 +41,6 @@ extension AKitCLI {
                                           verdict (15+ sessions a side), the smallest detectable effect,
                                           flags, regressions of other modes and the matrix difference
           akit analysis fix status MODE confirmed|didnt-help|rejected [--reason TEXT]
-          A draft whose layer is a file (CLAUDE.md, AGENTS.md, a skill) can be tried on control
-          tasks: akit analysis control run TASK --fix MODE
         """
 
     static func analysisReports(_ command: String, _ args: inout Arguments, options: AnalysisOptions, env: HarnessEnvironment, cwd: URL,

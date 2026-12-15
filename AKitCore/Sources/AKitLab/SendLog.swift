@@ -157,8 +157,8 @@ public enum SendLog {
         return data.split(separator: 0x0A).compactMap { try? LabStore.decoder.decode(SendRecord.self, from: Data($0)) }
     }
 
-    /// What each Lab run cost, by run id: its sends added up (the agent session of a review,
-    /// replay or control cell, every model call of an analysis batch), as the harnesses
+    /// What each Lab run cost, by run id: its sends added up (the agent session of a review or
+    /// replay, every model call of an analysis batch), as the harnesses
     /// recorded them.
     public static func runCosts(_ records: [SendRecord]) -> [String: RunCost] {
         var costs: [String: RunCost] = [:]

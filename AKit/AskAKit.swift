@@ -253,7 +253,6 @@ final class AskAKitModel {
         // Screen data is setup data only: no session titles (first prompts), no mode names or
         // definitions. The views send ids and numbers; this catches what a fact still quotes.
         let hidden = app.sessions.map(\.title) + self.sessionTexts()
-        let labTasks = Array(app.labControlTasks.values)
         let history = messages.filter { !$0.failed }.map { AskTurn(role: $0.role, text: $0.text) }
         let asked = Message(role: .user, text: question, about: about)
         messages.append(asked)
@@ -267,8 +266,8 @@ final class AskAKitModel {
             do {
                 let (guides, search) = await loadGuides()
                 let language = inSettingsLanguage ? LabSettings.load(env: .current).reportLanguage.name : nil
-                // Modes and control tasks from disk, not only when Error Analysis has loaded them.
-                let words = try await Self.sessionWords(labTasks: labTasks)
+                // Modes from disk, not only when Error Analysis has loaded them.
+                let words = try await Self.sessionWords()
                 if scope.isCancelled { throw CancellationError() }
                 // Off the main actor: the backstop scans every session title.
                 let prepared = await Task.detached {
@@ -339,33 +338,25 @@ final class AskAKitModel {
     }
 
     /// The texts, names and ids made from session words, read from disk off the main actor
-    /// and without setting anything up (`storedModes`, `storedTasks`): every mode's definition,
-    /// every non-seed mode's name and id; every non-commit control task's title, prompt and id
-    /// (Lab's tasks too). The backstop of every send uses them; a file that is there but can't
+    /// and without setting anything up (`storedModes`): every mode's definition, every non-seed
+    /// mode's name and id. The backstop of every send uses them; a file that is there but can't
     /// be read stops the send. Cancelling the calling task (Stop) cancels the read.
-    private nonisolated static func sessionWords(labTasks: [ControlTask]) async throws -> (texts: [String], names: [String], ids: [String]) {
+    private nonisolated static func sessionWords() async throws -> (texts: [String], names: [String], ids: [String]) {
         let read = Task.detached { () throws -> (texts: [String], names: [String], ids: [String]) in
             let env = HarnessEnvironment.current
             do {
                 let modes = try ModeStore(env: env).storedModes()
                 try Task.checkCancellation()
-                var tasks = try ControlTasks.storedTasks(env: env)
-                let known = Set(tasks.map(\.id))
-                tasks += labTasks.filter { !known.contains($0.id) }
-                let fromSessions = tasks.filter { if case .commit = $0.source { false } else { true } }
                 let emergent = modes.filter { !$0.origin.isSeed }
-                return (modes.map(\.definition) + fromSessions.flatMap { [$0.title, $0.prompt] }, emergent.map(\.name),
-                        Mode.sessionDerivedIDs(modes) + ControlTask.sessionDerivedIDs(tasks))
+                return (modes.map(\.definition), emergent.map(\.name), Mode.sessionDerivedIDs(modes))
             } catch let failure as ModeStore.Failure {
-                throw BackstopUnreadable(reason: failure.message)
-            } catch let failure as ControlTasks.Failure {
                 throw BackstopUnreadable(reason: failure.message)
             }
         }
         return try await withTaskCancellationHandler { try await read.value } onCancel: { read.cancel() }
     }
 
-    /// A modes or tasks file the backstop can't read: the question isn't sent.
+    /// A modes file the backstop can't read: the question isn't sent.
     private struct BackstopUnreadable: LocalizedError {
         let reason: String
         var errorDescription: String? {

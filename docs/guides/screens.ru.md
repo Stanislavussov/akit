@@ -152,7 +152,7 @@ Help → **Copy Diagnostics** кладёт в буфер обмена отчёт
       │ Analysis: локально и бесплатно
       │ Review in Terminal…
       ▼
-     LAB  ◀── пакеты и контрольные ячейки ── ERROR ANALYSIS
+     LAB  ◀── пакеты анализа ─────────────── ERROR ANALYSIS
    (очередь запусков)                        (выводы по многим сессиям)
       │                                            │
       └── Sends: журнал отправок        фикс ──▶ правите Brain ──▶ замер «до/после»
@@ -200,12 +200,6 @@ Help → **Copy Diagnostics** кладёт в буфер обмена отчёт
 - Lab отвечает за то, как и где что-то запускается: очередь, вкладка терминала, журнал отправок.
 - Error Analysis отвечает за то, что из этого следует.
 - Пример: пакет из 20 сессий стоит в очереди — смотрите Lab. Пакет готов, и нужны режимы отказа и их частоты — смотрите Error Analysis.
-
-**Replay в Lab или Evals в Error Analysis?**
-
-- Оба переделывают задачу при разных настройках. Replay берёт любой коммит и сравнивает настройки.
-- Evals берёт контрольные задачи, отобранные под конкретный режим отказа, чтобы проверить фикс.
-- Пример: «со слоем `swiftui` этот коммит получается лучше, чем без него?» — Replay. «Агент перестал читать большие файлы целиком после моей правки?» — Evals.
 
 **MCP Servers и Brain.**
 
@@ -435,9 +429,9 @@ AKit запоминает выбор на этом Mac.
 
 Список разбит на три части, сверху вниз по срочности:
 
-- **Needs a Fix** (красная): что-то упало. Запуск Lab с ошибкой или ошибкой агента, упавшие control cells (одной строкой), ревью merge request'а, которое не дошло до конца, комментарии, которые не отправились, flow run, который остановился или встал (halted), MCP-сервер, который не подключился (Failed, Timed Out, Not Found), проблема brain, эвал слоя, которому нельзя верить (прошла read-only ячейка).
-- **Needs a Look** (оранжевая): не сломано, но ждёт вашего решения или выглядит странно. Батч Error Analysis с упавшими сессиями или на паузе, кандидаты в режимы ошибок, скрытые тесты replay, которые не прошли, сводка Agent Reports с находкой уровня High, ревью сессии без ответа, комментарии, которые могли уйти дважды, flow run с отклонениями или остановленный вами, MCP-сервер, которому нужен вход, одобрение или переменная, эвал слоя, из которого выпали ячейки.
-- **Ready to Read** (зелёная): готовая работа. Ревью merge request'а с комментариями на одобрение, ревью сессии в Lab, отчёт Error Analysis, последняя сводка отчётов агента (Error Analysis → **Agent Reports**), вердикт эвала слоя, предложения агентов в Knowledge Inbox.
+- **Needs a Fix** (красная): что-то упало. Запуск Lab с ошибкой или ошибкой агента, ревью merge request'а, которое не дошло до конца, комментарии, которые не отправились, flow run, который остановился или встал (halted), MCP-сервер, который не подключился (Failed, Timed Out, Not Found), проблема brain.
+- **Needs a Look** (оранжевая): не сломано, но ждёт вашего решения или выглядит странно. Батч Error Analysis с упавшими сессиями или на паузе, кандидаты в режимы ошибок, скрытые тесты replay, которые не прошли, сводка Agent Reports с находкой уровня High, ревью сессии без ответа, комментарии, которые могли уйти дважды, flow run с отклонениями или остановленный вами, MCP-сервер, которому нужен вход, одобрение или переменная.
+- **Ready to Read** (зелёная): готовая работа. Ревью merge request'а с комментариями на одобрение, ревью сессии в Lab, отчёт Error Analysis, последняя сводка отчётов агента (Error Analysis → **Agent Reports**), предложения агентов в Knowledge Inbox.
 
 В каждой строке:
 
@@ -452,7 +446,7 @@ AKit запоминает выбор на этом Mac.
 Вверху окна:
 
 - Под заголовком сводка: **1 to fix · 4 to look at · 3 to read**. Пусто — **All clear**.
-- **Every Screen**: показать строки только одного экрана (**Lab**, **Review**, **Error Analysis**, **Evals**, **Flow Runs**, **MCP Servers**, **Knowledge**, **Brain**).
+- **Every Screen**: показать строки только одного экрана (**Lab**, **Review**, **Error Analysis**, **Flow Runs**, **MCP Servers**, **Knowledge**, **Brain**).
 - Глаз (**Show Dismissed**): показать и скрытые строки, бледными.
 - **Dismiss All Ready**: скрыть все строки **Ready to Read**, которые видны. Проблемы так не скрываются.
 - **Guide**: этот раздел.
@@ -476,10 +470,8 @@ AKit запоминает выбор на этом Mac.
 #### Тонкости и редкие случаи
 <!-- section: attention-details -->
 
-- Запуски, ревью, батчи, вердикты эвалов и проверки MCP старше 14 дней не показываются: к этому времени их уже прочитали или они устарели. Предложения в Inbox и проблемы brain показываются в любом возрасте.
+- Запуски, ревью, батчи и проверки MCP старше 14 дней не показываются: к этому времени их уже прочитали или они устарели. Предложения в Inbox и проблемы brain показываются в любом возрасте.
 - Ревью одного merge request'а показывается одно, последнее: новый прогон заменяет старый.
-- Упавшие control cells одного эвала собраны в одну строку (**2 control cells failed**); **Open** ведёт к последней из них.
-- Вердикт эвала слоя появляется здесь, когда его сохранили: при показе сравнения на Error Analysis → Evals или командой `akit analysis control compare`. Эвал без сохранённого вердикта пока не показывается.
 - Проверка MCP-сервера показывается та, что была последней. Чтобы убрать строку, проверьте сервер снова на MCP Servers.
 - Скрытые строки хранятся в `~/.akit/attention.json`: только их id и отпечаток состояния, никаких секретов. Файл можно удалить, тогда всё скрытое вернётся.
 - В **Ask AKit** с этого экрана уходят только числа по частям: тексты строк могут цитировать данные сессий.
@@ -1953,7 +1945,7 @@ akit skills port --check-only ПАПКА
 - «Агент долго возился. Где он терял время?» → вкладка **Analysis**, блок **Friction**.
 - «Контекст забит ещё до первого вопроса. Чем?» → вкладка **Overview**.
 
-![Экран Sessions: вверху подпись 90 sessions, фильтры All projects и All harnesses и поле поиска Title or project; слева список сессий проекта notes-mac с меткой агента Claude; справа сессия Add a tags filter to the notes list с полями Project, Folder, Started, Last change, Model, Tokens, File, Version, кнопками Review in Terminal… (колба), Add to Layer Set…, Copy Session, вкладками Conversation, Usage, Analysis, Overview, System Prompt и лентой разговора с шагами Skill, mcp__github__get_issue, Read, Grep, Write и их результатами](images/sessions.png)
+![Экран Sessions: вверху подпись 90 sessions, фильтры All projects и All harnesses и поле поиска Title or project; слева список сессий проекта notes-mac с меткой агента Claude; справа сессия Add a tags filter to the notes list с полями Project, Folder, Started, Last change, Model, Tokens, File, Version, кнопками Review in Terminal… (колба), Copy Session, вкладками Conversation, Usage, Analysis, Overview, System Prompt и лентой разговора с шагами Skill, mcp__github__get_issue, Read, Grep, Write и их результатами](images/sessions.png)
 
 #### Что на экране
 <!-- section: sessions-screen -->
@@ -1977,7 +1969,6 @@ akit skills port --check-only ПАПКА
 Шапка открытой сессии:
 
 - Кнопка с колбой **Review in Terminal…**: попросить модель разобрать сессию. Есть у сессий Claude Code и Pi.
-- Кнопка со слоями **Add to Layer Set…**: сделать из сессии контрольную задачу. Есть у сессий Claude Code и Pi, если в brain есть слои кроме `core`.
 - **Copy Session**: скопировать разговор как Markdown. Стрелка рядом открывает **Copy as Markdown**, **Copy as JSON** и **Copy Usage Only**.
 - Кнопка с карандашом **Open in VS Code**: открыть файл сессии в VS Code. Кнопка есть, только если VS Code установлен.
 - Кнопка с папкой **Show in Finder**: показать файл сессии.
@@ -2353,22 +2344,6 @@ AKit находит петли кодом, без вызова модели, п�
 
 Строка появляется, если стоит расширение AKit для Pi (Insights → **Install Capture…**).
 
-#### Сложно: сделать из сессии контрольную задачу
-<!-- section: sessions-layer-set -->
-
-Контрольная задача — это задание, на котором AKit проверяет, помогает ли слой из brain. Пример: в этой сессии агент хорошо справился с типичной задачей, и вы хотите повторять её при оценке слоя `swiftui`.
-
-1. Откройте сессию Claude Code или Pi.
-2. Нажмите кнопку со слоями **Add to Layer Set…**.
-3. Откроется окно Error Analysis «New Control Task from a Session» с этой сессией. Заполните его там.
-
-Что учесть:
-
-- Кнопка делает задачу из первой реплики сессии и кладёт её в набор слоя для оценки слоя.
-- Кнопка есть, только если в brain есть слои кроме `core`.
-- Кнопка ничего не отправляет моделям.
-- Подробности — в руководстве Error Analysis, раздел [Evals](error-analysis#evals).
-
 #### Тонкости и редкие случаи
 <!-- section: sessions-details -->
 
@@ -2415,14 +2390,13 @@ AKit находит петли кодом, без вызова модели, п�
 
 **Разбор и настройка**
 
-- Ревьюер работает без вашей настройки. Replay и контрольные задачи, наоборот, работают с вашей настройкой: её они и проверяют.
+- Ревьюер работает без вашей настройки. Replay, наоборот, работает с вашей настройкой: её он и проверяет.
 
 #### Связи с другими экранами
 <!-- section: sessions-links -->
 
 - [Usage](#usage) складывает те же данные по дням.
 - **Review in Terminal…** создаёт запуск в [Lab](#lab).
-- **Add to Layer Set…** открывает окно [Error Analysis](#analysis).
 - **Show in MCP Servers** в панели карты ведёт на [MCP Servers](#mcp).
 - Неиспользуемые части за много сессий показывает [Insights](#insights).
 
@@ -2557,10 +2531,9 @@ AKit не считает стоимость по прайс-листам. Он �
 - «Поставил скиллы руками и боюсь их потерять» → **Import Skills…** копирует их в brain.
 - «На втором Mac нет моих скиллов» → нажмите **Sync** на обоих Mac.
 - «В рабочем репозитории нельзя коммитить файлы агентов» → в окне Set Up Project выберите **Local only (hidden from git)**.
-- «Не знаю, помогает ли мой слой» → блок **Evals** на странице слоя, кнопка **Evaluate…**.
 - «Хочу один общий AGENTS.md для всех агентов и проверить, хорош ли он» → **Global Instructions** вверху списка.
 
-![Экран Brain: слева списки Layers (backend-node, base, core, react-native, swiftui, take-home), Projects (notes-mac, weather-app и домашняя папка demo-mac) и Skills; справа страница слоя backend-node с кнопками Edit…, Open in VS Code, Apply to Project…, Create Layer Set, Guide, Add Skills…; в панели инструментов Sync, New Layer…, Import Skills…, Set Up Project…](images/brain.png)
+![Экран Brain: слева списки Layers (backend-node, base, core, react-native, swiftui, take-home), Projects (notes-mac, weather-app и домашняя папка demo-mac) и Skills; справа страница слоя backend-node с кнопками Edit…, Open in VS Code, Apply to Project…, Add Skills…; в панели инструментов Sync, New Layer…, Import Skills…, Set Up Project…](images/brain.png)
 
 #### Главные слова
 <!-- section: brain-terms -->
@@ -2601,7 +2574,7 @@ AKit не считает стоимость по прайс-листам. Он �
 
 Левая колонка — три списка:
 
-- **Layers** — слои. В строке имя, описание и счётчики, например «2 skills · 1 field». Оранжевый треугольник значит проблемы в слое. Значок вердикта («helps (offline)» и другие) приходит из блока **Evals**.
+- **Layers** — слои. В строке имя, описание и счётчики, например «2 skills · 1 field». Оранжевый треугольник значит проблемы в слое.
 - **Projects** — настроенные проекты и домашние папки (значок дома). Под именем перечислены слои, например «swiftui · base». Пометка «not on this Mac» значит, что папки проекта на этом Mac нет.
 - **Skills** — библиотека скиллов: имя и описание.
 - **Problems** — появляется сверху, только если в brain есть общие ошибки.
@@ -2622,7 +2595,7 @@ AKit не считает стоимость по прайс-листам. Он �
 1. В списке **Layers** нажмите `take-home`.
 2. Справа прочитайте страницу сверху вниз.
 
-![Страница слоя take-home: строки Requires base, Conflicts, Folder; блок Projects (1) с проектом weather-app и кнопкой Apply to Project…; блок Evals с кнопками Create Layer Set и Guide; блок Fields (2) с вопросами company и deadline; блок Skills (2) со скиллами take-home-checklist и grilling в режиме manual и кнопкой Add Skills…; блок Files (2)](images/brain-layer.png)
+![Страница слоя take-home: строки Requires base, Conflicts, Folder; блок Projects (1) с проектом weather-app и кнопкой Apply to Project…; блок Fields (2) с вопросами company и deadline; блок Skills (2) со скиллами take-home-checklist и grilling в режиме manual и кнопкой Add Skills…; блок Files (2)](images/brain-layer.png)
 
 Страница слоя:
 
@@ -2630,7 +2603,6 @@ AKit не считает стоимость по прайс-листам. Он �
 - **Requires** — слои, которые этот слой тянет за собой. `take-home` требует `base`, поэтому проект получит оба.
 - **Conflicts** — слои, с которыми этот слой несовместим. **Folder** — папка слоя в brain.
 - **Projects (N)** — проекты с этим слоем. Имя проекта — ссылка на его страницу. Метка «required» значит, что слой пришёл через **Requires** другого слоя. Ниже кнопка **Apply to Project…**.
-- **Evals** — помогает ли слой (см. [проверку слоя](#brain-evals)). У `core` этого блока нет.
 - **Fields (N)** — вопросы слоя к проекту: имя, текст вопроса, тип (`text`, `bool`, `choice`, `multi`), метка «required», значение по умолчанию и варианты.
 - **Skills (N)** — скиллы слоя. У каждого: минус в круге (**Remove from Layer…**), меню режима **auto** / **manual** / **off**, иногда метка «override» и условие «when …». Справа **Add Skills…**.
 - **Files (N)** — файлы-шаблоны слоя: откуда → куда, например `agents.md → AGENTS.md`.
@@ -2830,7 +2802,7 @@ AKit не считает стоимость по прайс-листам. Он �
 
 Когда нужно: вы добавили скилл `write-a-plan` в слой `core` и хотите видеть его во всех проектах на этом Mac.
 
-![Страница слоя core: блок Projects (1) с домашней папкой demo-mac и кнопкой Update Home Folder…; блок Skills (4) со скиллами akit, grilling, write-a-plan, debug-loop в режиме manual и кнопкой Add Skills…; кнопки Edit… и Open in VS Code; блока Evals и корзины нет](images/brain-core.png)
+![Страница слоя core: блок Projects (1) с домашней папкой demo-mac и кнопкой Update Home Folder…; блок Skills (4) со скиллами akit, grilling, write-a-plan, debug-loop в режиме manual и кнопкой Add Skills…; кнопки Edit… и Open in VS Code; корзины нет](images/brain-core.png)
 
 1. Откройте слой `core` и нажмите **Update Home Folder…**. Та же кнопка есть на странице домашней папки в списке **Projects**.
 2. Откроется то же окно, что у **Set Up Project…**, с заголовком **Update the Home Folder**. В нём только слой `core`.
@@ -2842,7 +2814,7 @@ AKit не считает стоимость по прайс-листам. Он �
 - **AKit предложит кнопку сам:** после **Sync**, который принёс изменения `core`, и после того, как вы убрали скилл из `core` («Removed from core»).
 - **Куда идёт секция AGENTS.md.** Не в `~/AGENTS.md`, а в общие инструкции агентов: в `~/.claude/CLAUDE.md` для Claude Code и в файл Pi в папке `~/.pi/agent`.
 - **Ваш текст цел.** AKit ставит секцию блоком между двумя строками-маркерами и меняет только этот блок. Подробности в [тонкостях](#brain-details).
-- **`core` нельзя удалить.** У него нет корзины и нет блока **Evals**.
+- **`core` нельзя удалить.** У него нет корзины.
 
 #### Средне: глобальные инструкции (общий AGENTS.md)
 <!-- section: brain-global -->
@@ -3045,78 +3017,6 @@ Git worktree — вторая рабочая папка того же репоз
 - **Папки проекта нет на этом Mac.** Файлы остаются там, где лежат; окно пишет об этом.
 - **Домашняя папка другого Mac.** Кнопки Forget у неё нет: её забывают на том Mac.
 
-#### Сложно: проверить, помогает ли слой
-<!-- section: brain-evals -->
-
-Когда нужно: вы написали слой `backend-node` и хотите знать, решает ли агент задачи с ним лучше, чем без него.
-
-Оценка (eval) прогоняет набор задач слоя дважды: без слоя и со слоем. Одна задача в одной настройке — это ячейка (cell). Полное описание — в [руководстве Error Analysis](error-analysis#evaluate-layer).
-
-> **Важно:** ячейки — платные запуски вашего аккаунта Claude Code. AKit ничего не ставит в очередь, пока вы не подтвердите число ячеек и сумму.
-
-Блок **Evals** на странице слоя (у `core` его нет):
-
-- **Вердикт** — последний для каждой модели: «helps (offline)», «didn't show it helped» или «no conclusion». Рядом модель, effort, дата и коммит brain.
-- **Строки результата** видны при наведении на вердикт. Тот же значок стоит рядом с именем слоя в списке.
-- **«No verdict yet…»** — оценок ещё не было.
-- **«running: n of N cells»** — ячейки оценки идут.
-- **«Set: N tasks»** — сколько задач в наборе слоя. Без набора блок пишет «No layer set yet…».
-- **Вердикт хранится только на этом Mac.** В brain он не попадает.
-
-Кнопки блока:
-
-- **Create Layer Set** — если набора нет. Создаёт пустой набор и сразу открывает его в Error Analysis → Evals.
-- **Evaluate…** — если набор есть. Серая, пока в наборе нет задач.
-- **Show in Error Analysis** — страница набора на вкладке Evals: задачи, ответы и оценки.
-- **Guide** — открывает руководство Error Analysis на разделе «Оценка слоя из Brain: Evaluate…».
-
-Первая оценка слоя, по шагам:
-
-1. Нажмите **Create Layer Set**. В Error Analysis → Evals добавьте задачи кнопкой **Add to Layer Set…**.
-2. Вернитесь на страницу слоя и нажмите **Evaluate…**. Откроется окно **Evaluate имя**.
-3. В поле **Model** введите модель, например `opus`. Проверьте **Effort** и **Repeats**.
-4. Прочитайте план: **Set**, **Answers**, **Setups** и под ними число ячеек, стоимость и время.
-5. Если написано «No estimate yet…», нажмите **Queue 2 Calibration Cells…** и подтвердите **Queue**.
-6. Когда калибровка закончится, снова нажмите **Evaluate…**. Теперь видна оценка стоимости.
-7. Нажмите **Queue N Cells…**, прочитайте вопрос с суммой и нажмите **Queue**.
-8. Следите за строкой «running: n of N cells». Потом в блоке появится вердикт.
-
-![Окно Evaluate backend-node: пояснение, что набор слоя идёт в Lab как одна оценка, без слоя и со слоем; блок Eval; блок Agent со строкой Claude Code, полями Model, Effort и Repeats, переключателем Read-only sanity cells on 3 tasks (must fail), полем The agent may not run, меню Open in и переключателем Keep the clones; внизу кнопки Guide и Cancel и кнопка постановки ячеек](images/brain-evaluate.png)
-
-Что показывает окно:
-
-- **Как идёт оценка.** Каждая задача идёт без слоя и со слоем, в изолированных клонах, агентом Claude Code.
-- **Set** — набор: сколько задач, сколько из них пропало или заблокировано, и репозиторий.
-- **Answers** — ответы на вопросы слоя. Менять их — кнопкой **Edit in Set…**: она ведёт на страницу набора.
-- **Setups** — настройки: без слоя и со слоем.
-- **Поля Agent.** **Model**, **Effort**, **Repeats** (от 1 до 10, сначала 3) и переключатель «Read-only sanity cells on 3 tasks (must fail)».
-- **Ещё два поля.** Меню **Open in** (по умолчанию **Automatic**) и переключатель **Keep the clones**.
-- **Guide** в окне открывает тот же раздел руководства, что **Guide** в блоке.
-
-Деньги:
-
-- **Число ячеек.** Строка «N cells to run (K already done or queued)».
-- **Стоимость.** «≈ $X (range $L–$H) from N recorded control cells of Claude Code · opus».
-- **Время.** «≈ … in the Lab queue».
-- **Откуда цифры.** Только из того, что прошлые ячейки этой модели записали. Если их нет, то из реплеев.
-- **Queue N Cells…** сначала спрашивает «Queue N cells for about $X (range $L–$H)?». Ячейки ставит только кнопка **Queue**. Лимит на месяц проверяется до этого.
-- **Чужие запуски в очереди.** Если в очереди Lab уже ждут другие запуски, вопрос добавит «k other queued runs will start too».
-
-Калибровка:
-
-- **Когда нужна.** Записей ещё нет («No estimate yet…»). Тогда **Queue N Cells…** серая, и платить можно только за **Queue 2 Calibration Cells…**.
-- **Что это.** По одной ячейке каждой настройки (без слоя и со слоем) на одной задаче. Они измеряют цену, и оценка их сохраняет.
-- **После калибровки** **Evaluate…** показывает оценку по каждой настройке: «from the recorded cells of each setup …».
-- **Продолжение.** По умолчанию окно продолжит ту же оценку. Это переключатель «Continue the eval of …: n of N cells done».
-- **Одна ячейка.** Если у одной настройки ячейка уже есть, кнопка называется **Queue 1 Calibration Cell…**.
-
-Защита:
-
-- **Проверка настройки.** Каждая ячейка до запуска агента проверяет, что скилл или текст слоя не попал не в ту настройку. См. [руководство Error Analysis](error-analysis#evaluate-layer), «Проверка настройки».
-- **Поле «The agent may not run».** Оно перечисляет команды, которые агенту запрещены в обеих настройках.
-- **Репозиторий самого AKit.** Там в поле стоит `make snapshot, make run, make restart, make install, make install-cli, make screenshots, make guide-screenshots, make open, open, swift run`.
-- **Зачем этот список.** Иначе агент собрал бы, поставил или запустил dev-сборку AKit с вашим настоящим `~/.akit`. Тот же список AKit даёт там каждой контрольной ячейке и реплею.
-
 #### Тонкости и редкие случаи
 <!-- section: brain-details -->
 
@@ -3178,13 +3078,9 @@ Git worktree — вторая рабочая папка того же репоз
 <!-- section: brain-cli -->
 
 - **Sync:** `akit sync` делает то же: записывает сводки использования, получает и отправляет изменения brain.
-- **Оценка слоя:** `akit analysis control evaluate СЛОЙ` показывает план оценки.
-- **Постановка ячеек:** их ставит только `--yes --max-cost USD`. Оценка не запустится, если верхняя граница стоимости выше USD.
 
 ```
 akit sync
-akit analysis control evaluate swiftui
-akit analysis control evaluate swiftui --yes --max-cost 20
 ```
 
 #### Связи с другими экранами
@@ -3192,8 +3088,6 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 
 - **[Skills](#skills)** — результат применения виден там. В его главе описаны окна **Move to Project…** и **Move to Global…**.
 - **[Error Analysis](#analysis)** — найденные там фиксы обычно делаются здесь: поправили слой или скилл и применили заново.
-- **Error Analysis → Evals** — там собирают задачи для оценки слоя кнопкой **Add to Layer Set…**. См. [руководство Error Analysis](error-analysis#evaluate-layer).
-- **[Lab](#lab)** — в его очереди идут ячейки оценки слоя.
 - **[Settings](#settings)** — папка brain, папки проектов и роль этого Mac (личный или рабочий).
 
 ### Flows
@@ -3761,13 +3655,13 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 - Название запуска и статус: **Queued**, **Starting**, **Running** (или название текущего шага), **Finished**, **Cancelled**, **Error**.
 - Где запуск открыт: **Orca**, **herdr** или **Background** (в фоне).
 - Агент, если это не Claude Code.
-- Значок итога: зелёная галочка — тесты прошли, красный крестик — не прошли, оранжевый флажок — ячейка помечена.
+- Значок итога: зелёная галочка — тесты прошли, красный крестик — не прошли.
 - У пакета — продвижение, например «28/30 done, 2 failed».
 - Справа — цена запуска и когда он создан.
 
 Страница запуска (справа). Сверху таблица:
 
-- **Kind** — вид запуска: **Session review**, **Replay task**, **Error analysis batch** или **Control cell**.
+- **Kind** — вид запуска: **Session review**, **Replay task** или **Error analysis batch**.
 - **Agent** — агент, модель и усилие.
 - **Language** — язык разбора. Строка есть, только если он не английский.
 - **Opens in** — где открыт и в какой папке.
@@ -3958,12 +3852,12 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 - **Setups compared** — сравнение настроек. Столбцы: **Setup**, **Passed**, **Fresh tokens**, **Calls**, **Wall time**. Сначала медиана, потом разброс в скобках.
 - Оранжевая строка «Left out of comparisons: …» — агент подсмотрел ответ. Такой запуск в сравнение не входит.
 
-> **Важно:** запуски моделей дают разные результаты от раза к разу. Сравнивайте минимум 3 запуска на настройку. Вопрос «помогает ли слой `tdd`?» решается не здесь, а оценкой слоя: [Brain](#brain) → слой → **Evaluate…** (см. [оценку слоя](error-analysis#evaluate-layer)).
+> **Важно:** запуски моделей дают разные результаты от раза к разу. Сравнивайте минимум 3 запуска на настройку.
 
-#### Сложно: Error Analysis Batch и Control cell
+#### Сложно: Error Analysis Batch
 <!-- section: lab-batch -->
 
-Эти два вида запусков приходят из Error Analysis. Здесь только то, что нужно знать на экране Lab. Подробно: [Lab в руководстве Error Analysis](error-analysis#lab).
+Этот вид запусков приходит из Error Analysis. Здесь только то, что нужно знать на экране Lab. Подробно: [Lab в руководстве Error Analysis](error-analysis#lab).
 
 **Error Analysis Batch** — пакет сессий. AKit выбирает сессии из индекса, и модель пишет заметки по каждой.
 
@@ -3981,12 +3875,6 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 - **Show Notes** в строке сессии — её исход, заметки и советы.
 
 ![Страница пакета Error analysis: all projects · 30 sessions в Lab: поля Kind (Error analysis batch), Opens in, Queued, Started, Ended, Folder, кнопки Show in Finder и Remove…; блок Batch со сводкой 30 of 30 done, полосами Notes, Verifier, Matching, Judges по 30/30, строкой Clustering и кнопками Resume и Open Report; таблица Sessions со столбцами Status, Session, π, Sampled, Last step и кнопкой Show Notes](images/lab-batch.png)
-
-**Control cell** — контрольная ячейка: один прогон контрольной задачи при одной настройке. Ячейки ставит в очередь Error Analysis → **Evals** кнопкой **Run Cells…**. На странице ячейки есть разделы **Control task** (задача) и **Oracle** (вердикт и проверки на подглядывание).
-
-![Страница контрольной ячейки Control Show pinned notes at the top · variant · 3/3 в Lab: поля Kind (Control cell), Agent, Opens in, Folder, кнопки Show in Finder и Remove…; раздел Control task со строками Repository, Oracle (tests: make test), Source, Setup и Repeat 3 of 3; раздел Oracle с вердиктом Passed и оранжевыми строками Flagged: comparisons count this cell as failed и Test files changed: Tests/NotesListTests.swift](images/lab-control.png)
-
-На снимке оракул сказал **Passed**, но агент поменял файл тестов. Поэтому ячейка помечена флажком, и сравнения считают её проваленной.
 
 > **Важно:** цена пакета — это сумма всех его вызовов модели.
 
@@ -4041,16 +3929,15 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 - «Агент снова сказал „готово“ и не запустил сборку. Это случайность или привычка?» → вкладка **Modes** покажет, в скольких сессиях это было.
 - «Я добавил правило в `CLAUDE.md`. Помогло?» → на странице режима запишите фикс, и AKit сравнит «до» и «после».
 - «Модель нашла проблему, но я не уверен, что это проблема» → вкладка **Review** собирает спорные случаи для вашего решения.
-- «Хочу честно сравнить две настройки на одних и тех же задачах» → вкладка **Evals**.
 
-![Экран Error Analysis, вкладка Modes: вверху вкладки Modes, Review (3), Bootstrap, Reports, Evals, подпись 11 current modes · 64 reviewed sessions, значки History и Reload, кнопка Guide; переключатель Current / All и кнопка Run All Checks; таблица режимов со столбцами Name, Status, Kind, Origin, Scope, Ver., Seen in, Code check; ниже подсказка Select a Mode](images/analysis-modes.png)
+![Экран Error Analysis, вкладка Modes: вверху вкладки Modes, Review (3), Bootstrap, Reports, подпись 11 current modes · 64 reviewed sessions, значки History и Reload, кнопка Guide; переключатель Current / All и кнопка Run All Checks; таблица режимов со столбцами Name, Status, Kind, Origin, Scope, Ver., Seen in, Code check; ниже подсказка Select a Mode](images/analysis-modes.png)
 
 #### Что на экране
 <!-- section: analysis-screen -->
 
 Панель инструментов:
 
-- Пять вкладок: **Modes**, **Review**, **Bootstrap**, **Reports**, **Evals**. Число в скобках у **Review** — сколько дел ждёт вас.
+- Пять вкладок: **Modes**, **Review**, **Bootstrap**, **Reports**, **Agent Reports**. Число в скобках у **Review** — сколько дел ждёт вас.
 - Под названием экрана — итог, например «11 current modes · 64 reviewed sessions».
 - **History** (часы со стрелкой) — все изменения списка режимов.
 - **Reload** (стрелка по кругу) — перечитать данные анализа из `~/.akit/lab/analysis`.
@@ -4078,19 +3965,6 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 
 ![Вкладка Reports экрана Error Analysis: списки Batch и Compare with, карточки Coverage 28/30, Notes recall 50%, Verifier rejected 0%, Spot checks, Routes accepted; раздел Mode frequencies со столбцами Mode, Share (95% interval), Plain, Goal reached / not, Check и метками validated, exact, provisional; ниже раздел Saturation](images/analysis-reports.png)
 
-**Evals** отвечает на вопрос «помог ли фикс на одних и тех же задачах?». Здесь два вида объектов:
-
-- Контрольные задачи. Задачу делают из сессии (**From Session…**), пишут как воспроизведение (**Reproduction…**) или берут из коммита (**From Commit…**; его судят собственные тесты коммита). Lab прогоняет их как **Control cell** при разных настройках.
-- Наборы слоёв (**Layer Sets**): задачи и ответы на поля, на которых оценивается слой brain.
-
-Саму оценку слоя запускают из Brain → слой → **Evaluate…**. Страница набора показывает все его оценки и сравнение выбранной. Подробно: [Evals](error-analysis#evals).
-
-![Вкладка Evals экрана Error Analysis: слева заголовок 2 control tasks, кнопки From Session…, Reproduction…, From Commit…, Run Cells…, раздел Layer Sets с набором слоя backend-node (2 tasks) и раздел Tasks с двумя контрольными задачами проекта notes-mac, у первой метка green; справа подсказка Select Tasks](images/analysis-evals.png)
-
-Кнопка **Run Cells…** открывает окно, где вы выбираете задачи, настройки и агента. Внизу окна стоит число ячеек и оценка времени.
-
-![Окно Run Cells: список Tasks с флажками, блок Setups с переключателями Baseline: the task as is, Variant: one difference from the baseline и Read-only sanity setup (must fail), блок Agent с полями Harness, Model, Effort, Repeats: 3 per task and setup, Open in и Keep the clones; внизу строка 3 cells to run и кнопки Cancel и Queue 3 Cells…](images/analysis-run-cells.png)
-
 #### Просто: первый путь в пять шагов
 <!-- section: analysis-first -->
 
@@ -4116,9 +3990,8 @@ akit analysis control evaluate swiftui --yes --max-cost 20
 <!-- section: analysis-links -->
 
 - Сессии берутся из индекса сессий — того же, что у [Insights](#insights).
-- Всю работу с моделями запускает [Lab](#lab): пакеты, разборы и контрольные ячейки видны там. Расходы — на вкладке **Sends**.
+- Всю работу с моделями запускает [Lab](#lab): пакеты и разборы видны там. Расходы — на вкладке **Sends**.
 - Фиксы ведут в [Brain](#brain): там вы меняете скилл или слой.
-- Оценка слоя запускается из Brain → слой → **Evaluate…**: [оценка слоя](error-analysis#evaluate-layer).
 - Политика отправки и месячный лимит: [Settings](#settings) → **Lab**.
 - Подробно про каждую кнопку: кнопка **Guide** на этом экране или Help → **Error Analysis Guide**.
 

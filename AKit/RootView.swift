@@ -99,7 +99,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
     /// The sidebar tooltip: what the screen is for and where it leads.
     var summary: String {
         switch self {
-        case .attention: "Failed runs, code reviews, reports and eval verdicts ready to read, MCP servers that don't connect, inbox proposals: Open shows each one's place"
+        case .attention: "Failed runs, code reviews and reports ready to read, MCP servers that don't connect, inbox proposals: Open shows each one's place"
         case .overview: "Installed harnesses, their versions and config folders"
         case .skills: "Skills in .agents, by where they live: Auto or Manual; skills.sh finds more"
         case .mcp: "MCP servers per harness and project; edited in the harness configs, secrets in the Keychain"
@@ -108,7 +108,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         case .usage: "Tokens and cost per day, summed from the same session files"
         case .runs: "Flow runs Pi made in your projects: each step's state, time, tokens, deviations, checks and handoff; Stop halts a run"
         case .insights: "What the skill list costs in every request and which skills the model never calls; Apply… makes one manual in its layer"
-        case .lab: "The queue of runs that start an agent or a model: reviews, replays, analysis batches, control cells; Sends logs what went out"
+        case .lab: "The queue of runs that start an agent or a model: reviews, replays, analysis batches; Sends logs what went out"
         case .analysis: "Recurring failure modes across many sessions, their frequencies, and whether a fix helped; its batches run in Lab"
         case .brain: "Your git repo of skills and layers; Set Up Project… renders them into a project"
         case .flows: "Multi-agent runs for Pi as a column of steps: agent, model, skills, tools, routes, gates; a layer includes a flow and Apply renders it"
@@ -276,13 +276,10 @@ struct RootView: View {
             if link.section == .worklog { worklog.open(kind: link.kind, add: link.add) }
         }
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
-        // Mode names and definitions, and the ids made from them or from prompts, come from
-        // sessions: never sent as screen data.
+        // Mode names and definitions, and the ids made from them, come from sessions: never sent
+        // as screen data.
         .onAppear {
-            ask.sessionTexts = { [analysis] in
-                analysis.data.modes.flatMap { [$0.name, $0.definition] }
-                    + analysis.data.controlTasks.filter { if case .commit = $0.source { false } else { true } }.flatMap { [$0.title, $0.prompt] }
-            }
+            ask.sessionTexts = { [analysis] in analysis.data.modes.flatMap { [$0.name, $0.definition] } }
         }
         .environment(analysis)
         // Skill switch changes (Skills, Insights): one sheet for the whole window.
@@ -307,7 +304,7 @@ struct RootView: View {
         .task { if DebugSnapshot.options == nil { await model.watchLab() } else { await model.reloadLab() } }
         // Attention: runs, reviews and checks end outside AKit; its badge stays current.
         .task { if DebugSnapshot.options == nil { await model.watchAttention() } else { await model.reloadAttention() } }
-        // A scan gives the projects (their flow runs) and the brain (its layers' verdicts).
+        // A scan gives the projects (their flow runs) and the brain (its problems).
         .onChange(of: model.lastScan) { Task { await model.reloadAttention() } }
         // Review runs unused for 14 days give their worktrees back (R61).
         .task { if DebugSnapshot.options == nil { await review.watchCleanup() } }

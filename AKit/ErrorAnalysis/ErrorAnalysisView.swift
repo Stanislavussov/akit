@@ -7,7 +7,7 @@ import SwiftUI
 /// their cost first and go through the sending policy.
 struct ErrorAnalysisView: View {
     enum Tab: String, CaseIterable {
-        case modes, review, bootstrap, reports, evals
+        case modes, review, bootstrap, reports
         case agentReports = "agent-reports"
 
         var title: String {
@@ -16,14 +16,13 @@ struct ErrorAnalysisView: View {
             case .review: "Review"
             case .bootstrap: "Bootstrap"
             case .reports: "Reports"
-            case .evals: "Evals"
             case .agentReports: "Agent Reports"
             }
         }
     }
 
     @Environment(AnalysisModel.self) private var analysis
-    /// Snapshots: `--tab modes|review|bootstrap|reports|evals|agent-reports` (`--select report|saved` for its pane).
+    /// Snapshots: `--tab modes|review|bootstrap|reports|agent-reports` (`--select report|saved` for its pane).
     @State private var tab = DebugSnapshot.options?.tab.flatMap(Tab.init(rawValue:)) ?? .modes
     @State private var modeAction: ModeAction?
 
@@ -35,7 +34,6 @@ struct ErrorAnalysisView: View {
             case .review: ReviewQueueTab(action: $modeAction)
             case .bootstrap: BootstrapTab()
             case .reports: ReportsTab()
-            case .evals: EvalsTab()
             case .agentReports: AgentReportsTab()
             }
         }
@@ -53,7 +51,7 @@ struct ErrorAnalysisView: View {
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()
-                .help("Modes: the list of failure modes. Review: what waits for you. Bootstrap: your own notes on 30+ sessions. Reports: what a batch found. Evals: did a fix help on fixed tasks. Agent Reports: what the agent wrote at the end of each task in a period, in one report.")
+                .help("Modes: the list of failure modes. Review: what waits for you. Bootstrap: your own notes on 30+ sessions. Reports: what a batch found. Agent Reports: what the agent wrote at the end of each task in a period, in one report.")
             }
             ToolbarItem {
                 Button("History", systemImage: "clock.arrow.circlepath") { modeAction = .history }
@@ -83,13 +81,6 @@ struct ErrorAnalysisView: View {
             if let wanted = Tab(rawValue: name) { tab = wanted }
             model.revealAnalysisTab = nil
         }
-        .task(id: model.revealLayerSet) {
-            // Brain → Show in Error Analysis: the layer's set on the Evals tab.
-            guard let layer = model.revealLayerSet else { return }
-            analysis.evalsFocus = layer
-            tab = .evals
-            model.revealLayerSet = nil
-        }
         .task {
             await analysis.reload()
             // Snapshots: `--tab review --add` opens the clustering confirmation.
@@ -99,16 +90,16 @@ struct ErrorAnalysisView: View {
                 analysis.send = .cluster(analysis.data)
             }
         }
-        // Reviews, batches and control cells finish outside AKit, and a running batch adds
+        // Reviews and batches finish outside AKit, and a running batch adds
         // notes session by session: reload when any of that changes.
         .onChange(of: labChanges) { Task { await analysis.reload() } }
     }
 
     @Environment(AppModel.self) private var model
 
-    /// Finished review, batch and control runs, and every step a batch has done.
+    /// Finished review and batch runs, and every step a batch has done.
     private var labChanges: [Int] {
-        let kinds: [RunSpec.Kind] = [.review, .analysis, .control]
+        let kinds: [RunSpec.Kind] = [.review, .analysis]
         let finished = kinds.map { kind in model.labRuns.filter { $0.spec.kind == kind && $0.status == .finished }.count }
         let steps = model.labBatches.values.map { batch in batch.sessions.map(\.steps.count).reduce(0, +) + (batch.clustered ? 1 : 0) }
         return finished + [steps.reduce(0, +)]

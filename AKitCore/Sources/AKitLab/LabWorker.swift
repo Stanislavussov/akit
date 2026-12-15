@@ -112,7 +112,6 @@ public enum LabWorker {
                          + (tests.timeouts > 0 ? " · \(tests.timeouts) timed out" : ""))
             if let note = tests.note { lines.append("  \(note)") }
         }
-        if let control = result.control { lines += control.lines }
         if let error = result.agentError { lines.append("The agent stopped with an error: \(error)") }
         if let review = result.review { lines.append("Review: \(review.rawValue)") }
         if let leaks = result.leaks, !leaks.isEmpty {
@@ -154,7 +153,7 @@ public enum ReviewRun {
         // covers extension tools, but its file tools reach any path.
         // A reviewer needs its own prompt and nothing of your setup: no CLAUDE.md or AGENTS.md,
         // skills, hooks, plugins or memory (--safe-mode; --restricted skips most of it already
-        // in Claude Code 2.1.289). Replays and control cells keep the setup: it is what they test.
+        // in Claude Code 2.1.289). Replays keep the setup: it is what they test.
         let tools = switch agent.harness {
         case .claudeCode: ["--tools", "Read,Write,Glob,Grep", "--restricted", "--safe-mode", "--strict-mcp-config",
                            "--permission-mode", "acceptEdits"]
@@ -314,7 +313,7 @@ enum ReplayRun {
         try gate.check(.code(.claudeCode))
         try SendLog.checkLimit(estimate: nil, settings: gate.settings, env: env)
         // In AKit's own repository the agent may not build, install or start AKit from the clone.
-        let denied = ControlSetup.disallowedTools(ControlSetup.defaultDenied(repo: URL(filePath: task.repo)))
+        let denied = DeniedCommands.disallowedTools(DeniedCommands.defaults(repo: URL(filePath: task.repo)))
         let agent = try await AgentRun.run(prompt: task.prompt, spec: run.spec, in: work, runFolder: run.folder, exposeRunFolder: false,
                                            denied: denied, env: env, out: out)
         guard !agent.exit.cancelled else { throw CancellationError() }

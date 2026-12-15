@@ -43,13 +43,9 @@ struct FixesTests {
         #expect(Fixes.minimumDetectable(from: 0.05, perSide: 10) == nil)
     }
 
-    @Test func draftsBecomeControlPatches() throws {
+    @Test func draftsAreSavedPerMode() throws {
         let rule = FixDraft(modeID: "m", layer: .claudeMD, text: "- Run the tests before saying done.", expectedChange: "a test run before done",
                             helpedCriterion: "P ≥ 0.95", createdAt: Date(timeIntervalSince1970: 1_790_000_000))
-        #expect(rule.patch == ControlPatch(file: "CLAUDE.md", text: "- Run the tests before saying done."))
-        #expect(FixDraft(modeID: "m", layer: .skill, skillName: "verify", text: "x", expectedChange: "", helpedCriterion: "").patch?.file
-                == ".claude/skills/verify/SKILL.md")
-        #expect(FixDraft(modeID: "m", layer: .hook, text: "x", expectedChange: "", helpedCriterion: "").patch == nil)
         try FixStore(env: env).save(rule)
         #expect(FixStore(env: env).load("m") == rule)
     }

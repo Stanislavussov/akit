@@ -8,7 +8,8 @@ the harness reads it); `akit import skills`, `akit layer new` and `akit layer sk
 ahead of step 3 on a branch and wait for the Brain screen's fate. The Skills screen shrank (AF11)
 on the same branch 2026-12-13, and code review took its roles from `.agents` there on 2026-12-14
 (AF12). The module review began 2026-12-14: Instructions analyze and Rewrite with Skill… are
-removed (branch `cut-instructions-analyze`, not merged). Next: the rest of the module review. Steps 3–5 are not started. The parity table was
+removed (branch `cut-instructions-analyze`, merged), and so are the evals — layer evals and the
+controlled evals of Error Analysis (branch `cut-evals`, not merged). Next: the rest of the module review. Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -113,7 +114,8 @@ What the boundary changes (2026-12-13):
   `local/` ignored) the same day.
 - **The brain's layers and render** (the home's `core`, the one project `col-fe`), the Brain
   screen, Flows' rendering, layer evals and how `/akit` and `/akit-context` are installed are
-  decided in the review of the other modules; until then they work as before. The shared
+  decided in the review of the other modules; until then they work as before. Layer evals were
+  removed 2026-12-14 by that review. The shared
   instructions stay `~/.agents/AGENTS.md`, linked into the harnesses (AF9).
 
 ## Kinds of state
@@ -235,7 +237,7 @@ its rows are added here in the same commit.
 | Skills → AKit Skills… (AKit's own skills in the brain) | `BuiltInSkills.plan` / `apply` | `akit skills builtin [--yes]` | UI removed (AF11), command kept |
 | Sync | `BrainBackup`, `InsightsSync`, `BrainSync` (`AppModel.swift:508`) | `akit sync` | built |
 | Knowledge → Pi Template… | `LayerEditor.FileEdit` (`AppModel.swift:288`) | `akit kb pi-template [--yes]` | person-only (CLI) |
-| Brain → a layer → Evaluate… | layer evals | `akit analysis control evaluate LAYER` | built |
+| Brain → a layer → Evaluate… | — | — | removed 2026-12-14 (module review), with `akit analysis control evaluate` |
 
 ### Projects
 
@@ -330,7 +332,7 @@ its rows are added here in the same commit.
 | Error Analysis → a mode → Split… | `ModeStore.split(_:named:)`: ids from the names, the parent's kind; the app and the command call it | `akit analysis mode split` | built |
 | Error Analysis → a mode → remove an exemplar | (unverified) | `akit analysis mode exemplar ID SESSION#NOTE` adds only | missing — step 4.8 (`--remove`) |
 | Error Analysis → Bootstrap → remove a note, reopen a session | (unverified) | `akit analysis bootstrap label` | missing — step 4.8 (`--remove-note ID`, `--reopen`) |
-| Error Analysis → Evals → Add to Layer Set… → new set | `LayerSetPicker.add` in the app (`ErrorAnalysis/LayerSetViews.swift:22`) | `akit analysis layer-set` | missing — step 4.8 (`layer-set LAYER create`) |
+| Error Analysis → Evals → Add to Layer Set… → new set | — | — | removed 2026-12-14 (module review) |
 | Error Analysis → Cluster, First Modes | `Clustering.cluster` then `apply`, in the app (`ErrorAnalysis/AnalysisSends.swift:20-28, 88-91`) | `akit analysis bootstrap first-modes` | built — the sequence lives in the app; step 4.8 moves it into the core |
 | Error Analysis → Review Queue → Unclear | in the app (`ErrorAnalysis/ReviewQueueTab.swift:207-212`, unverified) | (unverified) | missing — step 4.8 |
 | Error Analysis → Agent Reports | `AgentReports` | `akit reports`, `summarize`, `list`, `show` | built |
@@ -399,8 +401,6 @@ file first); commands ignored `--json` without a word (now refused). Still open:
   are dropped without a word (`AKitCLI.swift:1885-1891`). Step 4.3.
 - Flows → Save writes without the check that `akit flow` runs. Step 4.5.
 - The default files of Apply are decided twice (app and command). Step 4.3.
-- An eval's verdict is saved when its comparison is shown (`BrainView.swift:158`), not when its
-  last cell ends, so a command-only run has no verdict badge until the app shows it. Step 4.8.
 
 ## Steps
 
@@ -419,8 +419,9 @@ this doc and `README.md` say so.
 Step 2 as built (2026-12-13). The watcher also takes `~/.agents/skills`, `~/.claude/skills` and
 the Meetings settings file. In `~/.akit` it skips, besides `index/` and `lab/`, the folders that
 have their own watcher or change all the time (`cache/`, `backups/`, `local/knowledge/`,
-`local/flows/`, `local/review/runs` and `repos`, `local/insights/`), but keeps `lab/settings.json`,
-`lab/evals/verdicts/` and `local/knowledge/bases.json`; Pi's folder counts only for what its scan
+`local/flows/`, `local/review/runs` and `repos`, `local/insights/`), but keeps `lab/settings.json`
+and `local/knowledge/bases.json` (and `lab/evals/verdicts/` until the evals were removed
+2026-12-14); Pi's folder counts only for what its scan
 reads, never `sessions/`, packages or sign-ins. Return to the app rescans when the last scan is
 over 10 s old. New Skill… needed nothing: it checks the folder on every keystroke. Not followed
 yet: the Knowledge screen's list of bases, Error Analysis edits made by `akit analysis`, a review

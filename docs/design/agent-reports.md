@@ -25,7 +25,7 @@ wrong. These are the agent's own words about its work.
 
 | # | Topic | Decision |
 |---|---|---|
-| A1 | Where | Error Analysis, a sixth tab after Evals (the Improve part of the loop); `akit reports` |
+| A1 | Where | Error Analysis, a sixth tab after Evals (the Improve part of the loop); `akit reports`. Since 2026-12-14, when the module review removed Evals, the fifth tab, after Reports |
 | A2 | Period | One Period picker: Today, Yesterday, Last 7/14/30 Days (default 7), This Month, or Custom with From and To (day and time); `--days N` or `--from`/`--to` with `YYYY-MM-DD` or `"YYYY-MM-DD HH:MM"`. A report counts by its message's time, not the session's |
 | A3 | Sections | Editable, one per line, other spellings after `|`; default Pi's three with the Russian headings it writes (`Решения агента`, `Улучшения автономности`, `Неизвестные факторы`, …). A heading counts when it is bold, a Markdown heading, or starts a line with a colon, so a name inside a sentence or in the AGENTS.md text a tool read is not a report. A section runs to the next heading, the next bold label or a paragraph that isn't a list item |
 | A4 | "none" | `none`, `- none identified`, `` `- none` ``, `нет`, `отсутствуют`, `No additional blind spots identified` and the like are left out; a report with nothing else counts as "only none" |

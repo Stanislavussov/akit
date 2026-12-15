@@ -81,6 +81,7 @@ Status: designed, not built. No fingerprint is computed in code (step 11 of
 `session-insights.md`). Layer evals once designed a second, narrower one, the home
 fingerprint; D2 (2026-10-08) dropped it: a layer eval pairs cells only within one eval
 run and records the Claude Code version per cell instead (`layer-evals.md`, "Baseline").
+Layer evals were removed 2026-12-14 by the module review.
 
 - Components, each hashed on its own:
   - `listing`: the text of the initial `skill_listing` after that start event (from the
@@ -118,7 +119,8 @@ type git, origin, commit, dirty).
   analysis decided to do without them (HEAD only).
 - A session can be a control task (Lab replay, error analysis control sets) only when it
   is clean, or dirty with a `diff_hash` (then it is marked as not reproducible from the
-  commit alone).
+  commit alone). Error analysis control sets were removed 2026-12-14 by the module review;
+  `dirty` and `diff_hash` have no user now.
 
 ## Failure signals
 

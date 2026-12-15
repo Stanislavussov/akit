@@ -1,5 +1,16 @@
 # Error analysis: failure modes across many sessions
 
+Removed 2026-12-14 by the module review (the user's decision): the controlled evals — the
+Evals tab (From Session…, Reproduction…, From Commit…, Check Reference, Run Cells…, Layer
+Sets), control cells in Lab, Try on Control Tasks… on a mode page, the Evals source of
+Attention, and every `akit analysis control` command — with the layer evals of
+`layer-evals.md`. The offline try of a fix before it is applied is gone; a fix is judged by
+its mode's check before and after T in production (`FixEvaluation`), as before. The data in
+`~/.akit/lab/evals` stays; nothing reads it. Old cells still load in Lab as plain runs; Lab
+replays and their hidden tests stay. [Controlled evals](#controlled-evals), the control set
+under [Fixes](#fixes), the evals folder under [Storage](#storage) and the control items of
+the [Implementation plan](#implementation-plan) are the design as built in 2026-10.
+
 Status: design 2026-10-01 (decided in a grilling session, reviewed against the evals
 literature, then revised against 2025–2026 practice); open questions decided the same day
 (see [Decisions](#decisions)). Built 2026-10-01/02, all eight slices, and merged to
@@ -786,7 +797,8 @@ fix applied, an anchor like `akit stats mark`.
   "helped" criterion. The user applies it.
 - **Signals**, from strongest to weakest. Randomized interleaving was rejected: AKit never
   changes the context of real sessions on its own.
-  1. **Control set**: controlled tasks, see [Controlled evals](#controlled-evals).
+  1. **Control set**: controlled tasks, see [Controlled evals](#controlled-evals). Removed
+     2026-12-14 by the module review.
   2. **The mode's check** over indexed sessions before and after T: the production
      signal, and the guard against regressions that offline tasks miss (as the Anthropic
      postmortem and Replit's write-up show).
@@ -794,8 +806,8 @@ fix applied, an anchor like `akit stats mark`.
   - **Production** (independent sessions): P(fail_after < fail_before) ≥ 0.95 under
     Beta(1,1) posteriors. Wilson intervals per group and Fisher's exact p are shown
     alongside.
-  - **Control set** (paired by task): the bootstrap over tasks of the per-task change in
-    pass rate puts at least 95% of its mass on improvement.
+  - **Control set** (paired by task, removed 2026-12-14): the bootstrap over tasks of the
+    per-task change in pass rate puts at least 95% of its mass on improvement.
   - **And not worse in production**: the mode's production check gives at most 50%
     posterior probability that its failure rate rose after T. A control set's "helped"
     needs it too: without production data (no applied fix with check results, or fewer
@@ -814,6 +826,9 @@ fix applied, an anchor like `akit stats mark`.
   - The transition matrix before/after T is shown as a difference.
 
 ## Controlled evals
+
+Removed 2026-12-14 by the module review (see the note at the top); below is the design as
+built.
 
 Error analysis answers "what breaks and how often" on real sessions. Controlled evals
 answer "did the fix help" on fixed tasks, where the mix of tasks can't move the number.
@@ -933,6 +948,8 @@ a minimal reproduction: the simplest request that triggers the mode.
                              # per agent in verdicts/<layer>.json (layer-evals.md, Storage)
 ```
 
+Since 2026-12-14 (controlled evals removed) nothing reads `~/.akit/lab/evals`; its files stay.
+
 All of it is local and never goes into the brain repo. Everything outside `modes/` is
 ignored by the local git repo, so notes and quotes never enter its history. A later export
 of `general` definitions (no exemplars) would need a scrub check first: an internal tool
@@ -947,7 +964,8 @@ Each slice is usable in the installed AKit and brings its own UI. Built on branc
 `AKitFoundation`, HEAD and signals in `AKitInsights`); commands `akit analysis …`,
 `akit lab new analysis`, `akit lab policy|sends`; screens Settings → Lab, Lab (Sends,
 review notes, batch and control runs) and Error Analysis (Modes, Review, Bootstrap,
-Reports, Evals).
+Reports, Evals). The control runs, the Evals tab and their items below were removed
+2026-12-14 by the module review.
 
 What differs from the text above, found while building or on real sessions:
 
@@ -992,15 +1010,16 @@ Status per slice: all done 2026-10-01/02, with the review fixes above.
 
 Not built (yet):
 
-- **Manual calibration** of 5 red and 2 green control cells ([Controlled
-  evals](#controlled-evals), sanity checks); red cells of a fixed setup aren't offered for
-  review on their own either (a cell is a Lab run the user can open).
+- **Manual calibration** (void since 2026-12-14: controlled evals removed) of 5 red and 2
+  green control cells ([Controlled evals](#controlled-evals), sanity checks); red cells of a
+  fixed setup aren't offered for review on their own either (a cell is a Lab run the user can
+  open).
 - **Merge and split proposals** for modes in general: only seeds that absorb more than 30%
   of the routed notes are flagged as umbrellas, and the rebuild marks groups that span
   several modes. Merges and splits are the user's own.
-- **Control "helped"** needs production data, which exists only after the fix is applied
-  and only for tasks of a single mode, so a draft tried on control tasks before it is
-  applied ends at "no conclusion".
+- **Control "helped"** (void since 2026-12-14: controlled evals removed) needs production
+  data, which exists only after the fix is applied and only for tasks of a single mode, so a
+  draft tried on control tasks before it is applied ends at "no conclusion".
 - **Tough calls from code checks**: no code check sets the flag; only judges do.
 
 1. **Sending policy and cost.**
@@ -1038,7 +1057,7 @@ Not built (yet):
      funnel or matrix behind the phase-agreement gate, comparison.
 7. **Fixes and controlled evals.**
    - Drafts and statuses; before/after T with the "helped" rule.
-   - Control sets as Lab replay tasks with the shared event parser.
+   - Control sets as Lab replay tasks with the shared event parser (removed 2026-12-14).
 8. **Judges and validation.**
    - LLM judges and heuristic code checks for 2–3 modes picked by the rule in
      [Checks](#checks), validated as in [Validation](#validation).
@@ -1070,7 +1089,8 @@ Decided by the user on 2026-10-01; they replace the open questions of the design
   of real sessions, stays read-only and the capture hook keeps printing nothing. The fix
   signals are control sets and before/after T.
 - **Controlled evals: Lab replay tasks**, extended to control tasks made from sessions and
-  to Pi. One runner and one UI; no promptfoo or Node dependency.
+  to Pi. One runner and one UI; no promptfoo or Node dependency. Removed 2026-12-14 by the
+  module review.
 - **Snapshot: HEAD only.** The capture hook records HEAD from `.git` files. Sessions that
   started with uncommitted changes can't become control tasks; minimal reproductions cover
   them.
@@ -1085,6 +1105,7 @@ Decided by the user on 2026-10-01; they replace the open questions of the design
 - **Scrub: gitleaks rules ported to Swift** next to `SecretFilter`, plus own patterns and the
   hex allowlist. No new dependency.
 - **Control sets:** HEAD snapshots from now on, minimal reproductions for older sessions.
+  Void since 2026-12-14 (controlled evals removed); the capture hook still records HEAD.
 - **Claude Code `/insights`:** a one-time manual comparison, not part of AKit.
 
 ## Caveats

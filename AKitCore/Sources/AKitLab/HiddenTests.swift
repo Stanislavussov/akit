@@ -1,7 +1,7 @@
 import AKitFoundation
 import Foundation
 
-/// The oracle of a task made from a commit, shared by replays and control cells: after the
+/// The oracle of a replay, a task made from a commit: after the
 /// agent, the commit's own test files are copied into the work folder, the package is built
 /// once, and each fail-to-pass and pass-to-pass test runs in its own process
 /// (`SwiftTests`, under the memory watchdog).
