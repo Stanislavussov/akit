@@ -74,7 +74,7 @@ struct NoteWindowContent: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Divider()
                 }
-                NoteReadView(text: note.text) { link in
+                NoteReadView(text: note.text, image: { [ref] link in KnowledgeBase(root: URL(filePath: ref.base)).image(link, note: ref.note) }) { link in
                     if let target = model.noteWindowLink(link, from: ref.note) {
                         openWindow(id: NoteWindow.id, value: NoteWindowRef(base: ref.base, note: target))
                     }

@@ -317,12 +317,13 @@ public struct KnowledgeBase: Sendable, Hashable {
                               maps: files.filter { $0.pathExtension == "excalidraw" }.map { Self.id(of: $0, areas: areasFolder) })
     }
 
-    /// The groups of an area (K37): its folders, except `maps/` (links there mean maps) and
-    /// hidden ones, sorted by name. An empty folder is a group too, until git loses it.
+    /// The groups of an area (K37): its folders, except `maps/` (links there mean maps), `assets/`
+    /// (the images of the notes beside it, K47) and hidden ones, sorted by name. An empty folder is
+    /// a group too, until git loses it.
     public func groups(area: String) -> [String] {
         guard let folder = try? areaFolder(area) else { return [] }
         return FileWalk.children(of: folder).filter(FileWalk.isDirectory).map { Self.nfc($0.lastPathComponent) }
-            .filter { Self.validName($0) && $0.lowercased() != "maps" }
+            .filter { Self.validName($0) && !["maps", KnowledgeImages.folderName].contains($0.lowercased()) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 

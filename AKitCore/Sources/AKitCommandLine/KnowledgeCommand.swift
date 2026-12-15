@@ -127,8 +127,8 @@ extension AKitCLI {
                                         marks: [{kind, note, edge, link, message}], candidates}
 
     Propose (agents: the only way an agent changes the base; the person accepts or rejects):
-      akit kb propose --note AREA/NAME (--file F | --stdin) [--set KEY=VALUE]… [--reason T]
-                      [--author NAME] [--json] [--base PATH|WORLD]
+      akit kb propose --note AREA/NAME (--file F | --stdin) [--set KEY=VALUE]… [--attach IMAGE]…
+                      [--reason T] [--author NAME] [--json] [--base PATH|WORLD]
                                         Propose a change of a note, written only to
                                         inbox/<date>-<slug>.md (never committed). For an existing
                                         note the text is ## Heading blocks (each replaces that
@@ -137,9 +137,15 @@ extension AKitCLI {
                                         note's frontmatter stays when the text has none). A note
                                         that doesn't exist yet gets the whole text, in a new area
                                         too (created on Accept). --set changes frontmatter
-                                        properties. Prints the diff Accept would write. Refused:
-                                        a path outside areas/, a secret, a broken [[link]].
-                                        --json: {id, path, kind, target, checks, diff}
+                                        properties. --attach brings an image (png, jpg, gif, webp,
+                                        heic, svg, pdf; at most 20 MB; its name letters, digits,
+                                        . _ -) that the text shows as ![caption](assets/NAME): it
+                                        waits in inbox/<id>.assets/, and Accept copies it into
+                                        assets/ beside the note, in the note's commit. Prints the
+                                        diff Accept would write. Refused: a path outside areas/, a
+                                        secret, a broken [[link]], an image no link shows or a
+                                        link to an image neither attached nor in assets/.
+                                        --json: {id, path, kind, target, checks, diff, images}
       akit kb propose --arrow "A -kind-> B" [--map MAP] [--reason T] [--author NAME] [--json]
                                         Propose an arrow between two notes (on the map MAP): the
                                         person draws it on the map in the app
@@ -935,11 +941,17 @@ extension AKitCLI {
             let note = args.value("--note"), arrow = args.value("--arrow"), map = args.value("--map")
             let file = args.value("--file"), stdin = args.flag("--stdin")
             let reason = args.value("--reason"), author = args.value("--author")
-            let sets = args.values("--set")
+            let sets = args.values("--set"), attached = args.values("--attach")
             try args.finish()
-            let usage = "Use: akit kb propose --note AREA/NAME (--file F | --stdin) [--set KEY=VALUE]… [--reason T] [--json], akit kb propose --arrow \"A -kind-> B\" [--map MAP] [--reason T] [--json], or akit kb propose --map AREA/NAME (--file F.excalidraw | --stdin) [--reason T] [--json]"
+            let usage = "Use: akit kb propose --note AREA/NAME (--file F | --stdin) [--set KEY=VALUE]… [--attach IMAGE]… [--reason T] [--json], akit kb propose --arrow \"A -kind-> B\" [--map MAP] [--reason T] [--json], or akit kb propose --map AREA/NAME (--file F.excalidraw | --stdin) [--reason T] [--json]"
             guard [note, arrow].compactMap(\.self).count == 1 || (note == nil && arrow == nil && map != nil) else { throw Failure(message: usage) }
             if file != nil, stdin { throw Failure(message: "Use --file F or --stdin, not both.") }
+            if note == nil, !attached.isEmpty { throw Failure(message: "--attach goes with --note: only a note proposal brings images.") }
+            let images = try attached.map { path in
+                let url = resolve(path, cwd: cwd, env: env)
+                guard let data = try? Data(contentsOf: url) else { throw Failure(message: "Can't read \(url.path).") }
+                return KnowledgeInbox.Image(name: url.lastPathComponent, data: data)
+            }
             let change: KnowledgeInbox.Draft.Change
             if note == nil, arrow == nil, let map {
                 if !sets.isEmpty { throw Failure(message: "A map proposal has no properties. \(usage)") }
@@ -966,16 +978,21 @@ extension AKitCLI {
             let harness = author ?? (env.variables["CLAUDECODE"].flatMap { $0.isEmpty ? nil : "claude" })
             let base = try await writable(chosen)
             let proposal: KnowledgeProposal, checks: [KnowledgeInbox.Check]
-            do { (proposal, checks) = try base.propose(.init(change, reason: reason, author: harness)) } catch { throw Failure(message: error.message) }
+            do { (proposal, checks) = try base.propose(.init(change, reason: reason, author: harness, images: images)) } catch {
+                throw Failure(message: error.message)
+            }
             // A note proposal shows what Accept would write (K39).
             let diff = proposal.kind == .note ? (try? base.planAccept(proposal))?.diff : nil
+            let waiting = images.map { KnowledgeInbox.imagesPath(of: proposal.id) + "/" + $0.name }
             if json {
                 out(encode(ProposeAnswer(id: proposal.id, path: proposal.path, kind: proposal.kind.rawValue, target: proposal.target, checks: checks,
-                                         draft: proposal.kind == .map ? KnowledgeInbox.draftPath(of: proposal.id) : nil, diff: diff)))
+                                         draft: proposal.kind == .map ? KnowledgeInbox.draftPath(of: proposal.id) : nil, diff: diff,
+                                         images: waiting)))
             } else {
                 let marks = checks.filter { $0.status != .passed || $0.message != nil }.map { "  \($0.name): \($0.message ?? $0.status.rawValue)" }
                 let draft = proposal.kind == .map ? " The draft is \(KnowledgeInbox.draftPath(of: proposal.id)); the person accepts it in Knowledge → Inbox." : ""
-                out(([proposal.id, "Proposed in \(proposal.path), for the person to accept or reject (not committed).\(draft)"] + marks
+                let beside = waiting.isEmpty ? "" : " The images wait in \(KnowledgeInbox.imagesPath(of: proposal.id))/."
+                out(([proposal.id, "Proposed in \(proposal.path), for the person to accept or reject (not committed).\(draft)\(beside)"] + marks
                     + (diff.map { ["Accept would write:", $0] } ?? [])).joined(separator: "\n"))
             }
             return 0
@@ -996,7 +1013,8 @@ extension AKitCLI {
                         check.marks.map { "\n    mark \($0.kind.rawValue): \($0.message)" }.joined()
                             + (check.stale ? "\n    (the marks are from before the proposal changed: akit kb check \(entry.id))" : "")
                     } ?? ""
-                    return "\(entry.id)  \(what)" + (entry.reason.map { "\n    \($0)" } ?? "") + marks.joined() + model
+                    let images = entry.images.isEmpty ? "" : "\n    images: \(entry.images.joined(separator: ", "))"
+                    return "\(entry.id)  \(what)" + (entry.reason.map { "\n    \($0)" } ?? "") + images + marks.joined() + model
                 }.joined(separator: "\n"))
             }
             return 0
@@ -1033,14 +1051,17 @@ extension AKitCLI {
             } catch {
                 throw Failure(message: error.message)
             }
+            let newImages = plan.images.filter(\.new).map(\.path)
+            let images = newImages.isEmpty ? "" : " and \(newImages.count) image\(newImages.count == 1 ? "" : "s") (\(newImages.joined(separator: ", ")))"
             if json {
                 out(encode(AcceptAnswer(base: base.root.path, id: proposal.id, kind: proposal.kind.rawValue, note: plan.note, path: plan.notePath,
-                                        newArea: plan.newArea, accepted: yes, backup: backup?.path, diff: plan.diff, message: nil)))
+                                        newArea: plan.newArea, accepted: yes, backup: backup?.path, diff: plan.diff, message: nil,
+                                        images: plan.images)))
             } else if yes {
-                out("Accepted \(proposal.id): wrote \(plan.notePath)" + (plan.newArea ? " (a new area)" : "")
+                out("Accepted \(proposal.id): wrote \(plan.notePath)" + (plan.newArea ? " (a new area)" : "") + images
                     + ", committed; the proposal is removed." + (backup.map { " Backup: \(FileWalk.tilde($0, home: home))." } ?? "") + "\n" + plan.diff)
             } else {
-                out("Would write \(plan.notePath)" + (plan.newArea ? " (a new area)" : "")
+                out("Would write \(plan.notePath)" + (plan.newArea ? " (a new area)" : "") + images
                     + " and commit it, removing the proposal \(proposal.id). Run again with --yes to do it:\n" + plan.diff)
             }
             return 0
@@ -1154,8 +1175,10 @@ extension AKitCLI {
         var draft: String? = nil
         /// A note proposal's diff, what Accept would write (K39); left out for the other kinds.
         var diff: String? = nil
+        /// A note proposal's images waiting in `inbox/<id>.assets/` (K47); left out without any.
+        var images: [String] = []
 
-        private enum CodingKeys: String, CodingKey { case id, path, kind, target, checks, draft, diff }
+        private enum CodingKeys: String, CodingKey { case id, path, kind, target, checks, draft, diff, images }
 
         func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
@@ -1166,6 +1189,7 @@ extension AKitCLI {
             try container.encode(checks, forKey: .checks)
             try container.encodeIfPresent(draft, forKey: .draft)
             try container.encodeIfPresent(diff, forKey: .diff)
+            if !images.isEmpty { try container.encode(images, forKey: .images) }
         }
     }
 
@@ -1247,8 +1271,10 @@ extension AKitCLI {
         let backup: String?
         let diff: String?
         let message: String?
+        /// The images Accept writes (or wrote) into the note's `assets/` (K47).
+        var images: [KnowledgeInbox.PlannedImage] = []
 
-        private enum CodingKeys: String, CodingKey { case base, id, kind, note, path, newArea, accepted, backup, diff, message }
+        private enum CodingKeys: String, CodingKey { case base, id, kind, note, path, newArea, accepted, backup, diff, message, images }
 
         func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
@@ -1262,6 +1288,7 @@ extension AKitCLI {
             try container.encode(backup, forKey: .backup)
             try container.encode(diff, forKey: .diff)
             try container.encode(message, forKey: .message)
+            try container.encode(images, forKey: .images)
         }
     }
 

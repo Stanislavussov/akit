@@ -87,7 +87,9 @@ struct NotePanel: View {
                 .onChange(of: draft) { _, text in model.save(text) }
                 .onChange(of: model.text) { _, text in if text != draft { draft = text } }
         } else {
+            let note = model.noteEntry?.id
             NoteReadView(text: model.text, section: model.sectionTarget, grey: Set(checks.compactMap(\.link)),
+                         image: { [base = model.base] link in note.flatMap { base?.image(link, note: $0) } },
                          askAbout: { model.showAsk(passage: $0) }, marks: findMarks) { model.follow(link: $0) }
         }
     }
@@ -415,14 +417,16 @@ private struct PropertyField: View {
 }
 
 /// A note as Obsidian shows it: its frontmatter as a small table, then the Markdown drawn —
-/// headings, lists, tables, quotes and callouts, code, Mermaid diagrams. `[[links]]` open the note
-/// or map they point to (`follow`). The links and paths lint flags (`grey`: broken or ambiguous
-/// links, unknown repos, missing files) are grey.
+/// headings, lists, tables, quotes and callouts, code, Mermaid diagrams, images (K47). `[[links]]`
+/// open the note or map they point to (`follow`). The links and paths lint flags (`grey`: broken or
+/// ambiguous links, unknown repos, missing files) are grey.
 struct NoteReadView: View {
     let text: String
     /// A heading to scroll to (a search hit's section).
     var section: String?
     var grey: Set<String> = []
+    /// The file of an image link of the note (`assets/x.png`), nil when it has none in the base.
+    var image: (String) -> URL? = { _ in nil }
     /// Ask Pi About This Section: the section's Markdown. nil: no menu.
     var askAbout: ((String) -> Void)?
     /// Find in the note: the matches to mark, `current` counted over the whole note (its
@@ -463,7 +467,8 @@ struct NoteReadView: View {
                     }
                     // One block per `##` section, so a right-click can ask about that section (K30).
                     ForEach(Array(chunks.enumerated()), id: \.offset) { index, chunk in
-                        NoteChunkView(text: chunk, grey: grey, marks: marks?.shifted(by: starts?.chunks[index] ?? 0), askAbout: askAbout)
+                        NoteChunkView(text: chunk, grey: grey, marks: marks?.shifted(by: starts?.chunks[index] ?? 0), image: image,
+                                      askAbout: askAbout)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -505,7 +510,7 @@ struct NoteReadView: View {
             return total
         }
         let chunks = chunks.map { chunk in
-            defer { total += NoteChunkView.text(chunk, grey: grey).matches(of: query) }
+            defer { total += NoteChunkView.matches(of: query, in: chunk, grey: grey) }
             return total
         }
         return (front, chunks, total)
@@ -627,8 +632,41 @@ private struct NoteChunkView: View {
     let text: String
     let grey: Set<String>
     var marks: TextMarks?
+    let image: (String) -> URL?
     let askAbout: ((String) -> Void)?
     @State private var hovering = DebugSnapshot.options?.tab == "knowledge-ask-section"
+
+    /// A run of the section's text, or one of its images: a line that is only `![caption](link)`
+    /// with a link inside the base (no web or `data:` link), outside code fences.
+    enum Piece {
+        case text(String)
+        case image(caption: String, link: String)
+    }
+
+    static func pieces(_ text: String) -> [Piece] {
+        var pieces: [Piece] = []
+        var lines: [Substring] = []
+        var fence: String?
+        func flush() {
+            if !lines.isEmpty { pieces.append(.text(lines.joined(separator: "\n"))) }
+            lines = []
+        }
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if let open = fence {
+                if trimmed.hasPrefix(open) { fence = nil }
+            } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                fence = String(trimmed.prefix { $0 == "`" || $0 == "~" })
+            } else if let found = KnowledgeImages.line(String(line)), !found.link.contains(":") {
+                flush()
+                pieces.append(.image(caption: found.caption, link: found.link))
+                continue
+            }
+            lines.append(line)
+        }
+        flush()
+        return pieces
+    }
 
     /// A section drawn as the read view draws it.
     static func text(_ text: String, grey: Set<String>, marks: TextMarks? = nil) -> MarkdownText {
@@ -636,25 +674,77 @@ private struct NoteChunkView: View {
                      inlineText: { NoteReadView.inline($0, grey: grey) }, marks: marks)
     }
 
+    /// How many matches of `query` Find counts in the section: in its text, not its images.
+    static func matches(of query: String, in text: String, grey: Set<String>) -> Int {
+        pieces(text).reduce(0) { sum, piece in
+            guard case .text(let run) = piece else { return sum }
+            return sum + Self.text(run, grey: grey).matches(of: query)
+        }
+    }
+
     var body: some View {
-        Self.text(text, grey: grey, marks: marks)
-            .padding(.trailing, askAbout == nil ? 0 : 22)
-            .contentShape(Rectangle())
-            .onHover { hovering = $0 || DebugSnapshot.options?.tab == "knowledge-ask-section" }
-            .overlay(alignment: .topTrailing) {
-                if let askAbout, hovering {
-                    Button("Ask Pi About This Section", systemImage: "bubble.left.and.text.bubble.right") { ask(askAbout) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("Ask Pi about this section: it goes with your next question as the passage")
+        let pieces = Self.pieces(text)
+        let starts = marks.map { marks in
+            pieces.reduce(into: [0]) { starts, piece in
+                guard case .text(let run) = piece else { return starts.append(starts.last ?? 0) }
+                starts.append((starts.last ?? 0) + Self.text(run, grey: grey).matches(of: marks.query))
+            }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
+                switch piece {
+                case .text(let run):
+                    Self.text(run, grey: grey, marks: marks?.shifted(by: starts?[index] ?? 0))
+                case .image(let caption, let link):
+                    NoteImageView(caption: caption, link: link, file: image(link))
                 }
             }
-            .contextMenu {
-                if let askAbout { Button("Ask Pi About This Section") { ask(askAbout) } }
+        }
+        .padding(.trailing, askAbout == nil ? 0 : 22)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 || DebugSnapshot.options?.tab == "knowledge-ask-section" }
+        .overlay(alignment: .topTrailing) {
+            if let askAbout, hovering {
+                Button("Ask Pi About This Section", systemImage: "bubble.left.and.text.bubble.right") { ask(askAbout) }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Ask Pi about this section: it goes with your next question as the passage")
             }
+        }
+        .contextMenu {
+            if let askAbout { Button("Ask Pi About This Section") { ask(askAbout) } }
+        }
     }
 
     private func ask(_ askAbout: (String) -> Void) { askAbout(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+}
+
+/// An image of a note (K47): the picture at most its own size, its caption under it; a
+/// double-click opens it in the default app. A link to no image in the base says so.
+private struct NoteImageView: View {
+    let caption: String
+    let link: String
+    let file: URL?
+    @State private var picture: NSImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let file, let picture {
+                Image(nsImage: picture)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: picture.size.width, maxHeight: min(picture.size.height, 640), alignment: .leading)
+                    .onTapGesture(count: 2) { NSWorkspace.shared.open(file) }
+                    .help("Double-click to open \(file.lastPathComponent)")
+            } else {
+                Label("No image \(link) in the base", systemImage: "photo.badge.exclamationmark")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if !caption.isEmpty { Text(caption).font(.caption).foregroundStyle(.secondary) }
+        }
+        .task(id: file) { picture = file.flatMap(NSImage.init(contentsOf:)) }
+    }
 }
 
 /// Relations: the arrows to and from the note on every map (read only; draw them on a map). The

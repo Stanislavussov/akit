@@ -167,6 +167,11 @@ private struct ProposalDetail: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    if !entry.images.isEmpty, let base = model.base {
+                        GroupBox("Images") {
+                            ProposalImagesView(folder: base.root.appending(path: KnowledgeInbox.imagesPath(of: entry.id)), names: entry.images)
+                        }
+                    }
                     if entry.kind != .map {
                         GroupBox(entry.kind == .arrow ? "Arrow" : "What Accept writes") {
                             Group {
@@ -190,6 +195,48 @@ private struct ProposalDetail: View {
                 .padding(12)
             }
         }
+    }
+}
+
+/// The images a note proposal brings (K47), as they wait in `inbox/<id>.assets/`: a thumbnail
+/// each with its name; a double-click opens one in the default app.
+private struct ProposalImagesView: View {
+    let folder: URL
+    let names: [String]
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(names, id: \.self) { name in
+                    let file = folder.appending(path: name)
+                    VStack(spacing: 4) {
+                        ProposalThumbnail(file: file)
+                            .frame(width: 160, height: 120)
+                            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
+                            .onTapGesture(count: 2) { NSWorkspace.shared.open(file) }
+                            .help("Double-click to open \(name)")
+                        Text(name).font(.caption).lineLimit(1).truncationMode(.middle).frame(width: 160)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+private struct ProposalThumbnail: View {
+    let file: URL
+    @State private var picture: NSImage?
+
+    var body: some View {
+        Group {
+            if let picture {
+                Image(nsImage: picture).resizable().scaledToFit()
+            } else {
+                Image(systemName: "photo").foregroundStyle(.secondary)
+            }
+        }
+        .task(id: file) { picture = NSImage(contentsOf: file) }
     }
 }
 
@@ -310,7 +357,10 @@ struct AcceptProposalSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Accept Proposal").font(.title3.bold())
-            Text("Writes \(plan.notePath)" + (plan.newArea ? " in a new area" : "") + " and commits it with the proposal's removal, in one commit. "
+            let images = plan.images.filter(\.new).count
+            Text("Writes \(plan.notePath)" + (plan.newArea ? " in a new area" : "")
+                + (images == 0 ? "" : " and \(images) image\(images == 1 ? "" : "s") into its assets/ folder")
+                + " and commits it with the proposal's removal, in one commit. "
                 + (plan.original == nil ? "" : "The note as it is now is backed up in ~/.akit/local/backups/knowledge first."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             GroupBox {

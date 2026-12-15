@@ -190,9 +190,11 @@ public enum KnowledgeInbox {
         public let change: Change
         public let reason: String?
         public let author: String?
+        /// `--attach FILE…` of a note proposal (K47): the images it brings for the note's `assets/`.
+        public let images: [Image]
 
-        public init(_ change: Change, reason: String? = nil, author: String? = nil) {
-            (self.change, self.reason, self.author) = (change, reason, author)
+        public init(_ change: Change, reason: String? = nil, author: String? = nil, images: [Image] = []) {
+            (self.change, self.reason, self.author, self.images) = (change, reason, author, images)
         }
     }
 
@@ -212,6 +214,8 @@ public enum KnowledgeInbox {
         /// The check model's marks (5.2); nil when the proposal wasn't checked.
         public let modelCheck: ModelCheck?
         public let proposal: KnowledgeProposal?
+        /// The names of the images waiting beside it (K47).
+        public let images: [String]
 
         /// A stored model check as listed: `stale` when the proposal changed since.
         public struct ModelCheck: Sendable, Equatable, Encodable {
@@ -223,12 +227,13 @@ public enum KnowledgeInbox {
 
         public init(id: String, path: String, kind: KnowledgeProposal.Kind?, target: String?, reason: String?, created: String?,
                     author: String?, set: [KnowledgeProposal.Setting], arrow: KnowledgeProposal.Arrow?, checks: [Check],
-                    modelCheck: ModelCheck? = nil, proposal: KnowledgeProposal?) {
+                    modelCheck: ModelCheck? = nil, proposal: KnowledgeProposal?, images: [String] = []) {
             (self.id, self.path, self.kind, self.target, self.reason, self.created) = (id, path, kind, target, reason, created)
             (self.author, self.set, self.arrow, self.checks, self.modelCheck, self.proposal) = (author, set, arrow, checks, modelCheck, proposal)
+            self.images = images
         }
 
-        private enum CodingKeys: String, CodingKey { case id, path, kind, target, reason, created, author, set, arrow, checks, modelCheck }
+        private enum CodingKeys: String, CodingKey { case id, path, kind, target, reason, created, author, set, arrow, checks, modelCheck, images }
 
         public func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
@@ -243,6 +248,7 @@ public enum KnowledgeInbox {
             try container.encode(arrow, forKey: .arrow)
             try container.encode(checks, forKey: .checks)
             try container.encode(modelCheck, forKey: .modelCheck) // null before a check
+            try container.encode(images, forKey: .images)
         }
     }
 
@@ -257,6 +263,8 @@ public enum KnowledgeInbox {
         public let planned: String
         /// The area folder doesn't exist yet: Accept creates it (K23).
         public let newArea: Bool
+        /// The images the proposal brings, for the note's `assets/` (K47).
+        public var images: [PlannedImage] = []
 
         /// The planned text differs from the note's bytes now (always for a new note).
         public var changes: Bool { original != Data(planned.utf8) }
@@ -325,6 +333,10 @@ extension KnowledgeBase {
         let author = draft.author?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         var proposal: Proposal
         var mapDraft: Data?
+        let isNote = if case .note = draft.change { true } else { false }
+        if !draft.images.isEmpty, !isNote {
+            throw Failure(message: "Only a note proposal brings images (--note AREA/NAME … --attach FILE).")
+        }
         switch draft.change {
         case .note(let name, let body, let set):
             if body.utf8.count > KnowledgeInbox.maxBytes {
@@ -362,25 +374,29 @@ extension KnowledgeBase {
             proposal = Proposal(id: "", kind: .map, target: target.id, reason: reason, created: created, author: author,
                                 body: KnowledgeInbox.mapSummary(scene))
         }
-        let checks = checks(of: proposal, draft: mapDraft)
+        let checks = checks(of: proposal, draft: mapDraft, images: draft.images)
         let failed = checks.filter { $0.status == .failed }
         if !failed.isEmpty {
             throw Failure(message: "Refused, nothing was written: " + failed.map { $0.message ?? $0.name }.joined(separator: " "))
         }
         if proposal.kind == .note {
-            _ = try planAccept(proposal) // the change applies to the note as it is now
+            _ = try planAccept(proposal, images: draft.images) // the change applies to the note as it is now
         }
         let id = try newProposalID(for: proposal, now: now)
         proposal = Proposal(id: id, kind: proposal.kind, target: proposal.target, reason: proposal.reason, created: proposal.created,
                             author: proposal.author, set: proposal.set, arrow: proposal.arrow, body: proposal.body)
         let draftFile = root.appending(path: KnowledgeInbox.draftPath(of: id))
+        let imagesFolder = root.appending(path: KnowledgeInbox.imagesPath(of: id), directoryHint: .isDirectory)
         do {
             try FileManager.default.createDirectory(at: inboxFolder, withIntermediateDirectories: true)
-            // The draft first: a map proposal is never without it.
+            // The draft and the images first: a proposal is never without them.
             if let mapDraft { try mapDraft.write(to: draftFile, options: .withoutOverwriting) }
+            if !draft.images.isEmpty { try FileManager.default.createDirectory(at: imagesFolder, withIntermediateDirectories: false) }
+            for image in draft.images { try image.data.write(to: imagesFolder.appending(path: image.name), options: .withoutOverwriting) }
             try Data(proposal.text.utf8).write(to: root.appending(path: proposal.path), options: .withoutOverwriting)
         } catch {
             if mapDraft != nil { try? FileManager.default.removeItem(at: draftFile) }
+            if !draft.images.isEmpty { try? FileManager.default.removeItem(at: imagesFolder) }
             throw Failure(message: "Couldn't write \(proposal.path): \(error.localizedDescription)")
         }
         return (proposal, checks)
@@ -401,8 +417,9 @@ extension KnowledgeBase {
         let stem = formatter.string(from: now) + "-" + (KnowledgeInbox.slug(subject).nilIfEmpty ?? "proposal")
         for counter in 1...999 {
             let id = counter == 1 ? stem : "\(stem)-\(counter)"
-            if !FileManager.default.fileExists(atPath: root.appending(path: KnowledgeInbox.path(of: id)).path),
-               !FileManager.default.fileExists(atPath: root.appending(path: KnowledgeInbox.draftPath(of: id)).path) { return id }
+            let taken = [KnowledgeInbox.path(of: id), KnowledgeInbox.draftPath(of: id), KnowledgeInbox.imagesPath(of: id)]
+                .contains { FileManager.default.fileExists(atPath: root.appending(path: $0).path) }
+            if !taken { return id }
         }
         throw Failure(message: "inbox/ has too many proposals named \(stem); accept or reject some first.")
     }
@@ -440,6 +457,9 @@ extension KnowledgeBase {
         }
         if parts.dropLast().contains(where: { $0.lowercased() == "maps" }) {
             throw Failure(message: "\(refused) a note can't go into a maps/ folder: links there mean maps.")
+        }
+        if parts.dropLast().contains(where: { $0.lowercased() == KnowledgeImages.folderName }) {
+            throw Failure(message: "\(refused) a note can't go into an assets/ folder: it holds the images of the notes beside it.")
         }
         guard Self.isWithin(noteFile(value), areasFolder) else { throw Failure(message: "\(refused) its folder is outside areas/.") }
         let newArea = (try? areaFolder(parts[0])) == nil
@@ -527,9 +547,11 @@ extension KnowledgeBase {
                 KnowledgeInbox.Entry.ModelCheck(model: result.model, checked: result.checked,
                                                 stale: result.proposalHash != KnowledgeCheck.hash(proposal), marks: result.marks)
             }
+            let images = images(ofProposal: id)
             return KnowledgeInbox.Entry(id: id, path: path, kind: proposal.kind, target: proposal.target, reason: proposal.reason,
                                         created: proposal.created, author: proposal.author, set: proposal.set, arrow: proposal.arrow,
-                                        checks: checks(of: proposal), modelCheck: stored, proposal: proposal)
+                                        checks: checks(of: proposal, draft: draft(of: proposal), images: images), modelCheck: stored,
+                                        proposal: proposal, images: images.map(\.name))
         }.sorted { $0.id < $1.id }
     }
 
@@ -548,19 +570,27 @@ extension KnowledgeBase {
     }
 
     /// The checks without a model, run against the base as it is now. A map proposal's draft is
-    /// read from `inbox/<id>.excalidraw`.
+    /// read from `inbox/<id>.excalidraw`, a note proposal's images from `inbox/<id>.assets/`.
     public func checks(of proposal: Proposal) -> [KnowledgeInbox.Check] {
-        checks(of: proposal, draft: proposal.kind == .map ? try? Data(contentsOf: root.appending(path: KnowledgeInbox.draftPath(of: proposal.id))) : nil)
+        checks(of: proposal, draft: draft(of: proposal), images: images(ofProposal: proposal.id))
     }
 
-    /// The checks with a map proposal's draft as given (`propose` checks it before it is written).
-    func checks(of proposal: Proposal, draft: Data?) -> [KnowledgeInbox.Check] {
+    /// A map proposal's draft as it waits in `inbox/`; nil for another proposal.
+    private func draft(of proposal: Proposal) -> Data? {
+        proposal.kind == .map ? try? Data(contentsOf: root.appending(path: KnowledgeInbox.draftPath(of: proposal.id))) : nil
+    }
+
+    /// The checks with a map proposal's draft and a note proposal's images as given (`propose`
+    /// checks them before they are written).
+    func checks(of proposal: Proposal, draft: Data?, images: [KnowledgeInbox.Image] = []) -> [KnowledgeInbox.Check] {
         var checks: [KnowledgeInbox.Check] = []
         var texts = [proposal.body, proposal.reason ?? "", proposal.arrow?.text ?? "", proposal.arrow?.map ?? "", proposal.target ?? ""]
             + proposal.set.flatMap { [$0.key, $0.value] }
         if proposal.kind == .map, let draft, case .success(let scene) = ExcalidrawFile.parse(draft) {
             texts += scene.elements.flatMap { [$0.text ?? "", $0.link ?? ""] }
         }
+        // An SVG is text and could carry a secret like any other.
+        texts += images.filter { $0.name.lowercased().hasSuffix(".svg") }.map { String(decoding: $0.data, as: UTF8.self) }
         checks.append(texts.contains(where: KnowledgeInbox.hasSecret)
             ? .init(name: "secret", status: .failed, message: "The proposal holds what looks like a secret (a token, a key or a password); a base never keeps one.")
             : .init(name: "secret", status: .passed))
@@ -596,6 +626,7 @@ extension KnowledgeBase {
             } else {
                 checks.append(.init(name: "links", status: .passed))
             }
+            if let check = imagesCheck(proposal, note: found.id, images: images) { checks.append(check) }
             if let merged = try? merged(proposal), merged.note.kind == KnowledgeTask.kind {
                 let problems = KnowledgeTask.problems(merged.note)
                 if !problems.isEmpty {
@@ -634,17 +665,24 @@ extension KnowledgeBase {
     /// person draws it in the app), for a proposal whose checks fail now, and for a body that
     /// doesn't fit the note. An existing note takes `## Heading` blocks (each replaces its section
     /// or is appended) or its whole text (frontmatter or a `# title` first): that replaces the
-    /// note, whose frontmatter stays when the text has none. Properties come with `set`.
+    /// note, whose frontmatter stays when the text has none. Properties come with `set`, images
+    /// with `inbox/<id>.assets/` (K47).
     public func planAccept(_ proposal: Proposal) throws(Failure) -> KnowledgeInbox.Plan {
+        try planAccept(proposal, images: images(ofProposal: proposal.id))
+    }
+
+    /// `planAccept` with the images as given (`propose` plans before they are written).
+    func planAccept(_ proposal: Proposal, images: [KnowledgeInbox.Image]) throws(Failure) -> KnowledgeInbox.Plan {
         guard proposal.kind == .note else {
             throw Failure(message: proposal.kind == .map ? KnowledgeInbox.mapMessage : KnowledgeInbox.arrowMessage(proposal))
         }
-        if let failed = checks(of: proposal).first(where: { $0.status == .failed }) {
+        if let failed = checks(of: proposal, draft: nil, images: images).first(where: { $0.status == .failed }) {
             throw Failure(message: "The proposal fails its \(failed.name) check: \(failed.message ?? "")")
         }
         let merged = try merged(proposal)
         return KnowledgeInbox.Plan(proposal: proposal, note: merged.target.id, notePath: notePath(merged.target.id), original: merged.original,
-                                   planned: merged.note.text, newArea: merged.target.newArea)
+                                   planned: merged.note.text, newArea: merged.target.newArea,
+                                   images: plannedImages(images, note: merged.target.id))
     }
 
     /// The note a note proposal makes (`planAccept` without the checks; the `task` check reads it
@@ -714,10 +752,11 @@ extension KnowledgeBase {
     }
 
     /// Writes a planned Accept: commits the pending edits first (U2), backs the note up (P3,
-    /// `~/.akit/local/backups/knowledge/<world>/<time>/`), writes it (a new area's folder too),
-    /// removes the proposal file and commits the note (and the removal, were the proposal ever
-    /// tracked) in one commit. Refused when the note or the proposal changed since the plan; on a
-    /// commit failure the note and the proposal are put back.
+    /// `~/.akit/local/backups/knowledge/<world>/<time>/`), writes it (a new area's folder too) and
+    /// its new images (K47), removes the proposal file and commits the note and the images (and the
+    /// removal, were the proposal ever tracked) in one commit, then removes `inbox/<id>.assets/`.
+    /// Refused when the note, the proposal or an image changed since the plan; on a commit failure
+    /// the note, the images and the proposal are put back.
     @discardableResult
     public func accept(_ plan: KnowledgeInbox.Plan, env: HarnessEnvironment, now: Date = .now) async throws(Failure) -> KnowledgeInbox.Accepted {
         _ = await KnowledgeCommitQueue(base: root, env: env).flush()
@@ -730,6 +769,7 @@ extension KnowledgeBase {
               KnowledgeProposal.parse(String(decoding: proposalData, as: UTF8.self)) == plan.proposal else {
             throw Failure(message: "\(plan.proposal.path) changed or is gone; nothing was written.")
         }
+        let images = try imagesToWrite(plan)
         let fm = FileManager.default
         var backup: URL?
         if let original = plan.original {
@@ -739,29 +779,55 @@ extension KnowledgeBase {
         }
         let keep = root.appending(path: KnowledgeInbox.keepFile)
         let addsKeep = !fm.fileExists(atPath: keep.path)
+        var written: [String] = []
         do {
             try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            for (image, data) in images {
+                let target = root.appending(path: image.path)
+                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: target, options: .withoutOverwriting)
+                written.append(image.path)
+            }
             try Data(plan.planned.utf8).write(to: file, options: .atomic)
             if addsKeep { try Data().write(to: keep) }
             try fm.removeItem(at: proposalFile)
         } catch {
-            restore(plan, proposal: proposalData, keep: addsKeep ? keep : nil)
+            restore(plan, proposal: proposalData, keep: addsKeep ? keep : nil, images: written)
             throw Failure(message: "Couldn't write \(plan.notePath) (\(error.localizedDescription)); the note and the proposal are as they were.")
         }
-        let paths = [plan.notePath, plan.proposal.path] + (addsKeep ? [KnowledgeInbox.keepFile] : [])
+        let paths = [plan.notePath] + written + [plan.proposal.path] + (addsKeep ? [KnowledgeInbox.keepFile] : [])
         let message = (plan.original == nil ? "Add note \(plan.note)" : "Edit \(plan.note)") + " (accept proposal \(plan.proposal.id))"
         do { try await KnowledgeGit(base: root, env: env).commit(paths: paths, message: message) } catch {
-            restore(plan, proposal: proposalData, keep: addsKeep ? keep : nil)
+            restore(plan, proposal: proposalData, keep: addsKeep ? keep : nil, images: written)
             throw Failure(message: "Couldn't commit the accepted proposal (\(error.message)); the note and the proposal are as they were.")
         }
+        try? fm.removeItem(at: root.appending(path: KnowledgeInbox.imagesPath(of: plan.proposal.id), directoryHint: .isDirectory))
         removeCheck(of: plan.proposal.id)
-        return KnowledgeInbox.Accepted(plan: plan, paths: [plan.notePath] + (addsKeep ? [KnowledgeInbox.keepFile] : []), backup: backup)
+        return KnowledgeInbox.Accepted(plan: plan, paths: [plan.notePath] + written + (addsKeep ? [KnowledgeInbox.keepFile] : []), backup: backup)
     }
 
-    /// Puts a failed Accept back: the note's old bytes (or no note), the proposal file.
-    private func restore(_ plan: KnowledgeInbox.Plan, proposal: Data, keep: URL?) {
+    /// The new images of a plan with their bytes from `inbox/<id>.assets/`. Refused when one
+    /// changed or is gone since the plan, or its place in the note's `assets/` is taken now.
+    private func imagesToWrite(_ plan: KnowledgeInbox.Plan) throws(Failure) -> [(KnowledgeInbox.PlannedImage, Data)] {
+        let folder = root.appending(path: KnowledgeInbox.imagesPath(of: plan.proposal.id), directoryHint: .isDirectory)
+        return try plan.images.filter(\.new).map { image throws(Failure) in
+            guard let data = try? Data(contentsOf: folder.appending(path: image.name)), KnowledgeWrite.hash(data) == image.hash else {
+                throw Failure(message: "The image \(image.name) of \(plan.proposal.id) changed or is gone; nothing was written.")
+            }
+            guard !FileManager.default.fileExists(atPath: root.appending(path: image.path).path) else {
+                throw Failure(message: "\(image.path) appeared after the proposal was planned; nothing was written. Look at it again.")
+            }
+            return (image, data)
+        }
+    }
+
+    /// Puts a failed Accept back: the note's old bytes (or no note), no new images, the proposal file.
+    private func restore(_ plan: KnowledgeInbox.Plan, proposal: Data, keep: URL?, images: [String]) {
         let fm = FileManager.default
         let file = noteFile(plan.note)
+        for path in images { try? fm.removeItem(at: root.appending(path: path)) }
+        let imagesFolder = root.appending(path: imagesPath(ofNote: plan.note), directoryHint: .isDirectory)
+        if !images.isEmpty, (try? fm.contentsOfDirectory(atPath: imagesFolder.path))?.isEmpty == true { try? fm.removeItem(at: imagesFolder) }
         if let original = plan.original { try? original.write(to: file, options: .atomic) } else { try? fm.removeItem(at: file) }
         if plan.newArea {
             let area = areasFolder.appending(path: String(plan.note.split(separator: "/")[0]))
@@ -803,15 +869,16 @@ extension KnowledgeBase {
     public func reject(_ proposal: Proposal, env: HarnessEnvironment, trash: (URL) throws -> URL? = Trash.move) async throws(Failure) -> URL? {
         let file = root.appending(path: proposal.path)
         let git = KnowledgeGit(base: root, env: env)
-        // A map proposal's draft goes with it.
-        let draftPath = KnowledgeInbox.draftPath(of: proposal.id)
-        let draft = root.appending(path: draftPath)
-        let paths = [proposal.path] + (FileWalk.isRegularFile(draft) ? [draftPath] : [])
+        // A map proposal's draft and a note proposal's images go with it.
+        let draftPath = KnowledgeInbox.draftPath(of: proposal.id), imagesPath = KnowledgeInbox.imagesPath(of: proposal.id)
+        let draft = root.appending(path: draftPath), images = root.appending(path: imagesPath, directoryHint: .isDirectory)
+        let extras = (FileWalk.isRegularFile(draft) ? [draftPath] : []) + (FileWalk.isDirectory(images) ? [imagesPath] : [])
+        let paths = [proposal.path] + extras
         let tracked = await git.isTracked(paths)
         let place: URL?
         do {
             place = try trash(file)
-            if paths.count > 1 { _ = try trash(draft) }
+            for path in extras { _ = try trash(root.appending(path: path)) }
         } catch {
             throw Failure(message: "Couldn't move \(proposal.path) to the Trash: \(error.localizedDescription)")
         }
