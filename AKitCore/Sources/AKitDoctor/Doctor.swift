@@ -177,7 +177,7 @@ public enum Doctor {
                 answers.layers = ["core"]
                 let plan = ProjectSetup.plan(project: home, id: homeID, answers: answers, brain: brain, store: store, forHome: true,
                                              piAgentDirSetting: env.variables["PI_CODING_AGENT_DIR"], rememberPiAgentDir: true, env: env)
-                lines.append(behindLine(plan, name: "home folder", planCommand: "akit plan --home") ?? "  home folder: up to date with the core layer")
+                lines.append(applyLine(plan, name: "home folder", planCommand: "akit plan --home") ?? "  home folder: up to date with the core layer")
             }
         }
         if projects.isEmpty { lines.append("  none set up") }
@@ -193,7 +193,7 @@ public enum Doctor {
                 // Only answers in this Mac's store, as `akit plan` reads them (a work Mac keeps its own).
                 if let brain, let folder = folders[project.id], let answers = ProjectRecords.savedAnswers(id: project.id, in: store) {
                     let plan = ProjectSetup.plan(project: folder, id: project.id, answers: answers, brain: brain, store: store, env: env)
-                    if let line = behindLine(plan, name: project.id, planCommand: "akit plan \(tilde(folder))") { lines.append(line) }
+                    if let line = applyLine(plan, name: project.id, planCommand: "akit plan \(tilde(folder))") { lines.append(line) }
                 }
             }
         }
@@ -217,6 +217,10 @@ public enum Doctor {
         if FileWalk.isDirectory(backups) {
             lines.append("  backups: \(tilde(backups)), \(ByteCountFormatter.string(fromByteCount: size(of: backups), countStyle: .file))")
         }
+
+        // State
+        lines += ["", "State"]
+        lines += stateLines(StateFiles.check(home: home, projectRecords: store.root), tilde: tilde)
         return SecretFilter.masked(lines.joined(separator: "\n"))
     }
 
@@ -294,12 +298,17 @@ public enum Doctor {
         return found.compactMapValues { GitCheckout.preferred($0) }
     }
 
-    /// A problem line when the brain changed since the last Apply: the files a plain Apply would
-    /// write or move to the Trash (not hand-edited or unmanaged ones, which it skips). Offers to
-    /// the project's own files don't count: a plain Apply doesn't take them, some stay offered.
-    /// nil when nothing is due or the plan can't apply (its errors show in `akit plan`).
-    static func behindLine(_ plan: ProjectSetup.Plan, name: String, planCommand: String) -> String? {
-        guard plan.canApply else { return nil }
+    /// A problem line when Apply can't run (machine-setup.md, SC2): its first reason, such as a
+    /// layer the brain no longer has; `akit plan` lists them all. Or when the brain changed since
+    /// the last Apply: the files a plain Apply would write or move to the Trash (not hand-edited
+    /// or unmanaged ones, which it skips). Offers to the project's own files don't count: a plain
+    /// Apply doesn't take them, some stay offered. nil when nothing is due.
+    static func applyLine(_ plan: ProjectSetup.Plan, name: String, planCommand: String) -> String? {
+        guard plan.canApply else {
+            let reasons = (plan.render.errors + plan.blockers).map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
+            let more = reasons.count > 1 ? ", and \(reasons.count - 1) more" : ""
+            return "! \(name): can't be applied (\(reasons.first ?? "")\(more)); see \(planCommand)."
+        }
         let due = plan.changes.filter { change in
             switch change.kind {
             case .create, .remove: true
@@ -347,6 +356,21 @@ public enum Doctor {
             parts.append("not a git repo")
         }
         return ["  \(project.id): \(parts.joined(separator: " · "))"] + problems
+    }
+
+    /// The files of AKit's state that don't parse (SC1): each with the parser's reason, never what is in it.
+    static func stateLines(_ result: StateFiles.Result, tilde: (URL) -> String) -> [String] {
+        var lines = ["  \(result.checked) file\(result.checked == 1 ? "" : "s") of AKit's state read"]
+        for problem in result.problems {
+            switch problem.kind {
+            case .notJSON(let reason):
+                let reason = reason.hasSuffix(".") ? String(reason.dropLast()) : reason
+                lines.append("! \(tilde(problem.file)) isn't JSON (\(reason)); AKit can't use it. Fix it by hand.")
+            case .badLines(let bad, let total):
+                lines.append("! \(tilde(problem.file)): \(bad) of \(total) lines aren't JSON; AKit skips them. Fix them by hand.")
+            }
+        }
+        return lines
     }
 
     struct CrashReport {

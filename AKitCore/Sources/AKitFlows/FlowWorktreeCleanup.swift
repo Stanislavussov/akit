@@ -15,7 +15,10 @@ public enum FlowWorktreeCleanup {
         /// The project's main checkout, from the worktree's `.git` file.
         public var project: URL?
         public var lastUsed: Date
+        /// git lists changed or untracked files.
         public var dirty: Bool
+        /// git can't read it (its repository is gone): kept like a dirty one, with no changes to name.
+        public var unreadable: Bool
         public var locked: Bool
     }
 
@@ -36,16 +39,17 @@ public enum FlowWorktreeCleanup {
                         gitDir.flatMap { modified($0.appending(path: "HEAD")) }, gitDir.flatMap { modified($0.appending(path: "index")) }]
                 .compactMap { $0 }.max() ?? .distantPast
             guard used < limit else { return nil }
-            return Worktree(run: run.lastPathComponent, folder: tree, project: project, lastUsed: used,
-                            dirty: isDirty(tree, env: env), locked: record.map(FlowRunSummary.lockAlive) ?? false)
+            let changed = hasChanges(tree, env: env)
+            return Worktree(run: run.lastPathComponent, folder: tree, project: project, lastUsed: used, dirty: changed == true,
+                            unreadable: changed == nil, locked: record.map(FlowRunSummary.lockAlive) ?? false)
         }
     }
 
-    /// Removes the clean, unlocked old worktrees; returns those removed. Dirty or locked ones stay.
+    /// Removes the clean, unlocked old worktrees; returns those removed. Dirty, unreadable or locked ones stay.
     @discardableResult
     public static func prune(env: HarnessEnvironment, days: Int = defaultDays, now: Date = .now) -> [Worktree] {
         old(env: env, days: days, now: now).filter { tree in
-            guard !tree.dirty, !tree.locked, let project = tree.project else { return false }
+            guard !tree.dirty, !tree.unreadable, !tree.locked, let project = tree.project else { return false }
             let result = git(["worktree", "remove", tree.folder.path], in: project, env: env)
             return result?.succeeded == true
         }
@@ -56,9 +60,9 @@ public enum FlowWorktreeCleanup {
         GitCheckout.at(tree)?.mainFolder
     }
 
-    /// Changed or untracked files; an unreadable worktree counts as dirty, so it is kept.
-    static func isDirty(_ tree: URL, env: HarnessEnvironment) -> Bool {
-        guard let result = git(["status", "--porcelain"], in: tree, env: env), result.succeeded else { return true }
+    /// Whether git lists changed or untracked files; nil when git can't read the worktree.
+    static func hasChanges(_ tree: URL, env: HarnessEnvironment) -> Bool? {
+        guard let result = git(["status", "--porcelain"], in: tree, env: env), result.succeeded else { return nil }
         return !result.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 

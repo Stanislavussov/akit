@@ -28,7 +28,8 @@ struct FlowCompatibilityTests {
         #expect(!text.contains(home.path), "only a version and feature names")
     }
 
-    /// A run worktree older than 14 days: the clean one goes, the dirty one is kept and flagged.
+    /// A run worktree older than 14 days: the clean one goes, the dirty one is kept and flagged,
+    /// one git can't read (its repository is gone) is kept but not called dirty.
     @Test func aDirtyOldWorktreeIsNotDeleted() throws {
         let fm = FileManager.default
         let home = URL(filePath: FileWalk.realPath(fm.temporaryDirectory) ?? fm.temporaryDirectory.path).appending(path: "akit-flow-clean-\(UUID().uuidString)")
@@ -48,17 +49,22 @@ struct FlowCompatibilityTests {
             try git("worktree", "add", "-q", "-b", "akit-flow/\(run)", root.appending(path: "\(run)/worktree").path)
         }
         try Data("draft".utf8).write(to: root.appending(path: "20261001-0900-dirty/worktree/notes.txt"))
+        let gone = root.appending(path: "20261001-0900-gone/worktree")
+        try fm.createDirectory(at: gone, withIntermediateDirectories: true)
+        try Data("gitdir: \(home.path)/Deleted/.git/worktrees/worktree\n".utf8).write(to: gone.appending(path: ".git"))
         let now = Date.now.addingTimeInterval(15 * 86_400)
         // The fresh run was used "yesterday": its worktree's time is moved to now - 1 day.
         try fm.setAttributes([.modificationDate: now.addingTimeInterval(-86_400)], ofItemAtPath: root.appending(path: "20261116-0900-fresh/worktree").path)
         let old = FlowWorktreeCleanup.old(env: env, now: now)
-        #expect(old.map(\.run).sorted() == ["20261001-0900-clean", "20261001-0900-dirty"])
-        #expect(old.first { $0.run.hasSuffix("dirty") }?.dirty == true)
+        #expect(old.map(\.run).sorted() == ["20261001-0900-clean", "20261001-0900-dirty", "20261001-0900-gone"])
+        #expect(old.first { $0.run.hasSuffix("dirty") }.map { $0.dirty && !$0.unreadable } == true)
+        #expect(old.first { $0.run.hasSuffix("gone") }.map { !$0.dirty && $0.unreadable } == true)
         #expect(old.first?.project?.standardizedFileURL.path == project.standardizedFileURL.path)
         let removed = FlowWorktreeCleanup.prune(env: env, now: now)
         #expect(removed.map(\.run) == ["20261001-0900-clean"])
         #expect(!fm.fileExists(atPath: root.appending(path: "20261001-0900-clean/worktree").path))
         #expect(fm.fileExists(atPath: root.appending(path: "20261001-0900-dirty/worktree/notes.txt").path), "a dirty worktree is kept")
+        #expect(fm.fileExists(atPath: gone.appending(path: ".git").path), "an unreadable worktree is kept")
         #expect(fm.fileExists(atPath: root.appending(path: "20261116-0900-fresh/worktree/.git").path))
     }
 

@@ -44,6 +44,63 @@ no token; the user posts the issue. GitHub applies the label (`bug`, `enhancemen
 people who may label issues in the repository; other issues arrive without one. The diagnostics report is not put into the link: it names
 the user's projects and the issue is public, so the bug template only asks for it.
 
+## State checks
+
+Status: rules SC1–SC4 accepted by the user 2026-12-15 ("an AKit doctor that looks at the
+state and finds what is invalid"), with the user's setting of the same day: the doctor names
+only what keeps AKit from working; no false alarm, nothing merely untidy. SC1 is built and in
+the report (`AKitDoctor/StateFiles.swift`, the State section). Under that setting SC2 keeps only
+a project's answers that can't apply, and SC3 is dropped (both accepted by the user 2026-12-15).
+SC2 is built (`Doctor.applyLine`), with the line the user approved 2026-12-15 (below).
+
+Trying the doctor on a real Mac under that setting found a false alarm, now fixed: run
+worktrees of a deleted repository were named as having uncommitted changes, with advice that
+can't be followed (flows.md, F8); `FlowWorktreeCleanup.Worktree.unreadable`.
+
+Some of AKit's own files hold what it can't work without: the person's settings and the
+project records. A reader that can't parse one skips it without a word or refuses until it is
+fixed: a project whose `answers.json` is broken drops out of the Brain screen, broken
+`mcp-off.json` stops the MCP switches, broken lines of `sends.jsonl` make the Lab limit count
+less. `akit doctor` names them.
+
+| Rule | The doctor reports |
+|---|---|
+| SC1 Files that don't parse | each such file that isn't JSON, with the parser's reason; for the send log, how many of its lines aren't |
+| SC2 Answers that can't apply | a project, or the home folder, whose Apply is refused: the first reason (a layer or skill the brain no longer has, a folder where AKit links) and how many more; `akit plan` lists them all. Before, the doctor was silent there and called a refused home folder up to date |
+| SC3 Leftovers | dropped: folders of removed features and old backups stop nothing |
+| SC4 A report only | the doctor stays read-only with exit code 0; each line says what to do; no `--fix` for now |
+
+SC1 reads, under `~/.akit`: `skills-lock.json`, `harnesses.json`, `mcp-off.json`,
+`insights.json`, `corrections/state.json`, `local/backup.json`, `local/knowledge/focus.json`,
+`lab/settings.json`, the lines of `lab/analysis/sends.jsonl`, and each project's `answers.json`
+and `lock.json` among the project records (the brain's `projects/`, or `~/.akit/local/projects`
+on a work Mac). It parses with `JSONDecoder`, as the readers do, so what they accept is no
+problem (`JSONSerialization` refuses a few such files); a last line of the send log without its
+newline may be being written and doesn't count. No content is shown. Not read, since losing one
+stops nothing or something else reports it: caches (`mcp-checks.json`, `cache/`), dismissals
+(`attention.json`, `local/insights/dismissed.json`, a project's `dismissed.json`), usage
+summaries, Lab and review runs (a broken review an agent wrote is an Attention item already),
+knowledge chats; `config.json` (`akit` and the app stop with its error), `machine.json`,
+`local/knowledge/bases.json` and `local/skill-modes.json` (their own doctor lines),
+`local/pi-capabilities.json` (the doctor writes it), `env.sh` (names of secrets), the index
+(its own schema check), the harnesses' files (`akit doctor pi`).
+
+The report's State section, after Logs:
+
+```
+State
+  9 files of AKit's state read
+! ~/.akit/lab/settings.json isn't JSON (Unexpected end of file); AKit can't use it. Fix it by hand.
+! ~/.akit/lab/analysis/sends.jsonl: 2 of 120 lines aren't JSON; AKit skips them. Fix them by hand.
+```
+
+SC2's line, in the Projects section (wording approved by the user 2026-12-15):
+
+```
+! github.com/me/app: can't be applied (Layer “old” is not in the brain, and 1 more); see akit plan ~/Projects/app.
+! home folder: can't be applied (.claude/skills is a folder with 1 item (mine)); see akit plan --home.
+```
+
 ## Pi doctor
 
 Built 2026-10-24 (`AKitDoctor/PiDoctor.swift`; the app's `PiDoctorSheet.swift`). The user asked for
