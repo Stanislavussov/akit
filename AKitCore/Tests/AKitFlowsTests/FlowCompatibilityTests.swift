@@ -111,5 +111,15 @@ struct FlowCompatibilityTests {
         #expect(FlowRunSummary.lockAlive(folder))
         try Data("999999\n".utf8).write(to: folder.appending(path: "lock"))
         #expect(!FlowRunSummary.lockAlive(folder))
+        // pid 1 is launchd, another user's: never a runner.
+        try Data("1\n".utf8).write(to: folder.appending(path: "lock"))
+        #expect(!FlowRunSummary.lockAlive(folder))
+        // A lock written before this process started: its runner crashed and the pid went to us.
+        let me = ProcessInfo.processInfo.processIdentifier
+        try Data("\(me)\n".utf8).write(to: folder.appending(path: "lock"))
+        let started = try #require(FlowRunSummary.processStart(me))
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: started - 60)],
+                                              ofItemAtPath: folder.appending(path: "lock").path)
+        #expect(!FlowRunSummary.lockAlive(folder))
     }
 }

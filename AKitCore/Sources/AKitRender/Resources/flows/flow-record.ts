@@ -2,8 +2,8 @@
 // <main checkout>/.pi/akit-flow/runs/<run-id>/: events.jsonl (the truth, append-only), run.json
 // (a cache, written atomically), handoffs/, evidence/, sessions/, lock. AKit's FlowRun reader reads it.
 
-import { spawn } from "node:child_process";
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import type { Outcome, Visits } from "./flow-core.ts";
 import type { Tokens } from "./pi-adapter.ts";
@@ -79,8 +79,33 @@ function alive(pid: number): boolean {
 	}
 }
 
+/** The lock's holder still runs: a live process of this user that started before the lock was
+ * written. After a crash the pid can go to another process, which started later. When ps can't
+ * tell, a live pid holds. */
+function holds(pid: number, written: number): boolean {
+	if (!alive(pid)) return false;
+	const info = processInfo(pid);
+	if (!info) return true;
+	const ours = info.uid === process.getuid?.();
+	// ps gives the start to the second.
+	const startedBefore = info.started <= written + 2000;
+	return ours && startedBefore;
+}
+
+/** A process's owner and start time (ms since 1970) from ps; undefined when ps can't tell. */
+function processInfo(pid: number): { uid: number; started: number } | undefined {
+	const ps = spawnSync("ps", ["-o", "uid=,etime=", "-p", String(pid)], { encoding: "utf8" });
+	// etime is [[dd-]hh:]mm:ss.
+	const match = /^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(ps.stdout ?? "");
+	if (!match) return undefined;
+	const [, uid, days, hours, minutes, seconds] = match;
+	const elapsed = ((Number(days ?? 0) * 24 + Number(hours ?? 0)) * 60 + Number(minutes)) * 60 + Number(seconds);
+	return { uid: Number(uid), started: Date.now() - elapsed * 1000 };
+}
+
 /** Takes the run's lock atomically (create-exclusive); refuses (returns the holder's pid) when
- * another live process holds it. A stale lock (dead holder, or no pid) is removed and taken again. */
+ * another live process holds it. A stale lock (dead holder, a pid gone to another process, or no
+ * pid) is removed and taken again. */
 export function takeLock(folder: string): number | undefined {
 	const path = join(folder, "lock");
 	for (let round = 0; round < 3; round++) {
@@ -96,14 +121,16 @@ export function takeLock(folder: string): number | undefined {
 			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 		}
 		let pid = Number.NaN;
+		let written = 0;
 		try {
 			pid = Number.parseInt(readFileSync(path, "utf8").trim(), 10);
+			written = statSync(path).mtimeMs;
 		} catch {
 			// Removed between our open and read: try again.
 			continue;
 		}
 		if (pid === process.pid) return undefined;
-		if (Number.isFinite(pid) && alive(pid)) return pid;
+		if (Number.isFinite(pid) && holds(pid, written)) return pid;
 		rmSync(path, { force: true });
 	}
 	const pid = Number.parseInt(readFileSync(path, "utf8").trim(), 10);

@@ -1,7 +1,7 @@
 // akit-flow.ts against a fake `pi` on PATH, in a temporary fake HOME and a temporary git project.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -899,8 +899,9 @@ test("resume stops with a message when the worktree can't be reset", async () =>
 	assert.equal(calls().length, before, "no child started");
 });
 
-test("the lock is taken once; a stale lock is taken over; EPERM counts as alive", () => {
+test("the lock is taken once; a stale lock is taken over, also one whose pid went to another process", async () => {
 	const folder = mkdtempSync(join(tmpdir(), "akit-flow-lock-"));
+	const later = spawn("sleep", ["30"]);
 	try {
 		assert.equal(takeLock(folder), undefined);
 		assert.equal(takeLock(folder), undefined, "the holder may take it again");
@@ -912,8 +913,17 @@ test("the lock is taken once; a stale lock is taken over; EPERM counts as alive"
 		writeFileSync(join(folder, "lock"), "garbage\n");
 		assert.equal(takeLock(folder), undefined, "a lock without a pid is stale");
 		writeFileSync(join(folder, "lock"), "1\n");
-		assert.equal(takeLock(folder), 1, "pid 1 (launchd) answers EPERM: alive");
+		assert.equal(takeLock(folder), undefined, "pid 1 (launchd) is another user's: never a runner");
+		writeFileSync(join(folder, "lock"), `${later.pid}\n`);
+		assert.equal(takeLock(folder), later.pid, "a live process of this user that started before the lock holds it");
+		// The runner crashed a minute ago and its pid went to a process that started after.
+		const crashed = new Date(Date.now() - 60_000);
+		utimesSync(join(folder, "lock"), crashed, crashed);
+		assert.equal(takeLock(folder), undefined, "a process younger than the lock isn't its holder");
+		assert.equal(readFileSync(join(folder, "lock"), "utf8").trim(), String(process.pid));
 	} finally {
+		later.kill();
+		await new Promise((r) => later.on("exit", r));
 		rmSync(folder, { recursive: true, force: true });
 	}
 });

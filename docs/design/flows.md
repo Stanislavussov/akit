@@ -168,8 +168,10 @@ reads run records and writes a `STOP` file.
     outlives the worktree (OMC's lesson).
   - **Writes.** `run.json` is written atomically and only as a cache. `STOP` is in the
     AKit-owned run folder.
-  - **Lock.** `<run>/lock` holds the pid. Resume refuses a live pid. Each run has its own
-    branch. The Pi row shows only its own run.
+  - **Lock.** `<run>/lock` holds the pid. Resume refuses while its holder runs: a live pid of
+    this user that started before the lock was written. After a crash the pid can go to
+    another process, which started later: that lock is stale, for resume and for Runs.
+    Each run has its own branch. The Pi row shows only its own run.
 - **F5 Gates and checks.** A check step runs the project's test and lint commands, set in
   the flow. A checker step with check commands starts no model (2026-11-20): the runner's
   checks are the whole step, and its handoff passes the previous step's work on with the
