@@ -170,8 +170,7 @@ public enum CodeChecks {
         func count(_ pattern: String, _ text: String) -> Int {
             (try? NSRegularExpression(pattern: pattern))?.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text)) ?? 0
         }
-        // Which files are tests and what counts as a test or an assertion: the same rules as
-        // a control cell's check of its test files.
+        // Which files are tests and what counts as a test or an assertion (`TestFiles`).
         var steps: [Int] = []
         for call in facts.calls {
             guard let path = TranscriptFacts.path(call), TestFiles.isTestFile(path) else { continue }

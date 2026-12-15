@@ -24,17 +24,6 @@ public struct FixDraft: Codable, Hashable, Sendable {
             case .environment: "Environment"
             }
         }
-
-        /// The file a control run's variant appends the text to, when the layer is a file in
-        /// the repository; hooks and the environment can't be tried that way.
-        public func patchFile(skillName: String?) -> String? {
-            switch self {
-            case .claudeMD: "CLAUDE.md"
-            case .agentsMD: "AGENTS.md"
-            case .skill: skillName.map { ".claude/skills/\($0)/SKILL.md" }
-            case .hook, .toolDescription, .environment: nil
-            }
-        }
     }
 
     public var modeID: String
@@ -61,9 +50,6 @@ public struct FixDraft: Codable, Hashable, Sendable {
         self.helpedCriterion = helpedCriterion
         self.createdAt = createdAt
     }
-
-    /// The draft as a control run's one difference, when its layer allows one.
-    public var patch: ControlPatch? { layer.patchFile(skillName: skillName).map { ControlPatch(file: $0, text: text) } }
 }
 
 public struct FixStore: Sendable {

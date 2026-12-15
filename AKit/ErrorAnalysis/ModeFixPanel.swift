@@ -3,11 +3,11 @@ import AKitFoundation
 import SwiftUI
 
 /// A failure or efficiency mode's fix (`akit analysis fix …`): the draft written before any
-/// run, T when it was applied, the status, the mode's check before and after T, and a try on
-/// control tasks. The user applies the fix; AKit never does.
+/// run, T when it was applied, the status, and the mode's check before and after T. The user
+/// applies the fix; AKit never does.
 struct ModeFixPanel: View {
     enum Sheet: String, Identifiable {
-        case draft, applied, reject, control
+        case draft, applied, reject
         var id: String { rawValue }
     }
 
@@ -50,8 +50,6 @@ struct ModeFixPanel: View {
             case .draft: FixDraftSheet(mode: mode, draft: draft)
             case .applied: MarkAppliedSheet(mode: mode)
             case .reject: RejectFixSheet(mode: mode)
-            case .control:
-                RunCellsSheet(tasks: Set(analysis.data.controlTasks.filter { $0.modeID == mode.id }.map(\.id)), fixMode: mode.id)
             }
         }
     }
@@ -78,13 +76,6 @@ struct ModeFixPanel: View {
                 status("Confirmed", .confirmed)
                 status("Didn't Help", .didntHelp)
                 Button("Rejected…") { sheet = .reject }.disabled(mode.fix == .rejected)
-            }
-            if draft?.patch != nil {
-                Divider().frame(height: 16)
-                Button("Try on Control Tasks…", systemImage: "checklist") { sheet = .control }
-                    .disabled(analysis.data.controlTasks.isEmpty)
-                    .help(analysis.data.controlTasks.isEmpty ? "Make control tasks on the Evals tab first"
-                          : "Queue baseline and variant cells: the draft appended to its file in each clone")
             }
         }
         .controlSize(.small)

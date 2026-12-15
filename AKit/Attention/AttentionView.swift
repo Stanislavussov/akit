@@ -206,7 +206,7 @@ extension AttentionItem.Source {
         switch self {
         case .lab: .lab
         case .review: .review
-        case .analysis, .evals: .analysis
+        case .analysis: .analysis
         case .flows: .runs
         case .mcp: .mcp
         case .knowledge: .knowledge

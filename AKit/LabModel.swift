@@ -40,8 +40,8 @@ extension AppModel {
         let known = labSendsChanged
         let logged = labRunCosts
         let unpricedBefore = labUnpricedRuns
-        let (runs, tasks, batches, controlTasks, sends, costs, checked) = await Task.detached {
-            () -> ([LabRun], [String: ReplayTask], [String: Batch], [String: ControlTask], Date?, [String: RunCost]?, Set<String>) in
+        let (runs, tasks, batches, sends, costs, checked) = await Task.detached {
+            () -> ([LabRun], [String: ReplayTask], [String: Batch], Date?, [String: RunCost]?, Set<String>) in
             let runs = LabStore.list(env: env)
             var tasks: [String: ReplayTask] = [:]
             for commit in Set(runs.compactMap(\.spec.commit)) { tasks[commit] = ReplayTasks.cached(commit, env: env) }
@@ -49,8 +49,6 @@ extension AppModel {
             let store = BatchStore(env: env)
             var batches: [String: Batch] = [:]
             for id in Set(runs.compactMap(\.spec.batch)) { batches[id] = store.load(id) }
-            var controlTasks: [String: ControlTask] = [:]
-            for id in Set(runs.compactMap(\.spec.controlTask)) { controlTasks[id] = ControlTasks.load(id, env: env) }
             let sends = try? SendLog.file(env: env).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
             // The log grows with every call: read it again only when it changed.
             var costs = sends == known ? nil : SendLog.runCosts(SendLog.records(env: env))
@@ -69,13 +67,12 @@ extension AppModel {
                 }
                 costs = filled
             }
-            return (runs, tasks, batches, controlTasks, sends, costs, unpriced)
+            return (runs, tasks, batches, sends, costs, unpriced)
         }.value
         labUnpricedRuns = checked
         if runs != labRuns { labRuns = runs }
         if tasks != labTasks { labTasks = tasks }
         if batches != labBatches { labBatches = batches }
-        if controlTasks != labControlTasks { labControlTasks = controlTasks }
         if sends != labSendsChanged { labSendsChanged = sends }
         if let costs, costs != labRunCosts { labRunCosts = costs }
     }
@@ -170,118 +167,7 @@ extension AppModel {
         return run
     }
 
-    /// Queues control cells (`akit analysis control run`): repeats × tasks × setups.
-    /// `toQueue` and `maxCost`: what the user confirmed; refused when more cells would run now, or
-    /// a newer cell recorded a higher cost.
-    func queueControlRuns(tasks: [ControlTask], setups: [ControlSetup], repeats: Int, toQueue: Int, maxCost: Double?,
-                          environment: LabEnvironment?, keep: Bool) async throws -> (runs: [LabRun], skipped: Int) {
-        let akit = try await analysisAkit()
-        try await checkHiddenTests(tasks)
-        // Cells in AKit's own repository get denied commands; an older akit would ignore them.
-        if tasks.contains(where: { !ControlSetup.defaultDenied(repo: $0.mainFolder).isEmpty }),
-           let problem = await labProblem(needing: "denied commands") { throw LabStore.Failure(message: problem) }
-        let queued = try await Task.detached {
-            let counts = ControlRuns.plan(tasks: tasks, setups: setups, repeats: repeats, env: .current)
-            if counts.toQueue > toQueue {
-                throw LabStore.Failure(message: "\(counts.toQueue) cells would run now, not the \(toQueue) you confirmed; check it again.")
-            }
-            let estimate = ControlRuns.estimate(cells: counts.toQueue, agent: setups[0].agent, repo: tasks.first?.mainFolder, env: .current)
-            if let maxCost, let high = estimate.high, high > maxCost {
-                throw LabStore.Failure(message: String(format: "A cell recorded a higher cost since the estimate: its high end is now $%.2f, "
-                                                           + "above the $%.2f you confirmed; check it again.", high, maxCost))
-            }
-            return try await ControlRuns.newControlRuns(tasks: tasks, setups: setups, repeats: repeats, environment: environment, keep: keep,
-                                                        akit: akit, env: .current)
-        }.value
-        if !queued.runs.isEmpty { try? await startLabQueue() }
-        return queued
-    }
-
-    /// Cells of a commit task: an older akit can't read the task and would stop with an error.
-    private func checkHiddenTests(_ tasks: [ControlTask]) async throws {
-        guard tasks.contains(where: { if case .hiddenTests = $0.oracle { true } else { false } }) else { return }
-        if let problem = await labProblem(needing: "hidden tests") { throw LabStore.Failure(message: problem) }
-    }
-
-    /// Brain layers a layer eval or a layer set can take: every one but core (the home folder's layer).
-    var evaluableLayers: [String] { (brain?.layers.map(\.name) ?? []).filter { $0 != "core" }.sorted() }
-
-    /// The fields of a layer and the layers it requires, as the render asks them.
-    func layerFields(of layer: String) -> [LayerField] {
-        let byName = Dictionary((brain?.layers ?? []).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        guard byName[layer] != nil else { return [] }
-        return Brain.requiredClosure(of: layer, in: byName).sorted().flatMap { byName[$0]?.fields ?? [] }
-    }
-
-    /// A brain layer as an eval's setups for these tasks (`akit analysis control run --layer`):
-    /// rendered from the brain with the layer set's answers, checked against each task's base
-    /// commit. Writes nothing.
-    func prepareLayerEval(layer: String, tasks: [ControlTask], agent: LabAgent, sanity: Bool) async throws -> LayerSetups.Prepared {
-        let brain = brainRoot, projects = projectsRoot, store = projectStore, homeSkills = claudeHomeSkills
-        return try await Task.detached {
-            try await LayerSetups.prepare(layer: layer, tasks: tasks, answers: LayerSets.load(layer, env: .current)?.answers ?? [:], agent: agent,
-                                          sanity: sanity, homeSkills: homeSkills, brain: brain, store: store, projectsRoot: projects, env: .current)
-        }.value
-    }
-
-    /// Claude Code's skills outside any project: a layer skill with one of these names overlaps.
-    private var claudeHomeSkills: Set<String> {
-        Set(skills.filter { skill in
-            guard skill.visibleTo.contains(.claudeCode) else { return false }
-            if case .project = skill.scope { return false }
-            return true
-        }.map(\.name))
-    }
-
-    /// An eval of the layer's set (Brain → layer → Evaluate…, `akit analysis control
-    /// evaluate`): rendered, its cells counted and their cost and time estimated. Writes nothing.
-    func planLayerEval(layer: String, agent: LabAgent, repeats: Int, sanity: Bool, continuing: String?,
-                       denied: [String]?) async throws -> LayerEvals.EvalPlan {
-        let brain = brainRoot, projects = projectsRoot, store = projectStore, homeSkills = claudeHomeSkills
-        return try await Task.detached {
-            try await LayerEvals.plan(layer: layer, agent: agent, repeats: repeats, sanity: sanity, continuing: continuing, denied: denied,
-                                      homeSkills: homeSkills, brain: brain, store: store, projectsRoot: projects, env: .current)
-        }.value
-    }
-
-    /// Queues a planned eval, or only its calibration cells: the monthly limit first, then the
-    /// eval folder, then the cells.
-    /// `maxCost`: the high end of the estimate the user confirmed; a higher one refuses.
-    func queueLayerEval(_ plan: LayerEvals.EvalPlan, calibrateOnly: Bool, maxCost: Double?, environment: LabEnvironment?,
-                        keep: Bool) async throws -> (runs: [LabRun], skipped: Int) {
-        try await checkLayerAkit(plan.prepared)
-        guard let akit = Self.labAkit else { throw LabStore.Failure(message: "The akit command is not installed.") }
-        let queued = try await Task.detached {
-            try await LayerEvals.queue(plan, calibrateOnly: calibrateOnly, maxCost: maxCost, environment: environment, keep: keep, akit: akit, env: .current)
-        }.value
-        if !queued.runs.isEmpty { try? await startLabQueue() }
-        return queued
-    }
-
-    /// An older akit would run layer cells without the layer, or without their denied commands.
-    private func checkLayerAkit(_ prepared: LayerSetups.Prepared) async throws {
-        if let problem = await labProblem(needing: "brain layer") { throw LabStore.Failure(message: problem) }
-        if !prepared.denied.isEmpty, let problem = await labProblem(needing: "denied commands") { throw LabStore.Failure(message: problem) }
-        try await checkHiddenTests(prepared.runnable)
-    }
-
-    /// Queues a prepared layer eval (Run Cells… with a brain layer) as Evaluate… does
-    /// (`LayerEvals.queue`): counted and estimated again under the eval's lock, refused when
-    /// more cells would run than `toQueue` or the high end is above the confirmed `maxCost`, the
-    /// monthly limit, the eval folder, then the cells.
-    func queueLayerCells(_ prepared: LayerSetups.Prepared, repeats: Int, toQueue: Int, maxCost: Double, environment: LabEnvironment?,
-                         keep: Bool) async throws -> (runs: [LabRun], skipped: Int) {
-        try await checkLayerAkit(prepared)
-        guard let akit = Self.labAkit else { throw LabStore.Failure(message: "The akit command is not installed.") }
-        let queued = try await Task.detached {
-            try await LayerEvals.queue(prepared, repeats: repeats, toQueue: toQueue, maxCost: maxCost, environment: environment, keep: keep,
-                                       akit: akit, env: .current)
-        }.value
-        if !queued.runs.isEmpty { try? await startLabQueue() }
-        return queued
-    }
-
-    /// The akit a batch or control run's tab runs; it must know the run kinds error analysis adds.
+    /// The akit a batch's tab runs; it must know the run kinds error analysis adds.
     private func analysisAkit() async throws -> URL {
         if let problem = await labProblem(needing: "analysis") { throw LabStore.Failure(message: problem) }
         guard let akit = Self.labAkit else { throw LabStore.Failure(message: "The akit command is not installed.") }

@@ -3,7 +3,9 @@
 Status: design proposal 2026-09-28; v1 built 2026-09-30, all four steps of the
 [Implementation plan](#implementation-plan-v1), and merged. Error analysis
 (`error-analysis.md`, built 2026-10-01/02) added the run kinds "error analysis" and
-"control cell", the sending policy and the evidence digest. Replaces the Session Insights
+"control cell", the sending policy and the evidence digest. The control cell kind was removed
+2026-12-14 by the module review, with the controlled evals and layer evals: old `control`
+runs still load and show as plain runs; replays and their hidden tests stay. Replaces the Session Insights
 decision "AKit has no own eval runner" (see [Relation to other designs](#relation-to-other-designs)).
 
 Not built (checked against the code on 2026-10-03): reading the session index for session
@@ -88,7 +90,7 @@ AKit UI ◀──(3) watches ~/.akit/lab/ and shows state and result
 | **Session review** | a model call or an agent | terminal | one paragraph plus 0 to 3 improvements |
 | **Replay task** | yes | terminal, N repeats × setups | hidden tests passed or not, and what it cost |
 | **Error analysis** | model calls | terminal | a batch of sessions: notes, verifier, matching, checks, clustering (`error-analysis.md`) |
-| **Control cell** | yes | terminal, repeats × setups | a control task's oracle (tests or a mode's check) and the guard (`error-analysis.md`) |
+| **Control cell** (removed 2026-12-14) | yes | terminal, repeats × setups | a control task's oracle (tests or a mode's check) and the guard (`error-analysis.md`) |
 
 Proposed, not built: a sixth kind, **Guidance review**: an agent in the terminal compares a
 provider's guide for one model with the brain's layers and writes a proposal the user
@@ -185,7 +187,8 @@ phase change:
 Context rent parts are tokens × calls (they add up to all context sent); the app and
 `akit lab show` turn them into shares. Absent parts are left out (a review has no `tests`).
 
-A control cell adds `control` (`error-analysis.md`, "Controlled evals"): `key`, `passed`,
+Until 2026-12-14 (removed by the module review), a control cell added `control`
+(`error-analysis.md`, "Controlled evals"); old result files keep it and nothing reads it: `key`, `passed`,
 `oracle`, `testsDropped`, `changedTestFiles`, `leaks`, `checkSteps`, `harnessVersion` (the
 Claude Code version of the stream's init event) and, for a layer cell only, `overlay`: the
 notes of placing the layer in the clone, `[]` when there were none. A layer cell without
@@ -216,8 +219,8 @@ Who writes what:
   also gets `--safe-mode` (no CLAUDE.md, skills, hooks, plugins, memory; measured: a first call
   of 11.1k tokens is 6.6k with `--restricted`, the same with `--safe-mode`, so it guards other
   versions), Pi gets `--no-skills --no-context-files --no-prompt-templates` (its prompt drops
-  the skill list and AGENTS.md). Replays and control cells keep the setup: it is what they
-  test. Known gap: Pi's file tools reach any path, so a Pi agent review
+  the skill list and AGENTS.md). Replays (and control cells, removed 2026-12-14) keep the setup: it is
+  what they test. Known gap: Pi's file tools reach any path, so a Pi agent review
   of an injected transcript could write a file elsewhere; one model call has no such gap.
   `akit lab run` validates `review.json` and records the review status separately from
   the test status; a missing or broken review never hides the numbers.
@@ -281,7 +284,7 @@ the real repository and the Trash count anywhere in a call's input, the text it 
 included; `~/.akit/lab` and `~/.claude/projects` only in what it asks for (a command, a
 path, a file pattern), since AKit's own sources mention them. A subagent's calls (its own
 file in `<session>/subagents/`) count too. The exact rules: `layer-evals.md`, Built,
-"Leak signs".
+"Leak signs" (layer evals are removed since 2026-12-14; these signs still guard replays).
 
 ### Test runner
 
@@ -296,7 +299,7 @@ Rules learned in the pilot:
   pass-to-pass) is shared by replays and control cells of tasks made from a commit
   (layer evals slice 2, 2026-10-08). The agent phase of every control cell runs under the
   same watchdog (test helpers only), so an agent's own `swift test` in a large clone
-  can't grow without limit.
+  can't grow without limit. Control cells were removed 2026-12-14; replays keep the phase.
 
 ### Setups to compare (Claude Code)
 
@@ -365,11 +368,11 @@ Lab screen shows the spread, not only the mean.
   fingerprint, repo snapshot, failure signals and the statistics rules.
 - **Error analysis** (`error-analysis.md`): failure modes across many sessions, checks
   per mode and controlled evals of fixes; the one-session review becomes its first step.
-  Its control sets are Lab runs too: control cells (kind `control`) built on replay's
-  isolated clone.
-- **Layer evals** (`layer-evals.md`): control cells whose setup places a brain layer's
-  stored overlay into the clone (`ControlOverlay`, slice 1 built 2026-10-08); the layer's
-  own checks next to the oracle are step 5.
+  Its control sets were Lab runs too: control cells (kind `control`) built on replay's
+  isolated clone. Removed 2026-12-14 by the module review.
+- **Layer evals** (`layer-evals.md`, removed 2026-12-14 by the module review): control cells
+  whose setup placed a brain layer's stored overlay into the clone (`ControlOverlay`, slice 1
+  built 2026-10-08); the layer's own checks next to the oracle were step 5.
 - **Module split** (`architecture.md`, done 2026-09-29): Lab is its own module
   (`AKitLab`); launchers live inside it.
 

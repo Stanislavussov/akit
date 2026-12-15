@@ -23,13 +23,13 @@ struct SetupWatchTests {
         for counted in [".akit/config.json", ".akit/local/skill-modes.json", ".akit/registry/layers/core/layer.yaml",
                         ".agents/skills/tdd/SKILL.md", ".claude/settings.json", ".claude.json", ".pi/agent/settings.json",
                         ".pi/agent/extensions/x/index.ts", ".pi/agent/skills/s/SKILL.md", ".akit/lab/settings.json",
-                        ".akit/lab/evals/verdicts/review.json", ".akit/local/knowledge/bases.json", ".akit/local/review/projects/p.yaml",
+                        ".akit/local/knowledge/bases.json", ".akit/local/review/projects/p.yaml",
                         "Library/Application Support/Meetings/settings.json"] {
             #expect(watch.matters(path(counted)), "\(counted)")
         }
         for ignored in [".akit/index/index.sqlite", ".akit/lab/runs/1/run.json", ".akit/local/knowledge/col/note.md",
                         ".akit/local/flows/runs/r/events.jsonl", ".akit/backups/x", ".akit/config.json.lock", ".akit/local/review/runs/1/log.md",
-                        ".akit/lab/evals/runs/x.json", ".akit/local/knowledge/bases.json.tmp",
+                        ".akit/lab/evals/verdicts/review.json", ".akit/local/knowledge/bases.json.tmp",
                         ".akit/registry/.git/index", ".claude/projects/p/s.jsonl", ".claude/settings.local.json",
                         ".pi/agent/sessions/s.jsonl", ".pi/agent/npm/x/package.json", ".pi/agent/auth.json", ".claude.json.backup",
                         "Library/Application Support/Meetings/models/ggml.bin"] {

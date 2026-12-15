@@ -60,11 +60,6 @@ struct FixDraftSheet: View {
                         .textFieldStyle(.roundedBorder)
                 }
             }
-            if layer.patchFile(skillName: skillName.isEmpty ? nil : skillName) == nil {
-                Text("A \(layer.title.lowercased()) can't be tried on control tasks; only production signals will judge it.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             field("Text") {
                 TextEditor(text: $text)
                     .font(.callout)

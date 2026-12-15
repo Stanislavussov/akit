@@ -182,9 +182,9 @@ project override of a user server. `akit mcp login NAME --harness claude|pi` is 
 | Lab review of a session | yes | yes, transcript only (no AKit numbers) | decision: `lab.md` |
 | Sessions → Analysis, `akit lab analyze` | yes | no | decision: `lab.md` |
 | Replays | yes | no | not built: `lab.md`, "Pi replays" |
-| Control cells, plain setups | yes | yes, without metrics or denied commands | `layer-evals.md` |
-| Control tasks judged by hidden tests | yes | no | decision: the leak check reads Claude Code's transcripts (`layer-evals.md`, Oracle) |
-| Layer evals | yes | no | decision I2: v1 for Claude Code only (`layer-evals.md`) |
+| Control cells, plain setups | — | — | removed 2026-12-14 (module review) |
+| Control tasks judged by hidden tests | — | — | removed 2026-12-14 (module review); replays keep their hidden tests |
+| Layer evals | — | — | removed 2026-12-14 (module review) |
 | Error analysis: sampling, notes, judging | yes | yes | Pi notes get no AKit numbers |
 
 ## Keeping this current

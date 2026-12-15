@@ -53,7 +53,6 @@ extension AppModel {
         case "analysis":
             switch link.tab {
             case "reports" where link.item != nil: revealBatch = link.item
-            case "evals" where link.item != nil: showLayerSet(link.item!)
             default: revealAnalysisTab = link.tab
             }
             section = .analysis

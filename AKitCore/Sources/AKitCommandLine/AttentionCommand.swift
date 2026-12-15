@@ -16,7 +16,7 @@ extension AKitCLI {
                         MCP server that doesn't connect, a brain problem), then what needs a look
                         (failed analysis sessions, candidate failure modes, hidden tests that
                         failed), then what is ready to read (code reviews, session reviews, error
-                        analysis reports, eval verdicts, knowledge inbox proposals). Runs and
+                        analysis reports, knowledge inbox proposals). Runs and
                         checks older than 14 days are left out. Each line ends with an akit://
                         link that opens the place in AKit.
                         --all: also the items dismissed on the Attention screen.

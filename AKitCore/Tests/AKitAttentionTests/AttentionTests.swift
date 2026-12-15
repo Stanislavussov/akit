@@ -48,16 +48,13 @@ struct AttentionLabTests {
         #expect(found[1].detail == "1 improvement. First: Read the test log first")
     }
 
-    @Test func oldRunsAreLeftOutAndFailedControlCellsAreOneItem() throws {
+    @Test func oldRunsAreLeftOut() throws {
         let home = AttentionHome()
         try home.labRun("old", kind: .replay, title: "Old", status: .error, created: .now.addingTimeInterval(-30 * 86_400))
-        try home.labRun("c1", kind: .control, title: "Cell 1", status: .error, created: .now.addingTimeInterval(-60))
-        try home.labRun("c2", kind: .control, title: "Cell 2", status: .error, message: "Clone failed")
+        try home.labRun("new", kind: .replay, title: "New", status: .error, message: "Clone failed")
         let found = items(home)
-        #expect(found.count == 1)
-        #expect(found[0].id == "lab:control-errors")
-        #expect(found[0].title == "2 control cells failed")
-        #expect(found[0].detail == "Latest: Cell 2. Clone failed")
+        #expect(found.map(\.id) == ["lab:new"])
+        #expect(found[0].title == "Lab run failed: New" && found[0].detail == "Clone failed")
     }
 }
 
@@ -182,7 +179,7 @@ struct AttentionLinkTests {
         let link = AttentionLink(screen: "runs", item: "20261120-1", folder: "/Users/me/Projects/my app")
         #expect(link.url.absoluteString == "akit://runs?item=20261120-1&folder=/Users/me/Projects/my%20app")
         #expect(AttentionLink(url: link.url) == link)
-        #expect(AttentionLink(url: URL(string: "akit://Analysis?tab=evals&item=swiftui")!) == AttentionLink(screen: "analysis", tab: "evals", item: "swiftui"))
+        #expect(AttentionLink(url: URL(string: "akit://Analysis?tab=modes&item=scope-creep")!) == AttentionLink(screen: "analysis", tab: "modes", item: "scope-creep"))
         #expect(AttentionLink(url: URL(string: "https://example.com")!) == nil)
     }
 

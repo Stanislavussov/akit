@@ -51,7 +51,7 @@ akit layer skill add LAYER SKILL… --mode auto|manual [--yes]
                                 # list brain skills in a layer, committed; then apply where it renders
 akit sync                       # pull other Macs' brain commits, push this one's
 akit attention [--all] [--json] # what needs the user now, from every AKit screen: failed runs, reviews and
-                                # sends, code reviews, reports and eval verdicts ready to read, MCP servers
+                                # sends, code reviews and reports ready to read, MCP servers
                                 # that don't connect, inbox proposals; each with an akit:// link that opens
                                 # its place in AKit. Reads only; dismissing is on the Attention screen
 akit skills state [NAME] [--json]  # each skill Claude Code or Pi sees, its switch in each harness
@@ -534,8 +534,6 @@ failure, success and efficiency modes across many sessions:
   judge enable|disable|run MODE`, `akit analysis validate MODE dev|test`, `akit analysis
   validation [MODE] [--json]`.
 - Fixes (AKit never applies them): `akit analysis fix draft|applied|show|status MODE …`.
-- Controlled evals (did a fix help on fixed tasks?): `akit analysis control tasks|task|run|
-  compare|evaluate|layer-sets|layer-set …`.
 
 ## Translate
 

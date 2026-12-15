@@ -14,7 +14,10 @@ code. Three modules were added after the split, `AKitLab`, `AKitErrorAnalysis` a
 eval renders a brain layer into a control cell's overlay. Render sits below ErrorAnalysis, so
 the arrows still point down. `AKitErrorAnalysisTests` also depends on `AKitBrain` and
 `AKitRender` (the tests build temporary brains). `AKitLab` gains nothing: its
-`ControlOverlay` knows paths and placement rules, not layers.
+`ControlOverlay` knows paths and placement rules, not layers. Removed 2026-12-14 by the module
+review, with layer evals: `AKitErrorAnalysis` no longer depends on `AKitRender`, its tests no
+longer on `AKitBrain` and `AKitRender`, and `AKitLab` lost `ControlCell`, `ControlOverlay` and
+`SetupCheck`.
 
 2026-10-08 (JSON merge, `layers.md`): `AKitRender` also depends on `AKitFoundation`, for
 `JSONValue` (`AKitFoundation/JSONValue.swift`, the JSON tree that Brain, Render and
@@ -170,7 +173,7 @@ its own name (module `Brain` with struct `Brain`) breaks qualified names such as
 | `AKitRender` | **The swappable part.** Turns a `ProjectBundle` into harness files: `.agents/skills/<name>/…`, a glued `AGENTS.md`, the `CLAUDE.md` shim, the `.claude/skills` link, the manual-only skill header, clash checks. Pure: it writes nothing. | Render steps 3–5 of `Brain/Render.swift` |
 | `AKitProjectSetup` | Writes rendered files into a project safely: diff preview, blockers, backup, Trash, `lock.json`, committing the answers in the brain, and the project's own skills. | `Brain/ProjectSetup.swift` (plan + apply, without the storage helpers); `Brain/ProjectSkills.swift` |
 | `AKitLab` | Lab (added 2026-09-30, `lab.md`): session metrics and context rent from a Claude Code transcript and git, runs in a terminal (Orca, herdr, background), replay tasks and their tests; the sending policy, send log and cost of every model call that sends session data. | new |
-| `AKitErrorAnalysis` | Error analysis (added 2026-10-01, `error-analysis.md`): blind notes and the verifier, bootstrap labels, failure modes, checks, batch runs and reports, fixes and control sets. | new |
+| `AKitErrorAnalysis` | Error analysis (added 2026-10-01, `error-analysis.md`): blind notes and the verifier, bootstrap labels, failure modes, checks, batch runs and reports, fixes (control sets removed 2026-12-14). | new |
 | `AKitDoctor` | `akit doctor` and Help → Copy Diagnostics (added 2026-10-09, `machine-setup.md`): a read-only report of what AKit sees on this Mac, never a secret. Also the Help → Report a Bug… / Suggest a Feature… link (`IssueReport`, 2026-10-11). | new |
 | `AKitHelp` | Ask AKit (added 2026-10-14, `ask-akit.md`): the guide sections, prompt and answer of a question about a screen. Pure; the app makes the call. | new |
 | `AKitKnowledge` | Knowledge base (added 2026-10-24, `knowledge.md`): a base folder per world (by default `~/.akit/local/knowledge/<world>`, or the one set in `bases.json`; git without a remote), its areas and Markdown notes (frontmatter, `##` sections, byte-preserving edits), the `[[link]]` resolver, the base choice, the one commit function under the base's git lock, `obsidian://open` links. No UI, no model calls. | new |
@@ -229,7 +232,7 @@ Direct dependencies, for `Package.swift` (each also sees nothing it doesn't list
 | `AKitRender` | Foundation (`JSONValue`), Brain |
 | `AKitProjectSetup` | Foundation, Model, Skills (Move to Project), Instructions (the core block markers), Brain, Render, Insights, MCP (MCP switches' project files) |
 | `AKitLab` | Foundation, Model, Sessions, Brain (whether this Mac is a work Mac), Knowledge (`KnowledgeChecker`: the check model's call on a proposal, shared by `akit kb check` and the app's Inbox, 2026-10-25; `KnowledgeMapDrawer`: Draw Map with Pi…, 5.4; `KnowledgeAsk`: Ask Pi about a note, K30), Skills (`SkillPortModel`: Port to Pi's model pass on `SkillPort`'s draft and `SkillPortCheck`, 2026-11-07, `skill-port.md`) |
-| `AKitErrorAnalysis` | Foundation, Model, Sessions, Lab, Insights, Brain, Render (layer evals render a brain layer) |
+| `AKitErrorAnalysis` | Foundation, Model, Sessions, Lab, Insights, Brain |
 | `AKitDoctor` | Flows (the Pi probe, run worktrees), Foundation, Model, Harnesses, Skills, Instructions (Pi doctor: the global AGENTS.md Pi loads), MCP (Pi doctor: the live check is `MCPCheck`), Brain, Insights (Pi doctor: recent Pi sessions from the index), ProjectSetup, Knowledge (the knowledge base line) |
 | `AKitHelp` | Foundation (`GuideDocument`, `GuideSearch`) |
 | `AKitReview` | Foundation, Model, Harnesses (Pi's packages, for Pi steps), Lab (the sending policy, send log, `Launcher`), Brain (the brain's root and whether this Mac is a work Mac), Knowledge (the knowledge card of Gather), Yams |

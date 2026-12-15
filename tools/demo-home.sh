@@ -575,8 +575,8 @@ EOF
 
 # Error analysis batches: 60 reviewed notes-mac sessions in two batches of 30 (the older one
 # before the fix of no-build-after-swift-edit, the newer one after), their Lab runs, a judge
-# validated on test labels, a provisional one, the fix draft, and two control tasks with
-# finished cells (Error Analysis → Reports, Evals, a mode page; Lab → the batch and cells).
+# validated on test labels, a provisional one and the fix draft (Error Analysis → Reports, a
+# mode page; Lab → the batch).
 BATCH_A=20260929-100000-ba01
 BATCH_B=20261001-080000-ba02
 batch_transcript() { # session id, prompt, hours ago
@@ -949,57 +949,9 @@ file "$ANALYSIS/fixes/no-build-after-swift-edit.json" <<EOF
   "createdAt": "$(ago 31H)" }
 EOF
 
-# Controlled evals: two tasks in notes-mac and finished cells of a baseline and a variant.
+# notes-mac gets a first commit, as the screenshots of it were taken with one.
 git -C "$NOTESMAC" add -A
 git -C "$NOTESMAC" commit -qm "Start notes-mac" || true
-BASE=$(git -C "$NOTESMAC" rev-parse HEAD)
-TASK1=show-pinned-notes-at-the-top-a1b2
-TASK2=rename-the-archive-tab-to-done-c3d4
-file "$DEMO/.akit/lab/evals/tasks/$TASK1.json" <<EOF
-{ "schema": 1, "id": "$TASK1", "title": "Show pinned notes at the top", "repo": "$NOTESMAC", "base": "$BASE",
-  "prompt": "Show pinned notes at the top", "source": { "session": { "key": "claude:$C" } }, "modeID": "no-build-after-swift-edit",
-  "oracle": { "tests": { "command": "make test" } }, "reference": "$BASE", "referenceGreen": true, "createdAt": "$(ago 26H)" }
-EOF
-file "$DEMO/.akit/lab/evals/tasks/$TASK2.json" <<EOF
-{ "schema": 1, "id": "$TASK2", "title": "Rename the Archive tab to Done", "repo": "$NOTESMAC", "base": "$BASE",
-  "prompt": "Rename the Archive tab to Done and read the settings file to find where tabs are named.", "source": { "reproduction": {} },
-  "modeID": "large-file-read-whole", "oracle": { "assertion": { "modeID": "large-file-read-whole" } }, "createdAt": "$(ago 25H)" }
-EOF
-# A layer set, so Brain → backend-node → Evaluate… and Evals → Run Cells… on a layer have tasks.
-"$AKIT" analysis control layer-set backend-node add "$TASK1,$TASK2" >/dev/null
-PATCH='{ "file": "CLAUDE.md", "text": "After editing Swift files or project settings, build the app (make build) before you say the work is done. If the build fails, say so." }'
-AGENT='{ "harness": "claude-code", "model": "sonnet", "effort": "high", "mode": "call" }'
-cell() { # n, task, title, setup, repeat, passed, oracle, changed test files json
-    local id setup
-    id=$(printf '20261001-07%02d00-c%03d' "$1" "$1")
-    setup="{ \"name\": \"$4\", \"agent\": $AGENT, \"readOnly\": false }"
-    [[ $4 == variant ]] && setup="{ \"name\": \"variant\", \"agent\": $AGENT, \"patch\": $PATCH, \"readOnly\": false }"
-    file "$DEMO/.akit/lab/$id/run.json" <<EOF
-{"schema":1,"id":"$id","kind":"control","title":"Control $3 · $4 · $5/3","createdAt":"$(ago $((300 - $1 * 5))M)","folder":"$NOTESMAC",
- "environment":"background","akit":"$AKIT","sessionID":"00000000-0000-0000-0000-00000000c$(printf '%03d' "$1")","agent":$AGENT,
- "repo":"$NOTESMAC","repeatIndex":$5,"repeats":3,"keep":false,"controlTask":"$2","controlSetup":$setup}
-EOF
-    file "$DEMO/.akit/lab/$id/state.json" <<EOF
-{"status":"finished","phase":"metrics","startedAt":"$(ago $((299 - $1 * 5))M)","updatedAt":"$(ago $((296 - $1 * 5))M)"}
-EOF
-    file "$DEMO/.akit/lab/$id/result.json" <<EOF
-{"schema":1,"control":{"key":"demo-cell-$1","passed":$6,"oracle":"$7","testsDropped":false,"changedTestFiles":$8,"leaks":[],"checkSteps":[]}}
-EOF
-}
-n=0
-for rep in 1 2 3; do
-    for setup in baseline variant; do
-        n=$((n + 1)); passed=false; changed='[]'
-        if [[ $setup == variant || $rep == 2 ]]; then passed=true; fi
-        if [[ $setup == variant && $rep == 3 ]]; then changed='["Tests/NotesListTests.swift"]'; fi
-        oracle='tests failed (exit 1)'; [[ $passed == true ]] && oracle='tests passed (exit 0)'
-        cell $n "$TASK1" "Show pinned notes at the top" $setup $rep $passed "$oracle" "$changed"
-        n=$((n + 1)); passed=true
-        if [[ $setup == baseline && $rep == 2 ]]; then passed=false; fi
-        oracle='large-file-read-whole: not present'; [[ $passed == false ]] && oracle='large-file-read-whole: present (Package.resolved, 48 KB, no range)'
-        cell $n "$TASK2" "Rename the Archive tab to Done" $setup $rep $passed "$oracle" '[]'
-    done
-done
 
 # Review: a project profile and one finished review of a made-up merge request
 # (Review screen: requests, only in AKit, gaps). Dates without fractions: review's JSON reads ISO 8601.

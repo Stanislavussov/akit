@@ -13,11 +13,10 @@ import Foundation
 enum AttentionSources {
     // MARK: Lab
 
-    /// Failed runs, finished session reviews, replays whose hidden tests failed. Control cells
-    /// that failed are one item: an eval runs dozens. Analysis batches come from `analysis`.
+    /// Failed runs, finished session reviews, replays whose hidden tests failed. Analysis
+    /// batches come from `analysis`.
     static func lab(env: HarnessEnvironment, since: Date) -> [AttentionItem] {
         var items: [AttentionItem] = []
-        var failedCells: [LabRun] = []
         for run in LabStore.list(env: env) where run.spec.createdAt >= since {
             let date = run.state?.updatedAt ?? run.spec.createdAt
             func add(_ level: AttentionItem.Level, _ title: String, _ detail: String) {
@@ -27,11 +26,7 @@ enum AttentionSources {
             }
             switch run.status {
             case .error:
-                if run.spec.kind == .control {
-                    failedCells.append(run)
-                } else {
-                    add(.problem, "Lab run failed: \(run.spec.title)", Attention.short(run.message ?? "It ended with an error."))
-                }
+                add(.problem, "Lab run failed: \(run.spec.title)", Attention.short(run.message ?? "It ended with an error."))
             case .finished:
                 if let error = run.result?.agentError {
                     add(.problem, "The agent ended with an error: \(run.spec.title)", Attention.short(error))
@@ -53,14 +48,6 @@ enum AttentionSources {
             case .queued, .running, .cancelled:
                 break
             }
-        }
-        if let latest = failedCells.first {
-            let date = latest.state?.updatedAt ?? latest.spec.createdAt
-            items.append(AttentionItem(id: "lab:control-errors", level: .problem, source: .lab,
-                                       title: "\(Attention.plural(failedCells.count, "control cell")) failed",
-                                       detail: "Latest: \(latest.spec.title). " + Attention.short(latest.message ?? "It ended with an error."),
-                                       date: date, link: AttentionLink(screen: "lab", item: latest.id),
-                                       fingerprint: failedCells.map(\.id).sorted().joined(separator: ",")))
         }
         return items
     }
@@ -167,35 +154,6 @@ enum AttentionSources {
                                  source: .analysis, title: "Agent reports summed up:\(period)", detail: counts + first, date: date,
                                  link: AttentionLink(screen: "analysis", tab: "agent-reports"),
                                  fingerprint: "\(findings.count)|\(high.count)")
-        }
-    }
-
-    // MARK: Evals
-
-    /// The saved verdict of each layer eval, per agent: a sanity failure is a problem, every
-    /// other verdict is ready to read.
-    static func evals(env: HarnessEnvironment, layers: [String], since: Date) -> [AttentionItem] {
-        layers.flatMap { layer -> [AttentionItem] in
-            (LayerVerdicts.load(layer: layer, env: env)?.verdicts ?? []).compactMap { verdict in
-                guard verdict.decidedAt >= since else { return nil }
-                let agent = "\(verdict.harness.rawValue) · \(verdict.model) · \(verdict.effort)"
-                func item(_ level: AttentionItem.Level, _ title: String, _ detail: String) -> AttentionItem {
-                    AttentionItem(id: "evals:\(layer):\(agent)", level: level, source: .evals, title: title, detail: detail,
-                                  date: verdict.decidedAt, link: AttentionLink(screen: "analysis", tab: "evals", item: layer),
-                                  fingerprint: "\(verdict.evalID)|\(verdict.verdict.rawValue)|\(verdict.sanity.rawValue)")
-                }
-                if verdict.sanity == .failed {
-                    return item(.problem, "Eval of \(layer) can't be trusted",
-                                "\(verdict.sanityPassed) of \(verdict.sanityCells) read-only cells passed: the check can't tell work from no work (\(agent)).")
-                }
-                let lines = LayerVerdicts.lines(verdict)
-                let success = lines.count > 1 ? lines[1] : verdict.reason
-                if (verdict.setupCheckFailed ?? 0) > 0 || verdict.blocked > 0 {
-                    return item(.check, "Eval of \(layer): \(verdict.verdict.title), with cells left out",
-                                Attention.short(success) + " · \(agent)")
-                }
-                return item(.ready, "Eval of \(layer): \(verdict.verdict.title)", Attention.short(success) + " · \(agent)")
-            }
         }
     }
 

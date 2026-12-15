@@ -1,5 +1,16 @@
 # Layer evals: does a layer help?
 
+Removed 2026-12-14 by the module review (the user's decision), with the controlled evals of
+`error-analysis.md`: Brain → layer → Evaluate…, the layer's verdict badge and Evals block,
+Create Layer Set, Show in Error Analysis, Error Analysis → Evals (Layer Sets, Run Cells… with
+A brain layer, From Commit…), Add to Layer Set… on Sessions, the read-only sanity cells, the
+isolation check (`SetupCheck`), the layer overlay (`ControlOverlay`) and every
+`akit analysis control` command (`evaluate`, `run --layer`, `task new --commit`, `layer-set`,
+`compare --eval`). The data stays in `~/.akit/lab/evals` (tasks, sets, layer evals,
+verdicts); nothing reads it. Old cells still load in Lab as plain runs. Lab replays and their
+hidden tests stay. The pilot (step 4) and slices 3–4, 7 and 9 are void. The rest of this doc
+is the design as built in 2026-10.
+
 Status: design 2026-10-03, decided in a grilling session and revised after a fact-check
 against the code. Narrowed on 2026-10-08 by the decisions I2, D2, D3 and D4 (see
 [Decisions (2026-10-08)](#decisions-2026-10-08)): v1 is for Claude Code only, without a

@@ -49,8 +49,6 @@ MODE=no-build-after-swift-edit                              # active, a validate
 DRAFT_SESSION=claude:7c0f5e2a-3333-4d6b-8e1f-000000000003   # Bootstrap: a draft with one note
 BATCH_A=20260929-100000-ba01                                # before the fix
 BATCH_B=20261001-080000-ba02                                # after it
-TASK=show-pinned-notes-at-the-top-a1b2
-CELL=20261001-071100-c011                                   # a variant cell that changed a test file
 REVIEW=20261001-120000-demo
 
 # Attention: what the demo home has, and only for this shot a replay that failed (a problem).
@@ -138,7 +136,6 @@ shot brain-project       $MAIN --section brain --select project:github.com/acme/
 shot brain-setup         $MAIN --section brain --tab setup --project weather-app
 shot brain-setup-preview $MAIN --section brain --tab setup --project weather-app --capture
 shot brain-setup-local   $MAIN --section brain --tab setup --project weather-app --local-only
-shot brain-evaluate      $MAIN --section brain --select backend-node --tab evaluate
 # Global Instructions (Brain): only for these shots, core gets an AGENTS.md text, the global
 # files get another tool's block and own text. Restored afterwards.
 CORE="$DEMO/.akit/registry/layers/core"
@@ -174,7 +171,6 @@ shot lab-problems        $MAIN --section lab --select $REVIEW --tab problems
 shot lab-notes           $MAIN --section lab --select $REVIEW --tab notes
 shot lab-recheck         $MAIN --section lab --select $REVIEW --tab recheck
 shot lab-batch           $MAIN --section lab --select $BATCH_A
-shot lab-control         $MAIN --section lab --select $CELL
 shot lab-sends           $MAIN --section lab --tab sends
 shot analysis-modes      $MAIN --section analysis --tab modes
 shot analysis-mode       $MAIN --section analysis --tab modes --select large-file-read-whole
@@ -191,10 +187,6 @@ shot analysis-agent-reports-report $MAIN --section analysis --tab agent-reports 
 # Wider: two matrices side by side.
 shot analysis-report-matrix 1480x800 --section analysis --tab reports --select $BATCH_B --query $BATCH_A --add
 shot analysis-report-diff   $MAIN --section analysis --tab reports --select $BATCH_B --query $BATCH_A --add --capture
-shot analysis-evals      $MAIN --section analysis --tab evals
-shot analysis-run-cells  $MAIN --section analysis --tab evals --select $TASK --add
-shot analysis-run-cells-layer $MAIN --section analysis --tab evals --select $TASK --query layer --project backend-node --add
-shot analysis-new-task   $MAIN --section analysis --tab evals --query fromSession
 # Ask AKit's panel with a made-up chat (no model call); Insights imports first.
 shot ask-akit            1380x800 --section insights --delay 8 --ask
 shot settings            900x760 --settings

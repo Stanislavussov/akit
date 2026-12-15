@@ -21,7 +21,7 @@ public struct SetupWatch: Sendable, Equatable {
     /// `~/.akit`'s folders that have their own watcher or change all the time.
     static let skippedInAKit = ["index", "lab", "cache", "backups", "local/backups", "local/knowledge", "local/knowledge-ask",
                                 "local/flows", "local/review/runs", "local/review/repos", "local/insights"]
-    static let keptInAKit = ["lab/settings.json", "lab/evals/verdicts", "local/knowledge/bases.json"]
+    static let keptInAKit = ["lab/settings.json", "local/knowledge/bases.json"]
     /// The Meetings app's settings (`MeetingsSettings.defaultFile`, written here because AKitCore
     /// doesn't depend on the Meetings package, M1); not its models or transcripts.
     static let meetingsSettings = "Library/Application Support/Meetings/settings.json"

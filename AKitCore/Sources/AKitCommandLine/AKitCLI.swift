@@ -398,7 +398,7 @@ public enum AKitCLI {
 
         This Mac (~/.akit/machine.json, never in the brain):
           akit attention [--all] [--json] What needs you now, from every screen: failed runs, code
-                                          reviews and evals ready to read, MCP servers that don't
+                                          reviews ready to read, MCP servers that don't
                                           connect, inbox proposals; each with an akit:// link that
                                           opens its place in AKit (the Attention screen). Reads only
           akit doctor [--json]            What AKit sees on this Mac and what is wrong (lines with !,
@@ -536,8 +536,7 @@ public enum AKitCLI {
                 return try await translate(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out, input: input)
             }
             if arguments.first == "analysis" {
-                return try await analysis(Array(arguments.dropFirst()), env: env, cwd: cwd, projectsRoot: projectsRoot, out: out, err: err,
-                                          trash: trash)
+                return try await analysis(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out, err: err)
             }
             var args = Arguments(arguments)
             if args.flag("--help") || args.flag("-h") || args.isEmpty {

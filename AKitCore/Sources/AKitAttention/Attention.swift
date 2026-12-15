@@ -3,7 +3,7 @@ import AKitFoundation
 import Foundation
 
 /// One thing the Attention screen and `akit attention` show (docs/design/attention.md): a failed
-/// run, a finished review, an eval verdict, a proposal waiting in an inbox. Read from the files
+/// run, a finished review, a proposal waiting in an inbox. Read from the files
 /// the other screens write; nothing is run to find it.
 public struct AttentionItem: Codable, Sendable, Hashable, Identifiable {
     public enum Level: String, Codable, Sendable, CaseIterable, Comparable {
@@ -11,7 +11,7 @@ public struct AttentionItem: Codable, Sendable, Hashable, Identifiable {
         case problem
         /// Not broken, but it waits for a decision or looks off.
         case check
-        /// Finished work to read: a review, a report, an eval verdict, a proposal.
+        /// Finished work to read: a review, a report, a proposal.
         case ready
 
         public var title: String {
@@ -28,14 +28,13 @@ public struct AttentionItem: Codable, Sendable, Hashable, Identifiable {
     }
 
     public enum Source: String, Codable, Sendable, CaseIterable {
-        case lab, review, analysis, evals, flows, mcp, knowledge, brain
+        case lab, review, analysis, flows, mcp, knowledge, brain
 
         public var title: String {
             switch self {
             case .lab: "Lab"
             case .review: "Review"
             case .analysis: "Error Analysis"
-            case .evals: "Evals"
             case .flows: "Flow Runs"
             case .mcp: "MCP Servers"
             case .knowledge: "Knowledge"
@@ -71,7 +70,7 @@ public struct AttentionItem: Codable, Sendable, Hashable, Identifiable {
 }
 
 /// Where an item lives: a sidebar screen, its tab and what to select there. As a URL,
-/// `akit://lab?item=<run id>` or `akit://analysis?tab=evals&item=swiftui`: the app opens that place.
+/// `akit://lab?item=<run id>` or `akit://analysis?tab=agent-reports`: the app opens that place.
 public struct AttentionLink: Codable, Sendable, Hashable {
     /// The sidebar section's id: `lab`, `review`, `analysis`, `runs`, `mcp`, `knowledge`, `brain`.
     public var screen: String
@@ -109,20 +108,18 @@ public struct AttentionLink: Codable, Sendable, Hashable {
 }
 
 public enum Attention {
-    /// Runs, reviews, batches, eval verdicts and checks older than this are left out: by then they
+    /// Runs, reviews, batches and checks older than this are left out: by then they
     /// were read, or no longer matter. Brain problems and inbox proposals count at any age.
     public static let recentDays = 14
 
     /// Everything that needs attention, problems first, newest first within a level. Reads only.
-    /// `brain` gives the layers whose eval verdicts are read and the brain's own problems;
-    /// `projects` the folders whose flow runs are read.
+    /// `brain` gives the brain's own problems; `projects` the folders whose flow runs are read.
     public static func collect(env: HarnessEnvironment, brain: Brain?, projects: [URL], now: Date = .now) -> [AttentionItem] {
         let since = now.addingTimeInterval(-Double(recentDays) * 86_400)
         let items = AttentionSources.lab(env: env, since: since)
             + AttentionSources.review(env: env, since: since)
             + AttentionSources.analysis(env: env, since: since)
             + AttentionSources.agentReports(env: env, since: since)
-            + AttentionSources.evals(env: env, layers: brain?.layers.map(\.name) ?? [], since: since)
             + AttentionSources.flows(env: env, projects: projects, since: since)
             + AttentionSources.mcp(env: env, since: since)
             + AttentionSources.knowledge(env: env)

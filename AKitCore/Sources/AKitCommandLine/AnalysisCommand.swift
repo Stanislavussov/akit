@@ -22,11 +22,10 @@ extension AKitCLI {
                                           Run code checks over every indexed session (all of them
                                           without MODE): the share of sessions where each mode shows,
                                           with a 95% interval. Local, nothing is sent
-        """ + analysisModesUsage + analysisReportUsage + "\n\n" + analysisControlUsage + "\n" + analysisEvaluateUsage + "\n" + analysisLayerSetUsage
+        """ + analysisModesUsage + analysisReportUsage
 
-    /// `projectsRoot`: for the project ids of layer evals (their answers in the project store).
-    static func analysis(_ arguments: [String], env: HarnessEnvironment, cwd: URL, projectsRoot: URL,
-                         out: (String) -> Void, err: (String) -> Void, trash: (URL) throws -> URL? = Trash.move) async throws -> Int32 {
+    static func analysis(_ arguments: [String], env: HarnessEnvironment, cwd: URL,
+                         out: (String) -> Void, err: (String) -> Void) async throws -> Int32 {
         var args = Arguments(arguments)
         if args.flag("--help") || args.flag("-h") || args.isEmpty {
             out(analysisUsage)
@@ -38,8 +37,7 @@ extension AKitCLI {
         let command = args.positional()
         // agent-first.md: --json only where the output has a JSON form.
         let jsonForms: Set<String> = ["notes", "signals", "check", "modes", "queue", "report", "validation", "mode show", "batch list", "batch show",
-                                      "bootstrap list", "bootstrap metrics", "fix show", "control tasks", "control compare", "control layer-sets",
-                                      "control layer-set", "control evaluate"]
+                                      "bootstrap list", "bootstrap metrics", "fix show"]
         if let command, json, !jsonForms.contains(command), !jsonForms.contains("\(command) \(args.peek ?? "")") {
             throw Failure(message: "--json doesn't go with akit analysis \([command, args.peek].compactMap { $0 }.joined(separator: " ")).")
         }
@@ -114,8 +112,6 @@ extension AKitCLI {
                 if check.kind == .heuristic { out("  not validated: reports show this mode as \"seen in k notes\"") }
             }
             return 0
-        case "control":
-            return try await analysisControl(&args, options: options, env: env, cwd: cwd, projectsRoot: projectsRoot, out: out, trash: trash)
         case let other:
             throw Failure(message: "Unknown “akit analysis \(other ?? "")”. Run akit analysis --help.")
         }

@@ -100,11 +100,11 @@ struct GuideDocumentTests {
             .appending(path: "../../../docs/guides/error-analysis.ru.md").standardizedFileURL
         let document = GuideDocument.parse(try String(contentsOf: file, encoding: .utf8))
         #expect(!document.title.isEmpty)
-        for id in ["overview", "modes", "review", "bootstrap", "reports", "evals", "lab", "settings"] {
+        for id in ["overview", "modes", "review", "bootstrap", "reports", "agent-reports", "lab", "settings"] {
             #expect(document.path(to: id) == [id], "no section \(id)")
         }
-        // The Guide buttons of Brain → layer → Evals and the Evaluate… sheet.
-        #expect(document.path(to: "evaluate-layer") == ["evals", "evaluate-layer"])
+        // A subsection opens inside its part: a mode page's fix and its before and after.
+        #expect(document.path(to: "mode-page-fix") == ["mode-page", "mode-page-fix"])
     }
 
     /// The Review screen's Guide button and the parts of `docs/guides/review.ru.md` (docs/design/review.md, Guide).
