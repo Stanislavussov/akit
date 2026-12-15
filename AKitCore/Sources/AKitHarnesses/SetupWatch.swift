@@ -12,7 +12,7 @@ public struct SetupWatch: Sendable, Equatable {
         public let path: String
         /// Paths under the folder that don't count, relative to it…
         public let skipped: [String]
-        /// …except these, which screens show: Lab settings, eval verdicts, the knowledge bases' folders.
+        /// …except these, which screens show: Lab settings, the knowledge bases' folders.
         public let kept: [String]
     }
 

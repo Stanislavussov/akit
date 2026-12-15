@@ -137,6 +137,21 @@ struct DoctorTests {
         #expect(report.contains("! ~/Nowhere doesn't exist"))
     }
 
+    @Test func aStateFileThatDoesntParseIsAProblem() async throws {
+        try await setUp()
+        func report() async -> String { await Doctor.report(.init(env: env, brainRoot: brainRoot, projectRoots: [home.appending(path: "Projects")])) }
+        let healthy = await report()
+        #expect(healthy.contains("\nState\n  "), "\(healthy)")
+        #expect(!healthy.contains("isn't JSON"), "the records AKit wrote parse")
+        // A merge in the brain left its markers in a project's answers; the Lab settings were cut short.
+        try write(".akit/registry/projects/github.com/me/elsewhere/answers.json", "<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> theirs\n")
+        try write(".akit/lab/settings.json", #"{"monthlyLimit": 20"#)
+        let text = await report()
+        #expect(text.contains("! ~/.akit/lab/settings.json isn't JSON (Unexpected end of file); AKit can't use it. Fix it by hand."), "\(text)")
+        #expect(text.contains("! ~/.akit/registry/projects/github.com/me/elsewhere/answers.json isn't JSON (Unexpected character '<' around line 1, column 1); AKit can't use it. Fix it by hand."))
+        #expect(!text.contains("theirs"), "never what is in the file")
+    }
+
     @Test func anOutOfDateBlockIsAProblem() async throws {
         try await setUp()
         let exclude = project.appending(path: ".git/info/exclude")

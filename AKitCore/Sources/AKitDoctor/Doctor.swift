@@ -217,6 +217,10 @@ public enum Doctor {
         if FileWalk.isDirectory(backups) {
             lines.append("  backups: \(tilde(backups)), \(ByteCountFormatter.string(fromByteCount: size(of: backups), countStyle: .file))")
         }
+
+        // State
+        lines += ["", "State"]
+        lines += stateLines(StateFiles.check(home: home, projectRecords: store.root), tilde: tilde)
         return SecretFilter.masked(lines.joined(separator: "\n"))
     }
 
@@ -347,6 +351,21 @@ public enum Doctor {
             parts.append("not a git repo")
         }
         return ["  \(project.id): \(parts.joined(separator: " · "))"] + problems
+    }
+
+    /// The files of AKit's state that don't parse (SC1): each with the parser's reason, never what is in it.
+    static func stateLines(_ result: StateFiles.Result, tilde: (URL) -> String) -> [String] {
+        var lines = ["  \(result.checked) file\(result.checked == 1 ? "" : "s") of AKit's state read"]
+        for problem in result.problems {
+            switch problem.kind {
+            case .notJSON(let reason):
+                let reason = reason.hasSuffix(".") ? String(reason.dropLast()) : reason
+                lines.append("! \(tilde(problem.file)) isn't JSON (\(reason)); AKit can't use it. Fix it by hand.")
+            case .badLines(let bad, let total):
+                lines.append("! \(tilde(problem.file)): \(bad) of \(total) lines aren't JSON; AKit skips them. Fix them by hand.")
+            }
+        }
+        return lines
     }
 
     struct CrashReport {
