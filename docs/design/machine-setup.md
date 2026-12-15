@@ -50,8 +50,8 @@ Status: rules SC1–SC4 accepted by the user 2026-12-15 ("an AKit doctor that lo
 state and finds what is invalid"), with the user's setting of the same day: the doctor names
 only what keeps AKit from working; no false alarm, nothing merely untidy. SC1 is built and in
 the report (`AKitDoctor/StateFiles.swift`, the State section). Under that setting SC2 keeps only
-a project's answers that can't apply, and SC3 is dropped (both accepted by the user 2026-12-15);
-SC2 is next.
+a project's answers that can't apply, and SC3 is dropped (both accepted by the user 2026-12-15).
+SC2 is built (`Doctor.applyLine`), with the line the user approved 2026-12-15 (below).
 
 Trying the doctor on a real Mac under that setting found a false alarm, now fixed: run
 worktrees of a deleted repository were named as having uncommitted changes, with advice that
@@ -66,7 +66,7 @@ less. `akit doctor` names them.
 | Rule | The doctor reports |
 |---|---|
 | SC1 Files that don't parse | each such file that isn't JSON, with the parser's reason; for the send log, how many of its lines aren't |
-| SC2 Answers that can't apply | a project's answers naming a layer or skill the brain no longer has: today the doctor is silent there (the plan can't apply, so there is no "behind" line) |
+| SC2 Answers that can't apply | a project, or the home folder, whose Apply is refused: the first reason (a layer or skill the brain no longer has, a folder where AKit links) and how many more; `akit plan` lists them all. Before, the doctor was silent there and called a refused home folder up to date |
 | SC3 Leftovers | dropped: folders of removed features and old backups stop nothing |
 | SC4 A report only | the doctor stays read-only with exit code 0; each line says what to do; no `--fix` for now |
 
@@ -92,6 +92,13 @@ State
   9 files of AKit's state read
 ! ~/.akit/lab/settings.json isn't JSON (Unexpected end of file); AKit can't use it. Fix it by hand.
 ! ~/.akit/lab/analysis/sends.jsonl: 2 of 120 lines aren't JSON; AKit skips them. Fix them by hand.
+```
+
+SC2's line, in the Projects section (wording approved by the user 2026-12-15):
+
+```
+! github.com/me/app: can't be applied (Layer “old” is not in the brain, and 1 more); see akit plan ~/Projects/app.
+! home folder: can't be applied (.claude/skills is a folder with 1 item (mine)); see akit plan --home.
 ```
 
 ## Pi doctor

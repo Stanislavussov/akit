@@ -185,6 +185,22 @@ struct DoctorTests {
         #expect(await report().contains("  home folder: up to date with the core layer"))
         try write(".akit/registry/skills/akit/SKILL.md", "---\nname: akit\ndescription: Changed in the brain\n---\n")
         #expect(await report().contains("! home folder: 1 file behind the brain; see them with akit plan --home, then apply."))
+        // A folder of the person's own skills where AKit links: Apply refuses, so it isn't "up to date" either.
+        try fm.removeItem(at: home.appending(path: ".claude/skills"))
+        try write(".claude/skills/mine/SKILL.md", "mine\n")
+        let blocked = await report()
+        #expect(blocked.contains("! home folder: can't be applied (.claude/skills is a folder with 1 item (mine)"), "\(blocked)")
+        #expect(!blocked.contains("home folder: up to date"))
+    }
+
+    @Test func aProjectThatCantBeAppliedIsAProblem() async throws {
+        try await setUp()
+        func report() async -> String { await Doctor.report(.init(env: env, brainRoot: brainRoot, projectRoots: [home.appending(path: "Projects")])) }
+        #expect(!(await report()).contains("can't be applied"))
+        // The project's answers name a layer the brain no longer has.
+        try fm.removeItem(at: brainRoot.appending(path: "layers/task"))
+        let text = await report()
+        #expect(text.contains("! local/task: can't be applied (Layer “task” is not in the brain); see akit plan ~/Projects/task."), "\(text)")
     }
 
     @Test func aBrokenBlockIsAProblemToFixByHand() async throws {
