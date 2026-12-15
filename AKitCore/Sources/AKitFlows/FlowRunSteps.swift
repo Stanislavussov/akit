@@ -149,10 +149,25 @@ public struct FlowRunSummary: Sendable {
         return nil
     }
 
+    /// The run's holder still runs: the lock's pid is a process of this user that started before
+    /// the lock was written. After a crash the pid can go to another process, which started later.
     static func lockAlive(_ folder: URL) -> Bool {
-        guard let text = try? String(contentsOf: folder.appending(path: "lock"), encoding: .utf8),
-              let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0 else { return false }
-        return kill(pid, 0) == 0 || errno == EPERM
+        let lock = folder.appending(path: "lock")
+        guard let text = try? String(contentsOf: lock, encoding: .utf8),
+              let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0,
+              let started = processStart(pid),
+              let written = (try? lock.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { return false }
+        return started <= written.timeIntervalSince1970 + 1
+    }
+
+    // @FIXME: a copy of LabStore.processStart, as Flows doesn't depend on Lab; moving it to
+    // AKitFoundation (shared by every module) would let both use one.
+    /// When a process of this user started, in seconds since 1970; nil when there is none.
+    static func processStart(_ pid: Int32) -> Double? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_uid == getuid() else { return nil }
+        return Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000
     }
 
     static func date(_ text: String?) -> Date? {
