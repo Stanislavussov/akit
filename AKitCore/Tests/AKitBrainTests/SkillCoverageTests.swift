@@ -17,7 +17,7 @@ struct SkillCoverageTests {
          AKitCLI.reviewUsage, AKitCLI.reviewConfigUsage, AKitCLI.moveUsage, AKitCLI.translateUsage, AKitCLI.instructionsUsage,
          AKitCLI.instructionsSeenUsage, AKitCLI.instructionsRemoveUsage, AKitCLI.instructionsGlobalUsage,
          AKitCLI.skillSwitchUsage, AKitCLI.builtInUsage, AKitCLI.piUsage, AKitCLI.skillModeUsage,
-         AKitCLI.attentionUsage, AKitCLI.flowUsage, AKitCLI.notebookUsage]
+         AKitCLI.attentionUsage, AKitCLI.flowUsage, AKitCLI.notebookUsage, AKitCLI.papercutUsage]
     }
 
     /// `akit A [B]` in a text: one or two lowercase words after `akit`, each `a|b` spelled out.

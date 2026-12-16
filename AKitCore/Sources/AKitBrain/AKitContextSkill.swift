@@ -258,6 +258,17 @@ akit worklog fill [DAY] [--slot 15|30] [--language cs] [--thinking low] [--harne
 
 To run a task by a flow, the user types `/flow <name> <task>` in Pi; `akit flow runs --json` reads the results.
 
+## Papercuts
+
+When a command, tool, skill or instruction fails unexpectedly or misleads you, file a papercut once
+per cause and go on with the task; an expected failure, such as a test's red run, is none. It stays
+on this Mac and is counted by what failed. `akit papercut --help` lists every option.
+
+```
+akit papercut add --tried TEXT --expected TEXT --got TEXT --fix TEXT [--skill NAME | --tool NAME | --command TEXT] [--json]
+akit papercut list [--days N] [--json]             # by what failed, the largest group first
+```
+
 ## Rules
 
 - Write to the base only with `kb propose` (and `kb decide` when the user asked to save decisions), and to the notebook and the work log only when the user asked.
