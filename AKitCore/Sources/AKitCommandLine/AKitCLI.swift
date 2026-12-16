@@ -341,6 +341,10 @@ public enum AKitCLI {
                                           (Agent decisions, Autonomy improvements, Unknown unknowns) from
                                           every session of a period; summarize --yes writes one report by a
                                           model. akit reports --help lists the rest
+          akit papercut add --tried … --expected … --got … --fix …
+                                          What an agent files when a command, tool, skill or instruction
+                                          fails or misleads it; list shows them by what failed. Local
+                                          only. akit papercut --help lists the rest
 
         Review (AI review of GitLab merge requests; ~/.akit/local/review, never in the brain):
           akit review MR-URL [--wi N] [--scenario S]
@@ -531,6 +535,9 @@ public enum AKitCLI {
             }
             if arguments.first == "reports" {
                 return try await reports(Array(arguments.dropFirst()), env: env, out: out)
+            }
+            if arguments.first == "papercut" {
+                return try papercut(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out)
             }
             if arguments.first == "translate" {
                 return try await translate(Array(arguments.dropFirst()), env: env, cwd: cwd, out: out, input: input)

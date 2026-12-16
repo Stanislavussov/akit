@@ -5,6 +5,7 @@ of a chosen period of days and hours, finds what Pi writes at the end of a task,
 report, because nobody can open every session; then an optional focus for the analysis, a
 result that is simple and clear, and a simpler screen; after the first release: findings with a
 severity, colors and a prompt that fixes each, and the screen that jumped up after Summarize).
+Papercuts, what an agent files when something fails it, built 2026-12-16 ([Papercuts](#papercuts)).
 The user's requirement of 2026-12-15, rules the person writes for the evaluation: proposed, with
 two markers in `AGENTS.md` ([Rules of the evaluation](#rules-of-the-evaluation)).
 
@@ -162,7 +163,7 @@ keep what could be useful and apply it later.
 
 | Idea | What Uber does | For AKit | When |
 |---|---|---|---|
-| Papercuts | The agent files each failure with `log-papercut`: what it tried, what it expected, what happened, a possible fix; a shared dashboard; thousands in three months, hundreds of fixes | A third marker in `AGENTS.md`, `🔴 Papercut: <tried> → <expected> → <got> → <fix>`; Agent Reports counts them by tool, skill and command, by code (ER7) | with step 2 |
+| Papercuts | The agent files each failure with `log-papercut`: what it tried, what it expected, what happened, a possible fix; a shared dashboard; thousands in three months, hundreds of fixes | `akit papercut`, triggered by a line in `AGENTS.md` and described in `/akit-context`, not a skill: a skill loads only when the model thinks of it, and a failing agent doesn't ([Papercuts](#papercuts)) | PC1–PC4 built 2026-12-16 |
 | Outcome and trajectory | A run is judged on its result and on its path: which tools in which order, which sources, how it recovered; trajectory checks are code | A third check type, `ran-before`: a command runs before a claim (closes "Fresh before a conclusion") | with ER4 |
 | A version on every result | Usage events carry the skill's version; a change traces to a version | Each verdict tied to the `~/.agents` commit in force when the session ran, so "compare two periods" becomes before and after a change of a rule or skill | after step 2 |
 | Continuous justification | "A skill needs continuous justification": the same real prompts with and without a skill, a blind judge (one skill: 6× the tool errors and 31% longer without it) | Too costly at this scale; layer evals were removed 2026-12-14. Minimum: when Insights is cut, keep each skill's calls and errors | with the Insights cut |
@@ -172,6 +173,33 @@ keep what could be useful and apply it later.
 Not taken, a scale this setup doesn't have: the skill marketplace with three review tiers, twelve
 measures per skill, OpenTelemetry. Code Mode against tool definitions is already here (Pi's
 codemode, `akit mcp set --exposure`).
+
+## Papercuts
+
+Taken from Uber's `log-papercut` (above) and accepted by the user 2026-12-16; PC1–PC4 built the
+same day, PC5 and the screen wait. Code: `Papercuts` (`AKitLab/Papercuts.swift`),
+`AKitCommandLine/PapercutCommand.swift`.
+
+```
+ the agent meets a failure (a command, tool, skill or instruction fails or misleads it)
+   │  AGENTS.md: "file a papercut, then continue"     ← loaded on every task
+   ▼
+ akit papercut add --tried … --expected … --got … --fix … [--skill|--tool|--command]
+   │  AKit adds time, harness, session and folder, masks secrets, appends one JSON line
+   ▼
+ ~/.akit/local/papercuts.jsonl  (this Mac only)
+   ├─▶ akit papercut list [--days N] [--json]     by what failed, the largest group first
+   ├─▶ Agent Reports → Papercuts                  later
+   └─▶ akit papercut fix ID --note …             later (PC5)
+```
+
+| # | Rule | State |
+|---|---|---|
+| PC1 | The trigger is one line in the global `AGENTS.md`: a command, tool, skill or instruction that fails unexpectedly or misleads the agent gets one papercut per cause, then the task goes on; an expected failure (a test's red run) is none. `/akit-context` describes the command. Not a skill of its own: a skill loads only when the model thinks of it | built |
+| PC2 | A papercut holds what was tried, what was expected, what happened and a possible fix, all four required, each one line of up to 500 characters with secrets masked (`SecretFilter`); `--skill`, `--tool`, `--command` name what failed. AKit adds the time, the folder, and the harness and session from the shell (`PI_SESSION_ID`, `CLAUDE_CODE_SESSION_ID`) | built |
+| PC3 | Kept in `~/.akit/local/papercuts.jsonl`, this Mac only (papercuts of the work Mac name work projects), file mode 600, appended in one write as the send log; a line that doesn't parse is skipped | built |
+| PC4 | `akit papercut list` groups the last N days (30 by default) by the skill, else the tool, else the command, else "other", the largest group first; `--json` gives every field | built |
+| PC5 | `akit papercut fix ID --note …` marks a group fixed; a later papercut in it shows as "again after fix"; Agent Reports lists the groups | proposed |
 
 ## Open
 
