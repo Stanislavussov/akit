@@ -123,6 +123,56 @@ per report, not summed):
 4. Decision-model rules, measured on labeled sessions first (P5, P9).
 5. The signal at the start of the next session [6].
 
+### Step 2 (proposed 2026-12-15, waits for the user)
+
+The two markers checked by code after the run, with no model. Measured on this Mac's Pi sessions
+of 14 days before the markers existed (59 sessions, 129 final reports): 110 lines claim a pass,
+86 of them name no command; the 24 others name 27 commands, 22 of which ran and passed in the
+session and 5 weren't found by their exact text; 70 reports say something is unverified or
+assumed, none with the marker.
+
+| # | Rule |
+|---|---|
+| ER1 | Where: Error Analysis → Agent Reports lists Rules beside Found, one row per rule with what was checked and what broke it; a row opens the report lines (time, project, session). The same from `akit reports check [--days N \| --from --to] [--json]` |
+| ER2 | A pass has its evidence: a report line that claims a pass (passed, green, ✔, прошёл…) names its command in inline code; the command is among the session's shell commands before the report (Pi: `toolCall` `bash`, `toolResult.isError`), and its last run didn't fail |
+| ER3 | An unknown is marked: a report line that says something is unverified or assumed (unverified, assume, не проверено, не подтверждено…) is a `🟡 Unknown:` line |
+| ER4 | The person's rules: `~/.agents/rules/sessions.yaml`, each rule with an id, the problem, what to tell the agent, a check type (`evidence`, `marked`) and its words; the two starter rules are written there; a new rule picks a type and its words |
+| ER5 | `since` per rule: reports before it aren't broken, they are counted apart as before the rule |
+| ER6 | Read only: no model, nothing sent; Pi and Claude Code sessions; computed each time (about 4 s for 30 days), nothing stored |
+
+Proposed text:
+
+```
+Rules, 2026-12-15 – 2026-12-22: 40 reports
+  A pass has its evidence: 12 passes, 3 broken (no command named 2, not found in the session 1)
+  An unknown is marked: 9 unknowns, 4 not marked
+  Before the rule: 31 reports
+```
+
+Verdicts: `no command named`, `not found in the session`, `its last run failed`, `not marked as Unknown`.
+Known limits: a command a hook ran (the guardrails run tests themselves) or one written another
+way (`npm test`, `npm run test`) may be "not found"; a run piped into `tail` reports `tail`'s exit
+code, so a failed run looks passed.
+
+### Ideas from Uber's skill evaluation (2026-12-16, for later)
+
+Source: ByteByteGo's summary (2026-12-16) of Uber's post on evaluating its agent skills (more than
+5K skills, over a million skill calls a month); Uber's own post wasn't read. The user asked to
+keep what could be useful and apply it later.
+
+| Idea | What Uber does | For AKit | When |
+|---|---|---|---|
+| Papercuts | The agent files each failure with `log-papercut`: what it tried, what it expected, what happened, a possible fix; a shared dashboard; thousands in three months, hundreds of fixes | A third marker in `AGENTS.md`, `🔴 Papercut: <tried> → <expected> → <got> → <fix>`; Agent Reports counts them by tool, skill and command, by code (ER7) | with step 2 |
+| Outcome and trajectory | A run is judged on its result and on its path: which tools in which order, which sources, how it recovered; trajectory checks are code | A third check type, `ran-before`: a command runs before a claim (closes "Fresh before a conclusion") | with ER4 |
+| A version on every result | Usage events carry the skill's version; a change traces to a version | Each verdict tied to the `~/.agents` commit in force when the session ran, so "compare two periods" becomes before and after a change of a rule or skill | after step 2 |
+| Continuous justification | "A skill needs continuous justification": the same real prompts with and without a skill, a blind judge (one skill: 6× the tool errors and 31% longer without it) | Too costly at this scale; layer evals were removed 2026-12-14. Minimum: when Insights is cut, keep each skill's calls and errors | with the Insights cut |
+| A noise band | Repeated runs under the same conditions; tests that pass 70–90% of the time tell more than ones that always pass | Measure a decision-model rule on repeated runs before trusting it | step 4 |
+| A static lint of skills | Before behavior tests: numbered steps, one objective per step, concrete commands, a result check before going on | A code check on `SKILL.md` files (the guardrails or `akit skills`) | later |
+
+Not taken, a scale this setup doesn't have: the skill marketplace with three review tiers, twelve
+measures per skill, OpenTelemetry. Code Mode against tool definitions is already here (Pi's
+codemode, `akit mcp set --exposure`).
+
 ## Open
 
 - Compare two periods (did an AGENTS.md change make a section's points go away).

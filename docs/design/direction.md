@@ -71,4 +71,6 @@ Added to `AGENTS.md` 2026-12-15, for the two most frequent findings of the saved
 - Session evaluation with rules the person writes, the first place for G2 and G4:
   [agent-reports.md](agent-reports.md), "Rules of the evaluation".
 - The Error Analysis simplification of the module review.
+- Ideas from Uber's skill evaluation, kept for later: [agent-reports.md](agent-reports.md),
+  "Ideas from Uber's skill evaluation".
 - Proposed: a design doc answers P10's four questions for each step that uses a model.
