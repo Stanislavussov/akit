@@ -8,8 +8,9 @@ and are checked in step 0, before any code.
 2026-12-14: its proof lost its base. Layer evals (Brain → layer → Evaluate…, the verdicts
 per agent, the isolation check, control cells) were removed by the module review, so the
 [Proof](#proof) section, step 8, V6, the "Eval of a note" row and the "not evaluated" warning
-(D8) are void. Open question for the user (D29 in `README.md`): does this proposal stay —
-with another proof or none — or is it dropped? The rest is unchanged until then.
+(D8) are void. 2026-12-20, the user's decision (D29 in `README.md`): parked. The proposal stays
+as written and leaves the order until there is a way to prove a note helps (for example the
+change measurement, row 0f of `README.md`).
 
 ## Problem
 

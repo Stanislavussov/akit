@@ -9,7 +9,8 @@ ahead of step 3 on a branch and wait for the Brain screen's fate. The Skills scr
 on the same branch 2026-12-13, and code review took its roles from `.agents` there on 2026-12-14
 (AF12). The module review began 2026-12-14: Instructions analyze and Rewrite with Skill… are
 removed (branch `cut-instructions-analyze`, merged), and so are the evals — layer evals and the
-controlled evals of Error Analysis (branch `cut-evals`, not merged). Next: the rest of the module review. Steps 3–5 are not started. The parity table was
+controlled evals of Error Analysis (branch `cut-evals`, merged); both released as `v2026.12.15`.
+Next: the rest of the module review (`README.md`, row 0g). Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
