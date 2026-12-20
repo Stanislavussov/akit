@@ -168,7 +168,7 @@ project override of a user server. `akit mcp login NAME --harness claude|pi` is 
 | Recommendations | yes | Pi-only skills shown as "no data" | decision: `session-insights.md` |
 | Quick ratings on Sessions | no | yes | decision: built for Pi first (`error-analysis.md`) |
 
-## Measuring (`lab.md`, `error-analysis.md`, `layer-evals.md`)
+## Measuring (`lab.md`, `error-analysis.md`)
 
 | Feature | Claude Code | Pi | Note |
 |---|---|---|---|

@@ -4,12 +4,11 @@ Removed 2026-12-14 by the module review (the user's decision): the controlled ev
 Evals tab (From Session…, Reproduction…, From Commit…, Check Reference, Run Cells…, Layer
 Sets), control cells in Lab, Try on Control Tasks… on a mode page, the Evals source of
 Attention, and every `akit analysis control` command — with the layer evals of
-`layer-evals.md`. The offline try of a fix before it is applied is gone; a fix is judged by
+layer evals. The offline try of a fix before it is applied is gone; a fix is judged by
 its mode's check before and after T in production (`FixEvaluation`), as before. The data in
 `~/.akit/lab/evals` stays; nothing reads it. Old cells still load in Lab as plain runs; Lab
-replays and their hidden tests stay. [Controlled evals](#controlled-evals), the control set
-under [Fixes](#fixes), the evals folder under [Storage](#storage) and the control items of
-the [Implementation plan](#implementation-plan) are the design as built in 2026-10.
+replays and their hidden tests stay. Their design is in git history (2026-12-20); the control
+items of the [Implementation plan](#implementation-plan) still name what was built.
 
 Status: design 2026-10-01 (decided in a grilling session, reviewed against the evals
 literature, then revised against 2025–2026 practice); open questions decided the same day
@@ -734,7 +733,7 @@ provider (`/login` in Pi once).
 - bootstrap pairing, the similar-case search, matching and clustering (notes contain
   quotes);
 - LLM judges;
-- control runs ([Controlled evals](#controlled-evals));
+- control runs (removed 2026-12-14);
 - subagents, and a harness picked automatically.
 
 Code checks run locally and send nothing, so the policy doesn't apply to them.
@@ -797,23 +796,15 @@ fix applied, an anchor like `akit stats mark`.
   "helped" criterion. The user applies it.
 - **Signals**, from strongest to weakest. Randomized interleaving was rejected: AKit never
   changes the context of real sessions on its own.
-  1. **Control set**: controlled tasks, see [Controlled evals](#controlled-evals). Removed
-     2026-12-14 by the module review.
-  2. **The mode's check** over indexed sessions before and after T: the production
+  1. **The mode's check** over indexed sessions before and after T: the production
      signal, and the guard against regressions that offline tasks miss (as the Anthropic
      postmortem and Replit's write-up show).
 - **"Helped"**, fixed before the run, from one rule:
   - **Production** (independent sessions): P(fail_after < fail_before) ≥ 0.95 under
     Beta(1,1) posteriors. Wilson intervals per group and Fisher's exact p are shown
     alongside.
-  - **Control set** (paired by task, removed 2026-12-14): the bootstrap over tasks of the
-    per-task change in pass rate puts at least 95% of its mass on improvement.
   - **And not worse in production**: the mode's production check gives at most 50%
-    posterior probability that its failure rate rose after T. A control set's "helped"
-    needs it too: without production data (no applied fix with check results, or fewer
-    than 15 sessions on a side of T) the control verdict is "no conclusion". Layer evals
-    (`layer-evals.md`) give a layer its own verdict with an offline level that doesn't need
-    this guard ("helps (offline)", layer pairs only); the mode's fix status keeps the rule.
+    posterior probability that its failure rate rose after T.
   - With N < 15 on a side there is no conclusion.
 - **Why not plain intervals.** CLT intervals understate the uncertainty at N ≈ 15–50 per
   group, and clustering by task changes the standard errors.
@@ -824,105 +815,6 @@ fix applied, an anchor like `akit stats mark`.
   - Changes of session model or prompt version between the periods are flagged.
   - Modes whose check shows a higher failure rate after T are listed.
   - The transition matrix before/after T is shown as a difference.
-
-## Controlled evals
-
-Removed 2026-12-14 by the module review (see the note at the top); below is the design as
-built.
-
-Error analysis answers "what breaks and how often" on real sessions. Controlled evals
-answer "did the fix help" on fixed tasks, where the mix of tasks can't move the number.
-They are Lab replay tasks (`lab.md`) extended in two ways: a task can be made from a
-session instead of a commit, and the agent can be Claude Code or Pi.
-
-A layer from the brain as the setup, instead of one patch, is `layer-evals.md`. Built
-(slice 1, 2026-10-08): Run Cells… → "A brain layer" and `akit analysis control run --layer`
-queue a layer eval, the layer's required layers alone against them and the layer; a layer
-row pairs only with its own eval's required-layers row. Its offline verdict level ("helps
-(offline)", slice 5, built 2026-10-08) is for layer setups only: D4 (2026-10-08) kept the
-fix rule, so a patch fix never gets it.
-
-**Tasks from commits** (layer evals slice 2, 2026-10-08). A control task can also come
-from a commit (`Source.commit`), judged by the commit's own tests (`Oracle.hiddenTests`):
-the task points at the replay task cached in `~/.akit/lab/tasks/<sha>.json` (validated
-when the task is made: two local builds, no tokens), its prompt is the replay prompt, its
-reference is the commit itself. After the agent, the hidden test files are copied in and
-judged by fail-to-pass and pass-to-pass, the same code as a replay (`HiddenTests`,
-`lab.md`). For these cells the guard leaves out the hidden test files, and the leak check
-adds the replay's signs (the commit's hash in tool calls or results, AKit's Lab folder).
-Every control cell's agent runs under the memory watchdog. Evals → **From Commit…** and
-`akit analysis control task new --commit SHA` make one. **Layer sets**
-(`sets/<layer>.json`): the tasks a layer's evals run and the field answers they render
-with; Evals → Layer Sets, **Add to Layer Set…** on a task and on a session,
-`akit analysis control layer-set`.
-
-**Mapping.**
-
-| Error analysis | Control set |
-|---|---|
-| a confirmed frequent mode | a reason to add tasks to the set |
-| the mode's exemplar sessions | control tasks: the user's first turn verbatim, base = HEAD at the session's start |
-| the mode's check | the task's assertion: AKit runs the mode's code check (or judge) on the cell's transcript |
-| the fix draft | a second setup with exactly one difference |
-| the draft's expected observable change | a written hypothesis with the "helped" criterion, before the run |
-| outcome | the oracle: tests passed, or the assertion |
-
-**Oracle.** Each task names its oracle:
-- the project's test command at that commit, when the session's goal is covered by
-  tests (green on a reference solution, for example the commit that later fixed it);
-- or only the mode's assertion, a behavioural oracle.
-
-A single-turn task can't reproduce modes that need the user's pushback (seeds 2 and 3);
-those stay with production signals.
-
-**Shared event parser.** Event parsing lives in AKit (`AKitSessions`, next to the session
-readers, which already read Claude Code and Pi logs). For Pi it reads the session log and
-the `--mode json` stream into the same items, so a check over the session index and an
-assertion over a control cell read events the same way.
-
-**Mechanics** (Lab replay):
-1. **Isolation.** A cell's folder is a fresh repository holding only the base commit's
-   history (`git init`, `git fetch <sha>`), not a git worktree: a worktree shares refs and
-   objects with the user's repository, so the later fix would be reachable (`lab.md`,
-   "Isolation"). A cell whose tool calls read the original session history (the
-   exemplar's own transcript) is flagged.
-2. **Traces are kept.** A cell is a Lab run with its own transcript: it can be reviewed,
-   but it never enters production frequencies (Lab's own sessions are left out by session
-   id, `IndexedSessions.labKeys`). Red
-   cells of the fixed setup are offered for review, since new modes after a fix are side
-   effects.
-3. **The oracle is guarded from day one.** The result records that the number of tests
-   didn't drop, and that test and scoring files are unchanged (by diff). This is a direct
-   check of the seed "Weakening tests or oversight". A flagged cell counts as failed and is
-   not queued again, so a setup can't re-roll its bad outcomes away.
-4. **Statistics, not "+4 cells".** 21/30 against 25/30 gives p ≈ 0.36 by Fisher's exact
-   test: compatible with noise. Two baseline runs in a row don't estimate the noise.
-   - Unit: the pass rate per task over k ≥ 3 repeats.
-   - Comparison: paired by task (bootstrap over tasks), with the production guard of
-     [Fixes](#fixes).
-   - Shown: Wilson intervals, pass@1 (the chance one run passes) next to pass^k (the
-     chance all k runs pass).
-   - The set grows to 20–30 tasks before the number of repeats grows.
-5. **Cell key** = the [done key](#done-key) of a cell: the task + the setup (harness,
-   model, effort, the one difference) + base commit + repeat number. Cells already run
-   aren't rerun.
-6. **Money.** Copilot bills per token in AI credits since June 2026, so runs cost money,
-   not just quota. AKit estimates the cost before a run; the monthly limit is shared with
-   the analysis.
-7. **Sending policy.** Tasks and traces contain the code of a work repository. Control
-   runs go through the same policy with the code as origin: on a personal Mac the agent's
-   own harness counts as the origin, on a work Mac only the allowed list (harness +
-   provider + account + plan/org) does; see [Sending policy](#sending-policy).
-8. **Sanity checks:**
-   - a deliberately broken setup (read-only tools) must fail;
-   - the tests are green on the reference commit;
-   - a manual calibration of 5 red and 2 green cells.
-
-**Reproducibility: HEAD only.** A control task needs the repository state at the
-session's start. The capture hook records HEAD from `.git` files as text. Uncommitted
-changes would need a process, which the hook's contract rules out, so a session that
-started with uncommitted changes can't become a control task. Instead, the user can write
-a minimal reproduction: the simplest request that triggers the mode.
 
 ## Storage
 
@@ -942,10 +834,6 @@ a minimal reproduction: the simplest request that triggers the mode.
   fixes/<mode-id>.json       # fix drafts (the status lives in modes.json)
   work/                      # input files of model calls made from the app
   sends.jsonl                # send log
-~/.akit/lab/evals/           # cells are Lab runs; tasks/<id>.json control tasks (session,
-                             # reproduction or commit); sets/<layer>.json layer sets;
-                             # layer evals in layer-evals/<eval-id>/, their last verdicts
-                             # per agent in verdicts/<layer>.json (layer-evals.md, Storage)
 ```
 
 Since 2026-12-14 (controlled evals removed) nothing reads `~/.akit/lab/evals`; its files stay.
@@ -1011,7 +899,7 @@ Status per slice: all done 2026-10-01/02, with the review fixes above.
 Not built (yet):
 
 - **Manual calibration** (void since 2026-12-14: controlled evals removed) of 5 red and 2
-  green control cells ([Controlled evals](#controlled-evals), sanity checks); red cells of a
+  green control cells (sanity checks); red cells of a
   fixed setup aren't offered for review on their own either (a cell is a Lab run the user can
   open).
 - **Merge and split proposals** for modes in general: only seeds that absorb more than 30%

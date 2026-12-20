@@ -179,7 +179,7 @@ Proposed, not built: `model_notes:`, short texts that reach the agent only for a
 model, delivered by AKit's hook and Pi extension (`model-guidance.md`, "Model notes").
 
 Designed, not built: `checks:`, patterns that measure what the layer promises to improve,
-used by layer evals (`layer-evals.md`, "Oracle and checks"). Void since 2026-12-14: layer
+used by layer evals (their design is in git history). Void since 2026-12-14: layer
 evals were removed by the module review.
 
 `choice` and `multi` fields add `options: [...]`. A skill may be a bare name
