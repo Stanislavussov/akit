@@ -5,8 +5,8 @@ import AKitModel
 import AKitSessions
 import Foundation
 
-/// Global Instructions → Loaded in Sessions: the instruction files the recorded sessions really
-/// loaded, next to the files AKit looks at. A global file the sessions loaded but AKit doesn't
+/// `akit instructions seen`: the instruction files the recorded sessions really loaded, next to
+/// the files AKit looks at. A global file the sessions loaded but AKit doesn't
 /// know means the harness reads another folder than AKit (often a PI_CODING_AGENT_DIR or
 /// CLAUDE_CONFIG_DIR that only the shell sets). Read-only.
 extension GlobalInstructions {
@@ -43,7 +43,7 @@ extension GlobalInstructions {
             : SessionScanner.scan(installations: installations, in: scanEnv)
         let report = InstructionSightings.scan(sessions, days: days)
         var known = Set<String>()
-        for harness in InstructionMove.installed(env) {
+        for harness in installed(env) {
             for entry in InstructionScanner.view(harness: harness, project: nil, env: env).loaded where entry.level == .global {
                 known.insert(InstructionEdit.realPath(entry.file))
             }
@@ -89,11 +89,9 @@ extension GlobalInstructions {
         return harness == .pi ? PiLogFormat.folder(configRoot: root, in: env) : root.appending(path: "projects")
     }
 
-    /// The user's own text of an instruction file, without AKit's block and other tools' blocks:
-    /// what Use as Core Text… puts into Edit…. nil when the file can't be read.
-    public static func ownText(of file: URL) -> String? {
-        guard let data = FileManager.default.contents(atPath: file.path), let text = String(data: data, encoding: .utf8) else { return nil }
-        return ownSections(of: text, managed: managedBlocks(in: text)).map { $0.text.trimmingCharacters(in: .newlines) }
-            .joined(separator: "\n\n")
+    /// The harnesses the Instructions screen reads that are installed here.
+    static func installed(_ env: HarnessEnvironment) -> [HarnessID] {
+        let ids = Set(HarnessCatalog.detectAll(in: env).map(\.id))
+        return InstructionScanner.harnesses.filter(ids.contains)
     }
 }

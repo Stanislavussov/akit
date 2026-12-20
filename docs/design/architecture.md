@@ -63,7 +63,7 @@ Foundation, Model, Brain and Yams. `AKitDoctor → AKitKnowledge` (the "knowledg
 `AKitCommandLine → AKitKnowledge` (`akit kb`); the app imports it too. Knowledge sits beside
 Review, below Doctor, so the arrows still point down.
 
-2026-10-30 (Loaded in Sessions, `global-instructions.md`): `AKitProjectSetup → AKitSessions`, for
+2026-10-30 (Loaded in Sessions, now `akit instructions seen`): `AKitProjectSetup → AKitSessions`, for
 `InstructionSightings` (the instruction files recorded sessions loaded). Sessions sits below
 Insights, which ProjectSetup already uses, so the arrows still point down.
 

@@ -15,7 +15,7 @@ struct SkillCoverageTests {
         [AKitCLI.usage, AKitCLI.labUsage, AKitCLI.analysisUsage, AKitCLI.analysisReportUsage, AKitCLI.analysisModesUsage, AKitCLI.worklogUsage,
          AKitCLI.skillPortUsage, AKitCLI.mcpUsage, AKitCLI.correctionsUsage, AKitCLI.knowledgeUsage, AKitCLI.reportsUsage,
          AKitCLI.reviewUsage, AKitCLI.reviewConfigUsage, AKitCLI.moveUsage, AKitCLI.translateUsage, AKitCLI.instructionsUsage,
-         AKitCLI.instructionsSeenUsage, AKitCLI.instructionsRemoveUsage, AKitCLI.instructionsGlobalUsage,
+         AKitCLI.instructionsSeenUsage, AKitCLI.instructionsRemoveUsage,
          AKitCLI.skillSwitchUsage, AKitCLI.builtInUsage, AKitCLI.piUsage, AKitCLI.skillModeUsage,
          AKitCLI.attentionUsage, AKitCLI.flowUsage, AKitCLI.notebookUsage, AKitCLI.papercutUsage]
     }

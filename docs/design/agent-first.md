@@ -302,14 +302,14 @@ its rows are added here in the same commit.
 | On This Mac → Instructions | `InstructionScanner` | `akit instructions [FOLDER] [--json]` | built |
 | Remove This Copy… | `InstructionEdit` | `akit instructions remove FILE --line\|--section` | built |
 | Edit… | `InstructionEdit.editing` (`AppModel.swift:448`) | — | missing — step 4.4 (`akit instructions edit`) |
-| Import to Brain… | `InstructionImport` (`AppModel.swift:295`) | — | missing — step 4.4 (`akit instructions import`) |
-| Move to Global… / Move to Project… | `InstructionMove` (`AppModel.swift:310-323`) | — | missing — step 4.4 (`akit instructions move`) |
+| Import to Brain… | — | — | removed 2026-12-20 (module review) |
+| Move to Global… / Move to Project… | — | — | removed 2026-12-20 (module review) |
 | Rewrite with Skill… | — | — | removed 2026-12-14 (module review) |
-| Global Instructions → Edit… | `GlobalInstructions.EditPlan` (`AppModel.swift:353`) | `akit instructions global set FILE\|-` | built |
-| Global Instructions → Update Blocks… | `GlobalInstructions.HomeBlocks` (`AppModel.swift:366-373`) | — | missing — step 4.4 (`akit instructions global update`) |
-| Global Instructions → Take Over… | `GlobalInstructions.TakeOverPlan` (`AppModel.swift:382-396`) | — | missing — step 4.4 (`akit instructions global take-over`) |
+| Global Instructions → Edit… | — | — | removed 2026-12-20 (module review), with `akit instructions global [set]` |
+| Global Instructions → Update Blocks… | — | — | removed 2026-12-20 (module review) |
+| Global Instructions → Take Over… | — | — | removed 2026-12-20 (module review) |
 | Global Instructions → Analysis | — | — | removed 2026-12-14 (module review), with `akit instructions analyze` |
-| Global Instructions → Loaded in Sessions | | `akit instructions seen` | built |
+| Global Instructions → Loaded in Sessions | `GlobalInstructions.sightings` | `akit instructions seen` | screen removed 2026-12-20 (module review), command kept |
 
 ### Flows
 

@@ -3,8 +3,7 @@
 Status: agreed 2026-10-14, from a chat request ("work with AGENTS.md on the same principle
 as skills"). Step 1 is built (below). Decided the same day (D11–D13, D15 in [`README.md`](README.md)):
 a section is one `##` heading, AKit may edit a project's tracked files (diff + backup, no
-commit), duplicates are the same text after normalizing, and step 1 comes first and alone. D14
-(decided the same day): Move to Global puts a section into the core layer.
+commit), duplicates are the same text after normalizing, and step 1 comes first and alone.
 
 Step 1 built 2026-10-14: `AKitInstructions` (`InstructionScanner`, `InstructionText`), the
 Instructions screen (On This Mac) and `akit instructions [FOLDER] [--harness …] [--global]`.
@@ -29,37 +28,12 @@ with an unclosed fence. The sheet names the other harnesses that read the same f
 when the file is global or above the project. Not handled: a rendered file checked out in a
 worktree of a brain project (only the main checkout's paths are in the lock).
 
-Step 4 built 2026-10-14: Import to Brain… (`AKitProjectSetup/InstructionImport.swift`): the section
-joins the chosen layer's AGENTS.md text (`LayerEditor.update`, one brain commit, in line with the
-other layer edits); the layer is core for a global or above-project file, else the first layer of
-the project's record. "Also remove it from …" (off by default) takes the section out of the file
-after the commit (`InstructionEdit`). Refused when the layer already has the section, the file or
-the layer's text changed since the preview. The text reaches files at the layer's next render;
-step 5 adds that render to the move. Review round the same day: the layer is written by
-`LayerEditor.appendToAgentsSection`, which reads the layer from disk at Apply and changes only
-its AGENTS.md template (own bytes and line ending kept), so a hand edit of layer.yaml after the
-scan is never reverted; the file is checked before the commit when it should lose the section;
-leads, open fences and a layer whose AGENTS.md entry is only under `when:` are refused; notes for
-a same-heading section in the layer, `{{…}}` and `@…` words.
-
-Step 5 built 2026-10-14 (`AKitProjectSetup/InstructionMove.swift`). Move to Global… of a
-project's (or an above folder's) section: the file is checked, the section joins core
-(`appendToAgentsSection`, a commit), the home folder's plan is applied for its core blocks only
-(the other home changes are left for Update Home Folder), and only then the file loses it; each
-step runs when the one before worked, and a failure says what is done and how to finish. Move to
-Project… of a global section (decided 2026-10-14: the project's own file): each ticked project's
-AGENTS.md, else CLAUDE.md, else a new AGENTS.md gets the section (backup), then the global file
-loses it; nothing is written when any file changed. A project whose file AKit renders from the
-brain is not a target (Import to Brain… into its layer instead). Review round the same day: Move to Global is two steps in
-the sheet: Commit to Core, then the home blocks that carry the section (only added or updated
-blocks, never a take-out or other pending home changes) as diffs, applied on a second click;
-the file loses the section only when every installed harness that reads it there gets it from a
-global file afterwards (checked on disk with the scanner). Codex and OpenCode have no core block,
-so they keep the project copy. Move to Project picks the project file that every installed
-harness reading the global file reads there (else a new CLAUDE.md or AGENTS.md that each of them
-would read, `InstructionMove.wouldRead`); links to one shared file are written once. A partial
-home Apply now keeps the previous lock record of a deferred block, so a later Update Home
-Folder still offers the new core text (this also fixes Make Manual's partial Apply).
+Steps 4 and 5, Import to Brain… and Move to Global… / Move to Project… (built 2026-10-14), were
+removed 2026-12-20 by the module review: the user's shared instructions live in
+`~/.agents/AGENTS.md` (AF9), and an agent moves a section in the files; the design is in git
+history. Still in force from step 5: a partial home Apply keeps the previous lock record of a
+deferred block, so a later Update Home Folder still offers the new core text (this also fixes
+Make Manual's partial Apply).
 
 Asked the same day and built: Edit… (the file's text in an editor → Review Changes → Save;
 `InstructionEdit.editing`: refused for a rendered file and when AKit's core block changes) and
@@ -87,7 +61,7 @@ the installed harnesses' code and docs.
 ## Problem
 
 Skills have a screen: where each copy lives, which harness loads it, its cost in the context,
-switches, Move to Project / Global, Import to Brain, Remove Everywhere, Resolve Duplicate.
+switches, Move to Project / Global, Remove Everywhere.
 Instruction files have none of that. They cost more: every line of every loaded file goes to
 the model in every call, and nothing tells you which files a session in a project gets.
 
@@ -135,7 +109,8 @@ Consequences for AKit:
 
 ## Goal
 
-Four parts, in the order of the steps:
+Two parts, in the order of the steps (two more, into the brain and moving a section between
+global and project files, were built and removed 2026-12-20):
 
 1. **Instructions screen** (read only). Every instruction file per harness: global, above the
    project, in the project. For one project and one harness, the text that reaches the model,
@@ -144,20 +119,12 @@ Four parts, in the order of the steps:
 2. **Duplicates.** A section whose text is in another file that the same harness loads in the
    same session. Marked, filtered, and Resolve Duplicate…: keep one place, the section leaves
    the others (diff, backup).
-3. **Into the brain.** Import Section to Brain…: the section becomes part of a layer's AGENTS.md
-   fragment (a brain commit); its own copy can leave the file in the same step.
-4. **Move global ↔ project.** Move to Project…: a section of the global text goes into chosen
-   projects and leaves the global one. Move to Global…: the other way. Through the brain, as
-   for skills: the global side is the core layer (rendered into every harness's global file as
-   the marked block), the project side is the project's layers or answers.
 
 ```
 Instructions screen
   Global ─ Above project ─ Project            per file: harnesses (loaded / skipped), size, sections
       │
-      ├─ a section ── Duplicate? ── Resolve Duplicate…  (keep one place; diff; backup)
-      ├─ a section ── Import Section to Brain…           (layer fragment; brain commit)
-      └─ a section ── Move to Project… / Move to Global… (core layer ↔ project layers)
+      └─ a section ── Duplicate? ── Remove This Copy…  (keep one place; diff; backup)
 ```
 
 ## Model
@@ -196,8 +163,7 @@ the writing parts in `AKitProjectSetup` next to the skill moves.
 | 1 | `AKitInstructions`: scanner, sections, effective text per harness and project; Instructions screen (Global, Above Project, Projects; per file harnesses, size, sections); `akit instructions` | nothing |
 | 2 | Duplicates: groups, marks, filter | nothing |
 | 3 | Resolve Duplicate…: section removal from own files | own files |
-| 4 | Import Section to Brain… | brain |
-| 5 | Move to Project… / Move to Global… for a section | brain, then Apply |
+| 4, 5 | Import Section to Brain…, Move to Project… / Move to Global… (removed 2026-12-20) | — |
 
 Step 1 alone already answers "what does my agent get in this project and what does it cost".
 Insights can later count instruction size per session from the recorded system prompt (the

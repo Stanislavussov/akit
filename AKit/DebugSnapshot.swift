@@ -19,7 +19,7 @@ import SwiftUI
 /// (`--query <json>` fills its form, `--tab preview` shows the plan; `--tab catalog` opens its catalog search, `--query` is the search text, `--select <server name>` picks a result and `--capture` fills the form from it);
 /// MCP Servers: `--tab switch` opens Off in Project… of the first server with a switch.
 /// Skills: `--tab invocation` opens Make Manual… / Make Auto… (model invocation) for the skill `--select <folder name>`;
-/// Instructions: `--project <folder name>` picks the session folder, `--select <file name>` the first file of that name, `--tab duplicates` turns the Duplicates filter on, `--tab remove-copy` opens Remove This Copy… for the selected file's first repeated section, `--tab import` Import to Brain… for its first section, `--tab move-up` / `move-down` Move to Global… / Move to Project…, `--tab edit` Edit… for the selected file;
+/// Instructions: `--project <folder name>` picks the session folder, `--select <file name>` the first file of that name, `--tab duplicates` turns the Duplicates filter on, `--tab remove-copy` opens Remove This Copy… for the selected file's first repeated section, `--tab edit` Edit… for the selected file;
 /// `--settings` shows the Settings view in the main window; `--guide <section id>` the guide window's
 /// view, opened at that section (`--query` fills its search field, which searches every guide and screen);
 /// `--brain <folder>` reads the brain repo from there (not saved in Settings); `--appearance light|dark`;
