@@ -123,7 +123,7 @@ struct NewLayerSheet: View {
                 try await model.createLayer(draft)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }

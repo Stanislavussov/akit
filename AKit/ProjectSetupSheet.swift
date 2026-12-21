@@ -599,7 +599,7 @@ struct ProjectSetupSheet: View {
                 outcome = try await model.applyProject(plan, excluding: excluded, accepting: taken)
                 page = .done
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }

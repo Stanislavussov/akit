@@ -324,7 +324,7 @@ private struct SessionDetailView: View {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
                 if model.revealSession?.path == session.file.path { model.revealSession = nil }
             }
         }
@@ -561,7 +561,7 @@ private struct SessionPromptView: View {
                 prompt = loaded
             } catch {
                 guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             isLoading = false
         }

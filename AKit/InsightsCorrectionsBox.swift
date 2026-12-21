@@ -179,7 +179,7 @@ struct InsightsCorrectionsBox: View {
                     try CorrectionsState.update(env: env) { $0.dismiss(pattern) }
                     return nil
                 } catch {
-                    return error.localizedDescription
+                    return AppUsageLog.shown(error)
                 }
             }.value
             notice = problem ?? "Dismissed: it isn't shown again."
@@ -194,7 +194,7 @@ struct InsightsCorrectionsBox: View {
                 return (try Corrections.report(env: env, project: project), try Corrections.verdicts(env: env),
                         try CorrectionsState.load(env: env), nil)
             } catch {
-                return (nil, [], CorrectionsState(), error.localizedDescription)
+                return (nil, [], CorrectionsState(), AppUsageLog.shown(error))
             }
         }.value
         guard !Task.isCancelled else { return }
@@ -285,7 +285,7 @@ struct FindPatternSheet: View {
             onDone(found.count)
             dismiss()
         } catch {
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
         }
     }
 }
@@ -396,7 +396,7 @@ struct CorrectionRuleSheet: View {
             problem = nil
         case .failure(let error):
             plan = nil
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
         }
     }
 
@@ -411,7 +411,7 @@ struct CorrectionRuleSheet: View {
             }
             dismiss()
         } catch {
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
         }
     }
 }

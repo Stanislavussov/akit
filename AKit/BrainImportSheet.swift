@@ -163,7 +163,7 @@ struct BrainImportSheet: View {
                 try await model.importIntoBrain(plan, names: plan.candidates.map(\.name).filter(chosen.contains))
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
                 // The brain may have changed (part of the import done): preview it again.
                 await reload()
             }

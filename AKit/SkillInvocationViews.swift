@@ -130,7 +130,7 @@ struct SkillInvocationSheet: View {
                 try await model.applySkillInvocation(plan)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }

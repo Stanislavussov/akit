@@ -57,7 +57,7 @@ struct NewProjectSkillSheet: View {
             onCreated(file)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = AppUsageLog.shown(error)
         }
     }
 }

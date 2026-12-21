@@ -136,14 +136,14 @@ struct RemoveEverywhereSheet: View {
     private func alternatives(_ place: SkillRemoval.Place) -> some View {
         if let plugin = place.plugin {
             Button("Disable Plugin…") {
-                do { pluginPlan = try model.pluginPlan(plugin) } catch { self.error = error.localizedDescription }
+                do { pluginPlan = try model.pluginPlan(plugin) } catch { self.error = AppUsageLog.shown(error) }
             }
             .help("Turn the whole plugin \(plugin) off in Claude Code (enabledPlugins); every skill of it goes")
         } else if place.reason != nil, let skill = place.skill, case .project = skill.scope, skill.visibleTo.contains(.pi),
                   let options = SkillSwitches.options(for: skill, harness: .pi, in: .current), options.unavailable == nil {
             HStack {
                 Button("Pi: Off…") {
-                    do { piSwitch = try SkillSwitches.plan(skill, harness: .pi, to: .off, in: .current) } catch { self.error = error.localizedDescription }
+                    do { piSwitch = try SkillSwitches.plan(skill, harness: .pi, to: .off, in: .current) } catch { self.error = AppUsageLog.shown(error) }
                 }
                 .help("Turn it off for Pi in this project only (the project's .pi/settings.json); the files stay")
                 showInFinder(place)
@@ -277,7 +277,7 @@ struct RemoveEverywhereSheet: View {
                 outcome = stopped.outcome
                 failure = stopped.message
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }
@@ -287,7 +287,7 @@ struct RemoveEverywhereSheet: View {
             do {
                 _ = try await model.applySkillSwitch(plan)
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }
@@ -336,7 +336,7 @@ struct DisablePluginAlert: ViewModifier {
                         try await model.disablePlugin(plan)
                         onDone()
                     } catch {
-                        problem = error.localizedDescription
+                        problem = AppUsageLog.shown(error)
                     }
                 }
             }

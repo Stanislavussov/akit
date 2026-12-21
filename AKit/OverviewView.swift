@@ -184,7 +184,7 @@ private struct HarnessCard: View {
                     do {
                         try model.removeCustomHarness(harness)
                     } catch {
-                        removeError = error.localizedDescription
+                        removeError = AppUsageLog.shown(error)
                     }
                 }
             }

@@ -102,7 +102,7 @@ struct SkillsShView: View {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
             results = []
-            searchError = error.localizedDescription
+            searchError = AppUsageLog.shown(error)
         }
     }
 
@@ -547,7 +547,7 @@ private struct RemoteSkillDetailView: View {
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
-            fetchError = error.localizedDescription
+            fetchError = AppUsageLog.shown(error)
         }
     }
 
@@ -568,7 +568,7 @@ private struct RemoteSkillDetailView: View {
                 try await model.delete(skill)
             } catch {
                 errorTitle = "Couldn't remove the skill"
-                installError = error.localizedDescription
+                installError = AppUsageLog.shown(error)
             }
         }
     }
@@ -584,7 +584,7 @@ private struct RemoteSkillDetailView: View {
                 _ = try await model.install(request, into: targets, replace: replace)
             } catch {
                 errorTitle = "Couldn't install the skill"
-                installError = error.localizedDescription
+                installError = AppUsageLog.shown(error)
             }
         }
     }

@@ -75,7 +75,9 @@ final class AppModel {
     @ObservationIgnored var insightsLoads: [InsightsScope: InsightsLoad] = [:]
 
     /// Sidebar section shown in the window.
-    var section: SidebarSection? = DebugSnapshot.options?.section ?? .attention
+    var section: SidebarSection? = DebugSnapshot.options?.section ?? .attention {
+        didSet { if let section, section != oldValue { AppUsageLog.screen(section) } }
+    }
     /// Search Knowledge… (⇧⌘F) is open over the screen. Snapshots: `--tab knowledge-search --query <words>`.
     var knowledgeSearchShown = DebugSnapshot.options?.tab == "knowledge-search"
     /// A skill the Skills screen should select when it appears (set by "Show in Skills").
@@ -699,7 +701,7 @@ final class AppModel {
         do {
             config = try AKitConfig.load(env: .current)
         } catch {
-            loadError = error.localizedDescription
+            loadError = AppUsageLog.shown(error)
         }
         // Demo screenshots run in a made-up home: this Mac's saved folders don't belong in them.
         projectRoots = DebugSnapshot.options?.demo == true ? ProjectFinder.defaultRoots
@@ -729,7 +731,7 @@ final class AppModel {
                 try AKitConfig.update(env: env, change)
                 for key in oldKeys { UserDefaults.standard.removeObject(forKey: key) }
             } catch {
-                failure = error.localizedDescription
+                failure = AppUsageLog.shown(error)
             }
             Task { @MainActor [weak self] in self?.configError = failure }
         }
@@ -764,7 +766,7 @@ final class AppModel {
                 let brain = config.brain ?? defaults.string(forKey: Self.brainPathKey) ?? Self.defaultBrainPath
                 if brain != brainPath { brainPath = brain }
             case .failure(let error):
-                configError = error.localizedDescription
+                configError = AppUsageLog.shown(error)
             }
         }
         await refresh()
@@ -833,7 +835,7 @@ final class AppModel {
                 } else {
                     skillInvocationRequest = SkillInvocationRequest(plan: plan)
                 }
-            case .failure(let error): skillInvocationError = error.localizedDescription
+            case .failure(let error): skillInvocationError = AppUsageLog.shown(error)
             }
         }
     }
@@ -1101,7 +1103,7 @@ final class AppModel {
             customHarnessError = nil
         } catch {
             throw NSError(domain: "AKit", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                "~/.akit/harnesses.json was not changed: \(error.localizedDescription)"])
+                "~/.akit/harnesses.json was not changed: \(AppUsageLog.shown(error))"])
         }
         Task { await refresh() }
     }
@@ -1114,7 +1116,7 @@ final class AppModel {
             customHarnesses = try CustomHarnessStore.load(in: env)
             customHarnessError = nil
         } catch {
-            customHarnessError = error.localizedDescription
+            customHarnessError = AppUsageLog.shown(error)
         }
         let adapters = HarnessCatalog.allAdapters(custom: customHarnesses)
         let (found, scanned, projects, sessions, mcp, targets, brain, pi) = await Task.detached {

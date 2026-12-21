@@ -185,7 +185,7 @@ struct RunsView: View {
             try run.requestStop()
             problem = nil
         } catch {
-            problem = "Couldn't write STOP: \(error.localizedDescription)"
+            problem = "Couldn't write STOP: \(AppUsageLog.shown(error))"
         }
         reload()
     }
@@ -330,7 +330,7 @@ struct RunsView: View {
         do {
             corrections = try CorrectedSession.of(session)
         } catch {
-            problem = "Couldn't read the step's session: \(error.localizedDescription)"
+            problem = "Couldn't read the step's session: \(AppUsageLog.shown(error))"
         }
     }
 }

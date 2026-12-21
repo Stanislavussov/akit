@@ -196,7 +196,7 @@ struct SendingPolicySections: View {
                     let text = !decision.allowed ? "not allowed. \(decision.reason)" : onList ? "allowed (on the list)." : "allowed (same origin)."
                     results.append(AccountCheck(harness: harness, destination: gate.destination, text: text))
                 } catch {
-                    results.append(AccountCheck(harness: harness, destination: nil, text: error.localizedDescription))
+                    results.append(AccountCheck(harness: harness, destination: nil, text: AppUsageLog.shown(error)))
                 }
             }
             if results.isEmpty {

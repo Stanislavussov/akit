@@ -101,7 +101,7 @@ final class SelfRebuild {
             NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
             return nil
         } catch {
-            return error.localizedDescription
+            return AppUsageLog.shown(error)
         }
     }
 }

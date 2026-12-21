@@ -121,7 +121,7 @@ struct HarnessEditorView: View {
             try model.removeCustomHarness(draft)
             dismiss()
         } catch {
-            saveError = error.localizedDescription
+            saveError = AppUsageLog.shown(error)
         }
     }
 
@@ -134,7 +134,7 @@ struct HarnessEditorView: View {
             try model.saveCustomHarness(harness)
             dismiss()
         } catch {
-            saveError = error.localizedDescription
+            saveError = AppUsageLog.shown(error)
         }
     }
 }

@@ -256,7 +256,7 @@ struct FlowsView: View {
         do {
             try Data(reviewExport(flow).text.utf8).write(to: url, options: .atomic)
         } catch {
-            problem = "Couldn't write \(url.lastPathComponent): \(error.localizedDescription)"
+            problem = "Couldn't write \(url.lastPathComponent): \(AppUsageLog.shown(error))"
         }
     }
 
@@ -669,7 +669,7 @@ struct FlowsView: View {
         } catch let error as BrainFlows.Failure {
             problem = error.message
         } catch {
-            problem = "Couldn't write the flow: \(error.localizedDescription)"
+            problem = "Couldn't write the flow: \(AppUsageLog.shown(error))"
         }
     }
 

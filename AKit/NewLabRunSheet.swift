@@ -308,7 +308,7 @@ struct NewLabRunSheet: View {
             do {
                 draft = try await model.replayDraft(commit: commit, repo: repo)
             } catch {
-                draftError = error.localizedDescription
+                draftError = AppUsageLog.shown(error)
             }
         }
     }
@@ -320,7 +320,7 @@ struct NewLabRunSheet: View {
             do {
                 checked = try await model.checkTask(draft) { checking = $0 }
             } catch {
-                draftError = error.localizedDescription
+                draftError = AppUsageLog.shown(error)
             }
             checking = nil
         }
@@ -368,7 +368,7 @@ struct NewLabRunSheet: View {
                 }
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }
@@ -390,7 +390,7 @@ struct NewLabRunSheet: View {
                 onQueued(try await queueAnalysis(sample))
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }

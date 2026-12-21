@@ -77,7 +77,7 @@ final class Translator {
                 guard generation == self.generation else { return }
                 busy = nil
                 self.scope = nil
-                if !(error is CancellationError) { self.error = error.localizedDescription }
+                if !(error is CancellationError) { self.error = AppUsageLog.shown(error) }
                 return
             }
             guard generation == self.generation else { return }
@@ -111,7 +111,7 @@ final class Translator {
                 show(result, of: pending.source)
             } catch {
                 guard generation == self.generation else { return }
-                if !(error is CancellationError) { self.error = error.localizedDescription }
+                if !(error is CancellationError) { self.error = AppUsageLog.shown(error) }
             }
             busy = nil
             self.scope = nil

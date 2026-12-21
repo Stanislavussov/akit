@@ -143,7 +143,7 @@ struct RaiseBudgetSheet: View {
             do {
                 change = try SkillListing.raise(to: fraction, settings: listing.settings, env: .current)
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }
@@ -158,7 +158,7 @@ struct RaiseBudgetSheet: View {
                 await model.refresh()
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }

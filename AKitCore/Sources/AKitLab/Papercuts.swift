@@ -1,6 +1,5 @@
 import AKitFoundation
 import AKitModel
-import Darwin
 import Foundation
 
 /// What an agent files when a command, tool, skill or instruction fails or misleads it
@@ -87,18 +86,10 @@ public enum Papercuts {
         return line.count > fieldLimit ? String(line.prefix(fieldLimit - 1)) + "…" : line
     }
 
-    /// One `write` on a file opened with O_APPEND, as the send log: papercuts of parallel agents
-    /// never interleave.
     public static func append(_ record: Record, env: HarnessEnvironment) throws {
-        let url = file(env: env)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         var line = try encoder.encode(record)
         line.append(0x0A)
-        let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0o600)
-        guard descriptor >= 0 else { throw LabStore.Failure(message: "Can't open \(url.path).") }
-        defer { close(descriptor) }
-        let written = line.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
-        guard written == line.count else { throw LabStore.Failure(message: "Couldn't write to \(url.path).") }
+        try AppendOnly.write(line, to: file(env: env))
     }
 
     /// Every papercut, oldest first; a line that doesn't parse is skipped.

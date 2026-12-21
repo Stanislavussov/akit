@@ -217,7 +217,7 @@ struct MCPApproveSheet: View {
             // Off the main thread: the plan asks git whether the file is tracked.
             let name = server.name, project = project
             do { plan = try await Task.detached { try MCPApprove.plan(name, project: project, env: .current) }.value }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = AppUsageLog.shown(error) }
         }
     }
 
@@ -230,7 +230,7 @@ struct MCPApproveSheet: View {
             do {
                 _ = try await Task.detached { try MCPApprove.apply(plan, home: home) }.value
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
                 return
             }
             dismiss()

@@ -58,7 +58,7 @@ struct SessionOverviewView: View {
                 overview = read ?? SessionOverview(footprint: nil, tools: ToolOutcomes(tools: []))
             } catch {
                 guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }

@@ -491,7 +491,7 @@ private struct SectionRemovalSheet: View {
                         onDone()
                         dismiss()
                     } catch {
-                        self.error = error.localizedDescription
+                        self.error = AppUsageLog.shown(error)
                         done = true
                     }
                 }
@@ -580,7 +580,7 @@ private struct EditInstructionSheet: View {
                             onDone()
                             dismiss()
                         } catch {
-                            problem = error.localizedDescription
+                            problem = AppUsageLog.shown(error)
                         }
                     }
                     .keyboardShortcut(.defaultAction)
@@ -591,7 +591,7 @@ private struct EditInstructionSheet: View {
                         do {
                             plan = try InstructionEdit.editing(entry.file, original: original, to: text, rendered: rendered, env: .current)
                         } catch {
-                            problem = error.localizedDescription
+                            problem = AppUsageLog.shown(error)
                         }
                     }
                     .keyboardShortcut(.defaultAction)
