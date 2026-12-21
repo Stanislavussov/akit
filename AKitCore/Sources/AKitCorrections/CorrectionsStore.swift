@@ -34,7 +34,7 @@ public struct CorrectionRule: Codable, Hashable, Sendable, Identifiable {
     public let rule: [String]
     /// The verdict's scope: a project id, or nil for every session on this Mac.
     public let scope: String?
-    /// `global` (Brain → Global Instructions) or the instruction file's path.
+    /// `global` (the core layer's AGENTS.md text) or the instruction file's path.
     public let target: String
     public let applied: Date
     public let places: [String]

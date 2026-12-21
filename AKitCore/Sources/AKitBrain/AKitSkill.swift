@@ -68,8 +68,6 @@ akit instructions [FOLDER] [--harness claude|pi|codex|opencode] [--global] [--js
                                 # the instruction files each harness loads there, in the order the
                                 # model gets them, with sizes and sections the model gets twice
 akit instructions remove FILE (--line N | --section HEADING) [--yes]  # drop one section (a repeated one)
-akit instructions global [--json]   # the global instructions: core's AGENTS.md text, its block in each global file
-akit instructions global set FILE|- [--yes]  # new global text: diff; --yes commits it to the brain, writes the blocks
 akit instructions seen [--days N] [--json]   # instruction files the recorded sessions really loaded: global + per project
 akit pi packages [install [SOURCE] | remove SOURCE] [--yes]  # Pi's packages; pi does the install
 akit answers [PROJECT]          # saved answers of a project
@@ -191,14 +189,13 @@ section goes into each harness's global instructions (`~/.claude/CLAUDE.md`, and
 file Pi reads in `~/.pi/agent`) as a block between `<!-- akit:core:start -->` and
 `<!-- akit:core:end -->`; the text around it is the user's and stays.
 
-The global instructions are that text: change them with `akit instructions global set FILE`
-(show the diff, then `--yes` after the user agrees), never by editing `~/.claude/CLAUDE.md` or
-Pi's AGENTS.md by hand. `akit instructions global --json` says, per global file, whether the
-block is current, other tools' blocks (left alone) and the user's own sections not in the
-brain yet (Brain → Global Instructions → Take Over… moves them). When AKit
-doesn't find a global AGENTS.md the user says is there, run `akit instructions seen --json`:
-it lists the files Claude Code and Pi sessions loaded, and `akitLooksHere: false` marks a
-global file in another folder (a PI_CODING_AGENT_DIR only the shell sets).
+The user's shared instructions live in `~/.agents/AGENTS.md`, linked into the harnesses
+(`~/.claude/CLAUDE.md`, the file Pi reads in `~/.pi/agent`): edit that file in place, after the
+user agrees. `akit instructions --global` shows each harness's global files and their sections.
+When AKit doesn't find a global AGENTS.md the user says is there, run
+`akit instructions seen --json`: it lists the files Claude Code and Pi sessions loaded, and
+`akitLooksHere: false` marks a global file in another folder (a PI_CODING_AGENT_DIR only the
+shell sets).
 
 ## Sync between Macs
 

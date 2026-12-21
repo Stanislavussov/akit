@@ -102,10 +102,7 @@ LOCAL_MD="$DEMO/Projects/notes-mac/CLAUDE.local.md"
 printf -- '## Commits\nImperative summary line, 72 characters at most.\n\n## Style\nSwiftUI views stay under 200 lines.\n' > "$LOCAL_MD"
 shot instructions-duplicates $MAIN --section instructions --project notes-mac --tab duplicates --select CLAUDE.local.md
 shot instructions-remove $MAIN --section instructions --project notes-mac --tab remove-copy --select CLAUDE.local.md
-shot instructions-import $MAIN --section instructions --project notes-mac --tab import --select CLAUDE.local.md
 shot instructions-edit $MAIN --section instructions --project notes-mac --tab edit --select CLAUDE.local.md
-shot instructions-move-global $MAIN --section instructions --project notes-mac --tab move-up --select CLAUDE.local.md
-shot instructions-move-project $MAIN --section instructions --project notes-mac --tab move-down --select CLAUDE.md --query weather-app
 rm -f "$LOCAL_MD"
 rm -f "$ABOVE_MD"; if [[ -e "$GLOBAL_MD.keep" ]]; then mv "$GLOBAL_MD.keep" "$GLOBAL_MD"; else rm -f "$GLOBAL_MD"; fi
 shot skillssh            $MAIN --section skills --tab skillsSh --query tdd
@@ -136,22 +133,6 @@ shot brain-project       $MAIN --section brain --select project:github.com/acme/
 shot brain-setup         $MAIN --section brain --tab setup --project weather-app
 shot brain-setup-preview $MAIN --section brain --tab setup --project weather-app --capture
 shot brain-setup-local   $MAIN --section brain --tab setup --project weather-app --local-only
-# Global Instructions (Brain): only for these shots, core gets an AGENTS.md text, the global
-# files get another tool's block and own text. Restored afterwards.
-CORE="$DEMO/.akit/registry/layers/core"
-cp "$CORE/layer.yaml" "$CORE/layer.yaml.keep"
-printf -- 'files:\n  - template: AGENTS.md\n    to: AGENTS.md\n' >> "$CORE/layer.yaml"
-mkdir -p "$CORE/templates"
-printf -- '## Answer style\nShort sentences, one idea each. Show a flow as a diagram.\n\n## Commits\nImperative summary line, 72 characters at most. Commit only when asked.\n' > "$CORE/templates/AGENTS.md"
-GLOBAL_MD="$DEMO/.claude/CLAUDE.md" PI_MD="$DEMO/.pi/agent/AGENTS.md"
-for f in "$GLOBAL_MD" "$PI_MD"; do [[ -e "$f" ]] && cp "$f" "$f.keep"; done
-printf -- '<!-- TEAMKIT:START -->\n# Team kit\n\nUse the team kit commands for releases.\n<!-- TEAMKIT:END -->\n\n## Tests\nRun the tests before you say a change is done.\n\n<!-- akit:core:start -->\n## Answer style\nShort sentences, one idea each. Show a flow as a diagram.\n\n## Commits\nImperative summary line, 72 characters at most. Commit only when asked.\n<!-- akit:core:end -->\n' > "$GLOBAL_MD"
-printf -- '## Tests\nRun the tests before you say a change is done.\n\n## Style\nTabs, not spaces.\n' > "$PI_MD"
-shot brain-global          $MAIN --section brain --select global
-shot brain-global-edit     $MAIN --section brain --select global --tab edit
-shot brain-global-takeover $MAIN --section brain --select global --tab take-over
-mv "$CORE/layer.yaml.keep" "$CORE/layer.yaml"; rm -rf "$CORE/templates"
-for f in "$GLOBAL_MD" "$PI_MD"; do if [[ -e "$f.keep" ]]; then mv "$f.keep" "$f"; else rm -f "$f"; fi; done
 shot insights            $MAIN --section insights --delay 8
 shot insights-apply      $MAIN --section insights --delay 8 --add
 shot insights-table      $MAIN --section insights --delay 8 --tab skills

@@ -128,7 +128,7 @@ after ≥ 10 sessions in the scope
 
 ### 3. Apply…
 
-- Targets: Brain → Global Instructions (the core layer, D22) or a project's own AGENTS.md
+- Targets: Global Instructions (the core layer's AGENTS.md text, D22; its Brain page was removed 2026-12-20) or a project's own AGENTS.md
   (diff + backup, never a commit, D12). AKit proposes the target from the scope: reactions from
   2 or more projects → global, from one → that project. The user can change it in the sheet.
 - The sheet shows the diff of the target file; the rule goes under one `##` heading

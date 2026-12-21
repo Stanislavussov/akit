@@ -10,7 +10,7 @@ Checked against `Package.swift` on 2026-10-03: the dependency table in 1.1 match
 code. Three modules were added after the split, `AKitLab`, `AKitErrorAnalysis` and
 `AKitMCPCatalog` (2026-10-04; 16 library targets now); the table has them, the graph does not.
 
-2026-10-08 (layer evals, slice 1, `layer-evals.md`): `AKitErrorAnalysis → AKitRender`, so an
+2026-10-08 (layer evals, slice 1; removed 2026-12-14): `AKitErrorAnalysis → AKitRender`, so an
 eval renders a brain layer into a control cell's overlay. Render sits below ErrorAnalysis, so
 the arrows still point down. `AKitErrorAnalysisTests` also depends on `AKitBrain` and
 `AKitRender` (the tests build temporary brains). `AKitLab` gains nothing: its
@@ -63,7 +63,7 @@ Foundation, Model, Brain and Yams. `AKitDoctor → AKitKnowledge` (the "knowledg
 `AKitCommandLine → AKitKnowledge` (`akit kb`); the app imports it too. Knowledge sits beside
 Review, below Doctor, so the arrows still point down.
 
-2026-10-30 (Loaded in Sessions, `global-instructions.md`): `AKitProjectSetup → AKitSessions`, for
+2026-10-30 (Loaded in Sessions, now `akit instructions seen`): `AKitProjectSetup → AKitSessions`, for
 `InstructionSightings` (the instruction files recorded sessions loaded). Sessions sits below
 Insights, which ProjectSetup already uses, so the arrows still point down.
 

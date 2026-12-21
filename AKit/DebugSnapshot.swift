@@ -18,14 +18,8 @@ import SwiftUI
 /// picks that project as the install place; `--add` opens the MCP screen's Add Server sheet
 /// (`--query <json>` fills its form, `--tab preview` shows the plan; `--tab catalog` opens its catalog search, `--query` is the search text, `--select <server name>` picks a result and `--capture` fills the form from it);
 /// MCP Servers: `--tab switch` opens Off in Project… of the first server with a switch.
-/// Skills: `--add` opens the selected skill's switch sheet (the first harness with a switch, its first other state);
-/// `--tab invocation` opens Make Manual… / Make Auto… (model invocation) for the skill `--select <folder name>`;
-/// `--tab invocation-all` opens Model Invocation → Make All Global Skills Manual…;
-/// Instructions: `--project <folder name>` picks the session folder, `--select <file name>` the first file of that name, `--tab duplicates` turns the Duplicates filter on, `--tab remove-copy` opens Remove This Copy… for the selected file's first repeated section, `--tab import` Import to Brain… for its first section, `--tab move-up` / `move-down` Move to Global… / Move to Project…, `--tab edit` Edit… for the selected file;
-/// `--tab duplicates` turns the Duplicates filter on and selects `--select <folder name>`; `--tab resolve` opens its Resolve Duplicate…;
-/// `--tab global` opens Move to Global… for the project skill `--select <folder name>` on the Skills screen, `--tab mode-here` only selects that global skill (Mode Here for `--project`);
-/// `--tab remove` opens Remove Everywhere… for `--select <folder name>` on the Skills screen;
-/// `--tab port` opens Port to Pi… for the Claude Code skill `--select <folder name>` (`port-report` runs it without a model); `--tab move` opens Move to Project… for the global skill `--select <folder name>` (`move-check`, `move-preview` go on to those pages);
+/// Skills: `--tab invocation` opens Make Manual… / Make Auto… (model invocation) for the skill `--select <folder name>`;
+/// Instructions: `--project <folder name>` picks the session folder, `--select <file name>` the first file of that name, `--tab duplicates` turns the Duplicates filter on, `--tab remove-copy` opens Remove This Copy… for the selected file's first repeated section, `--tab edit` Edit… for the selected file;
 /// `--settings` shows the Settings view in the main window; `--guide <section id>` the guide window's
 /// view, opened at that section (`--query` fills its search field, which searches every guide and screen);
 /// `--brain <folder>` reads the brain repo from there (not saved in Settings); `--appearance light|dark`;

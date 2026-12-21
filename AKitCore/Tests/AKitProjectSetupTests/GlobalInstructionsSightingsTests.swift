@@ -99,12 +99,6 @@ struct GlobalInstructionsSightingsTests {
         #expect(InstructionSightings.scan(all, days: 30).sightings.isEmpty)
     }
 
-    @Test func useAsCoreTextTakesOnlyTheUsersOwnSections() throws {
-        try f.write("x/AGENTS.md", "<!-- OMC:START -->\n## Setup\n<!-- OMC:END -->\n\n## Mine\nShort.\n")
-        #expect(GlobalInstructions.ownText(of: f.home.appending(path: "x/AGENTS.md")) == "## Mine\nShort.")
-        #expect(GlobalInstructions.ownText(of: f.home.appending(path: "missing.md")) == nil)
-    }
-
     @Test func aPiFileAboveTheSessionFolderIsAProjectFile() {
         let cwd = URL(filePath: "/u/me/Projects/app")
         #expect(InstructionSightings.isAbove("/u/me/Projects/app/AGENTS.md", cwd: cwd))

@@ -187,14 +187,9 @@ phase change:
 Context rent parts are tokens × calls (they add up to all context sent); the app and
 `akit lab show` turn them into shares. Absent parts are left out (a review has no `tests`).
 
-Until 2026-12-14 (removed by the module review), a control cell added `control`
-(`error-analysis.md`, "Controlled evals"); old result files keep it and nothing reads it: `key`, `passed`,
-`oracle`, `testsDropped`, `changedTestFiles`, `leaks`, `checkSteps`, `harnessVersion` (the
-Claude Code version of the stream's init event) and, for a layer cell only, `overlay`: the
-notes of placing the layer in the clone, `[]` when there were none. A layer cell without
-`overlay` was run by an akit that ignored the layer; comparisons leave it out. Its
-`run.json` has `controlSetup.layer` (`layer-evals.md`, "Format"). A cell of a task made
-from a commit also has `tests`, the hidden tests' outcome as in a replay.
+Until 2026-12-14 (removed by the module review), a control cell added `control`, and its
+`run.json` `controlSetup`; old result files keep them and nothing reads them (the fields are in
+git history).
 
 Who writes what:
 
@@ -283,8 +278,33 @@ repository (or its main checkout, for a worktree), `~/.akit/lab` or the Trash. T
 the real repository and the Trash count anywhere in a call's input, the text it writes
 included; `~/.akit/lab` and `~/.claude/projects` only in what it asks for (a command, a
 path, a file pattern), since AKit's own sources mention them. A subagent's calls (its own
-file in `<session>/subagents/`) count too. The exact rules: `layer-evals.md`, Built,
-"Leak signs" (layer evals are removed since 2026-12-14; these signs still guard replays).
+file in `<session>/subagents/`) count too. The exact rules (`LeakCheck`, moved here
+2026-12-20 from the removed layer evals design):
+
+- Read from the whole input of a tool call, the text it writes included (a script written
+  and then run is caught): the real repository, the Trash (`/.Trash`), the target commit's
+  hash (also in tool results) and the exemplar's session id. The whole input is the input's
+  string values, one per line with their own line breaks (not JSON text, where a line break
+  becomes `\n` and the hash at a line start isn't a word of its own). The real repository is
+  the task's folder and its main folder (`LeakCheck.repositoryPaths`: as given, standardized,
+  symlinks resolved; never `/`); under the home folder also as `~/…`, `$HOME/…` and
+  `${HOME}/…`. A path matches only as a whole folder (`LeakCheck.mentions`): followed by `/`,
+  the end, a character that can't continue a name (quote, space, `:`, `)` …), or a `.`
+  before a space or the end, so `/x/akit-other` and `/x/akit.git` don't name `/x/akit`,
+  while "see /x/akit." does.
+- Read only from what a call asks for (`LeakCheck.pathLikeInput`): AKit's Lab folder
+  (`.akit/lab`) and the session history (`.claude/projects`, `.pi/agent/sessions`; a
+  `session_search` tool by name). What a call asks for: a shell command; `file_path`,
+  `notebook_path` or `path` of a file tool (not its content); `path` and `glob` of `Grep`
+  (not `pattern`); `pattern` and `path` of `Glob`, `find`, `ls`, and Pi's tools of the same
+  argument names. Nothing of free text (`Task`, `Agent`, `TodoWrite`, `ExitPlanMode`,
+  `AskUserQuestion`); an unknown tool's whole input.
+- Subagents: Claude Code writes a `Task` subagent's calls to `<session>/subagents/*.jsonl`
+  (older versions: side-chain lines of the session file); `LeakCheck.subagentCalls` reads
+  them.
+- Known gaps: a search rooted at the home folder that reaches a sign without naming it
+  (`find ~ -name run.json`); a path split across commands (`cd ~/.akit && cat lab/…`); letter
+  case on a case-insensitive disk; subagents of Pi extensions.
 
 ### Test runner
 
@@ -370,7 +390,7 @@ Lab screen shows the spread, not only the mean.
   per mode and controlled evals of fixes; the one-session review becomes its first step.
   Its control sets were Lab runs too: control cells (kind `control`) built on replay's
   isolated clone. Removed 2026-12-14 by the module review.
-- **Layer evals** (`layer-evals.md`, removed 2026-12-14 by the module review): control cells
+- **Layer evals** (removed 2026-12-14 by the module review; the design is in git history): control cells
   whose setup placed a brain layer's stored overlay into the clone (`ControlOverlay`, slice 1
   built 2026-10-08); the layer's own checks next to the oracle were step 5.
 - **Module split** (`architecture.md`, done 2026-09-29): Lab is its own module

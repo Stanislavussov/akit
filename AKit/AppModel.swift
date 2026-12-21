@@ -264,117 +264,12 @@ final class AppModel {
         try await oneLayerEditAtATime { brain in try await KnowledgePiTemplate.apply(edit, base: base, brain: brain, env: .current) }
     }
 
-    /// Import to Brain… of an instruction section: the layer's AGENTS.md text (committed), then the
-    /// file when asked; in line with the other layer edits.
-    func applyInstructionImport(_ plan: InstructionImport.Plan) async throws {
-        defer { Task { await refresh() } }
-        try await oneLayerEditAtATime { brain in try await InstructionImport.apply(plan, brain: brain, env: .current) }
-    }
-
-    /// The home record's context for a partial home render (Move to Global…).
+    /// The home record's context for a partial home render.
     private func homeContext() -> SkillMove.Context {
         let env = HarnessEnvironment.current
         return SkillMove.Context(env: env, store: projectStore, homeID: ProjectRecords.homeID(machineName: machine.homeName),
                                  installed: skills, targets: installedTargets, projectFolders: brainProjectFolders,
                                  piAgentDirSetting: env.variables["PI_CODING_AGENT_DIR"], rememberPiAgentDir: true)
-    }
-
-    /// Move to Global…, step 1: the section joins core (committed, in line with the other layer
-    /// edits); returns step 2's preview of the global files' core blocks.
-    func commitInstructionMoveToGlobal(_ plan: InstructionMove.GlobalPlan, project: URL?) async throws -> InstructionMove.Blocks {
-        let context = homeContext()
-        var root: URL?
-        try await oneLayerEditAtATime { brain in
-            try await InstructionMove.commit(plan, brain: brain, env: context.env)
-            root = brain.root
-        }
-        guard let root else { throw Self.noBrain }
-        return await Task.detached { InstructionMove.blocks(for: plan, project: project, context: context, brainRoot: root) }.value
-    }
-
-    /// Move to Global…, step 2: the core blocks, then (when asked and safe) the file's removal;
-    /// holding the home folder's worktree sync.
-    func finishInstructionMoveToGlobal(_ plan: InstructionMove.GlobalPlan, blocks: InstructionMove.Blocks, removeSource: Bool,
-                                       project: URL?) async throws {
-        defer { Task { await refresh() } }
-        let context = homeContext()
-        try await holdingWorktrees(all: [context.homeID]) {
-            try await InstructionMove.finish(plan, blocks: blocks, removeSource: removeSource, project: project, context: context)
-        }
-    }
-
-    /// Global Instructions in Brain: the core text and its copies in the global files. Off the main thread.
-    /// The login shell's variables, read once per run: the folder variables AKit.app doesn't see.
-    private var shellVariables: [String: String]?
-
-    /// Global Instructions → Loaded in Sessions. The shell's variables are read once; the app's
-    /// session list is reused unless the shell moves a harness's folder.
-    func instructionSightings() async -> GlobalInstructions.Sightings {
-        let env = HarnessEnvironment.current
-        if shellVariables == nil { shellVariables = await LoginShell.variables(in: env).values }
-        let shell = shellVariables, sessions = sessions.isEmpty ? nil : sessions
-        return await Task.detached { GlobalInstructions.sightings(env: env, shell: shell, sessions: sessions) }.value
-    }
-
-    func globalInstructionsStatus() async -> GlobalInstructions.Status? {
-        guard let brain else { return nil }
-        let context = homeContext()
-        return await Task.detached { GlobalInstructions.status(context: context, brain: brain) }.value
-    }
-
-    /// Global Instructions → Edit…, step 1: the new core text (a commit, in line with the other
-    /// layer edits); returns step 2's preview of the global files' blocks.
-    func commitGlobalInstructions(_ plan: GlobalInstructions.EditPlan) async throws -> GlobalInstructions.HomeBlocks {
-        let context = homeContext()
-        var root: URL?
-        try await oneLayerEditAtATime { brain in
-            try await GlobalInstructions.commit(plan, brain: brain, env: context.env)
-            root = brain.root
-        }
-        guard let root else { throw Self.noBrain }
-        await refresh()
-        return await Task.detached { GlobalInstructions.homeBlocks(context: context, brainRoot: root) }.value
-    }
-
-    /// The core blocks of the global files as the brain has them now (Update Blocks…).
-    func globalInstructionBlocks() async -> GlobalInstructions.HomeBlocks? {
-        guard let root = brain?.root else { return nil }
-        let context = homeContext()
-        return await Task.detached { GlobalInstructions.homeBlocks(context: context, brainRoot: root) }.value
-    }
-
-    /// Step 2: the blocks are written, holding the home folder's worktree sync.
-    func applyGlobalInstructionBlocks(_ blocks: GlobalInstructions.HomeBlocks) async throws {
-        defer { Task { await refresh() } }
-        let context = homeContext()
-        try await holdingWorktrees(all: [context.homeID]) {
-            try await GlobalInstructions.applyHome(blocks, context: context)
-        }
-    }
-
-    /// Take Over…, step 1: the picked own text joins core (one commit); returns the blocks' preview.
-    func commitGlobalTakeOver(_ plan: GlobalInstructions.TakeOverPlan) async throws -> GlobalInstructions.HomeBlocks {
-        let context = homeContext()
-        var root: URL?
-        try await oneLayerEditAtATime { brain in
-            try await GlobalInstructions.commit(plan, brain: brain, env: context.env)
-            root = brain.root
-        }
-        guard let root else { throw Self.noBrain }
-        await refresh()
-        return await Task.detached { GlobalInstructions.homeBlocks(context: context, brainRoot: root) }.value
-    }
-
-    /// Take Over…, step 2: the blocks (when any changed), then the picked text leaves the files
-    /// whose block has it. Returns what stayed and why.
-    func finishGlobalTakeOver(_ plan: GlobalInstructions.TakeOverPlan, blocks: GlobalInstructions.HomeBlocks) async throws -> [String] {
-        defer { Task { await refresh() } }
-        let context = homeContext()
-        return try await holdingWorktrees(all: [context.homeID]) {
-            if blocks.canApply { try await GlobalInstructions.applyHome(blocks, context: context) }
-            let env = context.env
-            return await Task.detached { GlobalInstructions.removeTakenOver(plan, env: env) }.value
-        }
     }
 
     private var lastLayerEdit: Task<Void, Never>?

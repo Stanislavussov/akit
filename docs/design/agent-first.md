@@ -9,7 +9,8 @@ ahead of step 3 on a branch and wait for the Brain screen's fate. The Skills scr
 on the same branch 2026-12-13, and code review took its roles from `.agents` there on 2026-12-14
 (AF12). The module review began 2026-12-14: Instructions analyze and Rewrite with Skill… are
 removed (branch `cut-instructions-analyze`, merged), and so are the evals — layer evals and the
-controlled evals of Error Analysis (branch `cut-evals`, not merged). Next: the rest of the module review. Steps 3–5 are not started. The parity table was
+controlled evals of Error Analysis (branch `cut-evals`, merged); both released as `v2026.12.15`.
+Next: the rest of the module review (`README.md`, row 0g). Steps 3–5 are not started. The parity table was
 checked against `origin/master` @ `cf17bbbe` on 2026-12-13; rows that could not be checked say
 "(unverified)".
 
@@ -258,14 +259,14 @@ its rows are added here in the same commit.
 |---|---|---|---|
 | Insights → Skills → Claude / Pi menu (the Skills screen's picker removed, AF11) | `SkillSwitches.plan` / `apply` (`AppModel.requestSkillSwitch`, `applySkillSwitch`) | `akit skills set`, `akit skills state [--json]` | built |
 | Skills → Model invocation Auto / Manual | `SkillInvocation.plan` / `apply` (`AppModel.swift:941-1010`) | `akit skills mode NAME auto\|manual --global` | built — no way to pick one of duplicates yet (step 4.6, `--project`) |
-| Skills → all global skills Manual / Auto | `SkillInvocation.planAll` / `applyAll` | — | UI removed (AF11); command missing — step 4.6 (`akit skills mode --all-global`) |
+| Skills → all global skills Manual / Auto | — | — | removed 2026-12-20 (module review) |
 | Skills → Mode Here | `SkillModes` | `akit skills mode NAME auto\|manual\|off [--project]` | UI removed (AF11), command kept |
 | Skills → Mode Here → Install… (the extension) | `SkillModesExtension` | `akit skills extension install\|status\|uninstall` | UI removed (AF11), command kept |
 | skills.sh → Installed here → Move to Trash… (the Skills screen's Delete… removed, AF11) | `SkillRemover.moveToTrash` then `InstalledSkillLock.forget`, two calls in the app (`AppModel.delete`) | — | missing — step 4.6 (one core function, `akit skills trash PATH`) |
 | Insights → Remove Everywhere… (removed from the Skills screen, AF11) | `SkillRemoval.plan` / `apply` (`AppModel.swift:724-734`) | `akit remove skill NAME --everywhere [--library]` | built |
-| Remove Everywhere… → keep one copy | `SkillRemoval.leaving(_:toKeep:)` (`SkillRemoval.swift:162`, `RemoveEverywhereSheet.swift:339`) | — | UI removed with Resolve Duplicate… (AF11; the sheet's code stays for the module review); command missing — step 4.6 (`--keep PATH`) |
+| Remove Everywhere… → keep one copy | — | — | removed 2026-12-20 (module review), with Resolve Duplicate… |
 | Remove Everywhere… → Disable Plugin… | `PluginSwitch.plan` / `apply` (`AppModel.swift:743-752`) | — | missing — step 4.6 (`akit skills plugin disable NAME`) |
-| Skills → Duplicates → Resolve Duplicate… | `SkillDuplicates` | — | UI removed (AF11); command missing — not in a step yet |
+| Skills → Duplicates → Resolve Duplicate… | — | — | removed 2026-12-20 (module review) |
 | Brain → the project → New Skill… | `ProjectSkills.create` (`NewProjectSkillSheet.swift:56`) | — | missing — step 4.6 (`akit skills new NAME --project PATH`) |
 | Skills → Port to Pi… | `SkillPort` | `akit skills port` | UI removed (AF11), command kept |
 | Skills → skills.sh tab → search, install | `AKitSkillsSh` | — | missing — step 4.7 (needs the `Package.swift` approval) |
@@ -301,14 +302,14 @@ its rows are added here in the same commit.
 | On This Mac → Instructions | `InstructionScanner` | `akit instructions [FOLDER] [--json]` | built |
 | Remove This Copy… | `InstructionEdit` | `akit instructions remove FILE --line\|--section` | built |
 | Edit… | `InstructionEdit.editing` (`AppModel.swift:448`) | — | missing — step 4.4 (`akit instructions edit`) |
-| Import to Brain… | `InstructionImport` (`AppModel.swift:295`) | — | missing — step 4.4 (`akit instructions import`) |
-| Move to Global… / Move to Project… | `InstructionMove` (`AppModel.swift:310-323`) | — | missing — step 4.4 (`akit instructions move`) |
+| Import to Brain… | — | — | removed 2026-12-20 (module review) |
+| Move to Global… / Move to Project… | — | — | removed 2026-12-20 (module review) |
 | Rewrite with Skill… | — | — | removed 2026-12-14 (module review) |
-| Global Instructions → Edit… | `GlobalInstructions.EditPlan` (`AppModel.swift:353`) | `akit instructions global set FILE\|-` | built |
-| Global Instructions → Update Blocks… | `GlobalInstructions.HomeBlocks` (`AppModel.swift:366-373`) | — | missing — step 4.4 (`akit instructions global update`) |
-| Global Instructions → Take Over… | `GlobalInstructions.TakeOverPlan` (`AppModel.swift:382-396`) | — | missing — step 4.4 (`akit instructions global take-over`) |
+| Global Instructions → Edit… | — | — | removed 2026-12-20 (module review), with `akit instructions global [set]` |
+| Global Instructions → Update Blocks… | — | — | removed 2026-12-20 (module review) |
+| Global Instructions → Take Over… | — | — | removed 2026-12-20 (module review) |
 | Global Instructions → Analysis | — | — | removed 2026-12-14 (module review), with `akit instructions analyze` |
-| Global Instructions → Loaded in Sessions | | `akit instructions seen` | built |
+| Global Instructions → Loaded in Sessions | `GlobalInstructions.sightings` | `akit instructions seen` | screen removed 2026-12-20 (module review), command kept |
 
 ### Flows
 

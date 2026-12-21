@@ -8,8 +8,9 @@ and are checked in step 0, before any code.
 2026-12-14: its proof lost its base. Layer evals (Brain → layer → Evaluate…, the verdicts
 per agent, the isolation check, control cells) were removed by the module review, so the
 [Proof](#proof) section, step 8, V6, the "Eval of a note" row and the "not evaluated" warning
-(D8) are void. Open question for the user (D29 in `README.md`): does this proposal stay —
-with another proof or none — or is it dropped? The rest is unchanged until then.
+(D8) are void. 2026-12-20, the user's decision (D29 in `README.md`): parked. The proposal stays
+as written and leaves the order until there is a way to prove a note helps (for example the
+change measurement, row 0f of `README.md`).
 
 ## Problem
 
@@ -260,10 +261,10 @@ promptfoo), so no new tool.
   has no model-notes block, the layer cell's has it when the model matches.
 - The verdict is already per agent (harness, model, effort) in `verdicts/<layer>.json`.
   A narrower question, "the layer with the note against the layer without it", is the
-  "layer against layer" row of `layer-evals.md`, Later.
+  "layer against layer" row of the removed layer evals design (git history).
 - The plan shows a warning on a model note whose layer has no "helps (offline)" verdict
   for a matching model: "not evaluated for this model" (D8: warning or block).
-- The "model × setup matrix" of `layer-evals.md`, Later, is the view that shows where a
+- The "model × setup matrix" of the removed layer evals design is the view that shows where a
   note is needed: same layer, several models, one table.
 - Gap: layer evals are for Claude Code only (I2). A Pi note can be delivered and recorded,
   but not evaluated, until Pi is a cell agent.

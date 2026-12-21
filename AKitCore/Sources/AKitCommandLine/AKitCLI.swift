@@ -380,15 +380,6 @@ public enum AKitCLI {
                                           Copy… on the Instructions screen): shows the diff; --yes
                                           writes it after a backup, refused if the file changed.
                                           Never AKit's core block or a file AKit renders
-          akit instructions global [--json]
-                                          The global instructions: the core layer's AGENTS.md text
-                                          (the brain is its source), and per global file (Claude
-                                          Code's, Pi's) whether AKit's block has it, other tools'
-                                          blocks and the user's own sections
-          akit instructions global set FILE|- [--yes]
-                                          New global text from FILE (or stdin): shows the diff of
-                                          the core text; --yes commits it to the brain, then writes
-                                          the block into each global file (backup first)
           akit instructions seen [--days N] [--json]
                                           The instruction files the recorded sessions (Claude
                                           Code, Pi) really loaded in the last N days (30): the
@@ -627,15 +618,6 @@ public enum AKitCLI {
                 if args.peek == "seen" {
                     _ = args.positional()
                     return try instructionsSeen(&args, json: options.json, env: env, out: out)
-                }
-                if args.peek == "global" {
-                    _ = args.positional()
-                    let root = try brainRoot(options, cwd: cwd, env: env)
-                    guard let brain = Brain.load(from: root) else { throw Failure(message: "No brain at \(root.path). Create one with akit init.") }
-                    let context = await skillContext(brainRoot: root, env: env, projectsRoot: projectsRoot, projectRoots: projectRoots,
-                                                     hostName: hostName, installedTargets: installedTargets)
-                    return try await instructionsGlobal(&args, json: options.json, yes: options.yes, brain: brain, context: context,
-                                                        env: env, cwd: cwd, input: input, out: out)
                 }
                 return try instructions(&args, json: options.json, env: env, cwd: cwd, out: out)
             }
