@@ -66,7 +66,7 @@ struct CapturedPromptView: View {
         do {
             try await model.capturePrompt(harness: harness, project: project)
         } catch {
-            self.error = error.localizedDescription
+            self.error = AppUsageLog.shown(error)
         }
         isCapturing = false
     }

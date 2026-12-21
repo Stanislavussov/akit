@@ -415,7 +415,7 @@ struct MCPServerEditor: View {
             do {
                 plan = try MCPWriter.removalPlan(server.name, from: target, home: HarnessEnvironment.current.homeDirectory)
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }
@@ -444,7 +444,7 @@ struct MCPServerEditor: View {
             if pasted.count == 1 { use(pasted[0]) }
         } catch {
             pasted = []
-            jsonError = error.localizedDescription
+            jsonError = AppUsageLog.shown(error)
         }
     }
 
@@ -476,7 +476,7 @@ struct MCPServerEditor: View {
                                       home: HarnessEnvironment.current.homeDirectory)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = AppUsageLog.shown(error)
         }
     }
 
@@ -488,7 +488,7 @@ struct MCPServerEditor: View {
                 done = try await model.applyMCP(plan)
                 error = nil
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
                 return
             }
             // A new or changed server: does it connect? (docs/design/mcp-check.md)
@@ -519,7 +519,7 @@ struct MCPServerEditor: View {
             done = nil
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = AppUsageLog.shown(error)
         }
     }
 

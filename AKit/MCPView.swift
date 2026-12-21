@@ -703,7 +703,7 @@ struct KeychainSecretSheet: View {
                 notes = try await model.storeSecret(value, for: name)
                 value = ""
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }

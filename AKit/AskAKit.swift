@@ -316,7 +316,7 @@ final class AskAKitModel {
             } catch is NotSent {
                 reply = Message(role: .assistant, text: "Not sent.", failed: true)
             } catch {
-                reply = Message(role: .assistant, text: error.localizedDescription, failed: true)
+                reply = Message(role: .assistant, text: AppUsageLog.shown(error), failed: true)
             }
             // Only now is the process gone: the next send may start.
             isRunning = false

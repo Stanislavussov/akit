@@ -34,7 +34,7 @@ struct SessionAnalysisView: View {
                 metrics = loaded
             } catch {
                 guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }

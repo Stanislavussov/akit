@@ -219,7 +219,7 @@ struct MoveToGlobalSheet: View {
                 outcome = stopped.outcome
                 failure = stopped.message
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }

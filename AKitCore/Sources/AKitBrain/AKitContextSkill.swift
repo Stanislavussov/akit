@@ -266,7 +266,7 @@ on this Mac and is counted by what failed. `akit papercut --help` lists every op
 
 ```
 akit papercut add --tried TEXT --expected TEXT --got TEXT --fix TEXT [--skill NAME | --tool NAME | --command TEXT] [--json]
-akit papercut list [--days N] [--json]             # by what failed, the largest group first
+akit papercut list [--days N] [--json]             # AKit's own failures, then by what failed
 ```
 
 ## Rules

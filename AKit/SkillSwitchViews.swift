@@ -111,7 +111,7 @@ struct SkillSwitchSheet: View {
                 _ = try await model.applySkillSwitch(plan)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }

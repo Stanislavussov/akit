@@ -164,7 +164,7 @@ struct MCPCatalogPane: View {
         } catch {
             guard !Task.isCancelled else { return }
             registry = []
-            registryError = error.localizedDescription
+            registryError = AppUsageLog.shown(error)
             registryQuery = q
         }
     }

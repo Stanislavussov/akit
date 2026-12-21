@@ -561,7 +561,7 @@ private struct LabRunDetail: View {
     private func act(_ work: @escaping () async throws -> Void) {
         error = nil
         Task {
-            do { try await work() } catch { self.error = error.localizedDescription }
+            do { try await work() } catch { self.error = AppUsageLog.shown(error) }
         }
     }
 }

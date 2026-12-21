@@ -180,7 +180,7 @@ struct InsightsUsageTable: View {
                                     if let colon = skill.name.firstIndex(of: ":") {
                                         let plugin = String(skill.name[..<colon])
                                         Button("Disable Plugin \(plugin)…") {
-                                            do { disabling = try model.pluginPlan(plugin) } catch { problem = error.localizedDescription }
+                                            do { disabling = try model.pluginPlan(plugin) } catch { problem = AppUsageLog.shown(error) }
                                         }
                                     } else {
                                         Button("Remove Everywhere…") { removing = RemovalRequest(name: skill.name) }

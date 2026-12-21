@@ -282,6 +282,16 @@ each with a severity (high, medium, low) and a prompt that fixes it (`--json` ha
 reports list` and `akit reports show [FILE|latest]` read the saved ones; `show --prompts` prints
 every prompt as one message; offer it when the user wants to act on the report.
 
+## What went wrong in AKit
+
+Each `akit` call, each error the app shows and each screen it opens goes to a log on this Mac.
+`akit papercut list` (in `/akit-context`) starts with "AKit itself": per command and screen the
+failures, retries, `--help` after a failure, the slowest call and the common errors, the commands
+nobody ran, and the papercuts about AKit. Read it when the user asks what fails or what is unused
+in AKit. `akit papercut backfill [--days N] [--json]` adds the `akit` calls agents ran in the Pi
+and Claude Code sessions of the last N days (30 by default) from before the log began; it only
+reads the sessions, run it once when the user wants that history.
+
 ## Recommendations
 
 `akit recommend [--project ID|PATH | --all] [--details] [--json]` lists auto skills listed

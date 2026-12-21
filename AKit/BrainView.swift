@@ -270,7 +270,7 @@ struct BrainView: View {
                 message = ("Brain synced", lines.joined(separator: "\n"))
                 offerHome = coreChanged
             } catch {
-                message = ("Couldn't sync the brain", error.localizedDescription)
+                message = ("Couldn't sync the brain", AppUsageLog.shown(error))
             }
         }
     }
@@ -296,7 +296,7 @@ struct BrainView: View {
             return users.isEmpty ? nil : "It is used by \(users.joined(separator: ", ")). Remove it from \(users.count == 1 ? "that layer" : "those layers") first (right-click the skill in the layer)."
         case .skillFromLayer(let skill, let layer):
             guard let found = brain.layers.first(where: { $0.name == layer }) else { return "The layer is gone." }
-            do { _ = try BrainRemove.layerWithoutSkill(skill, in: found) } catch { return error.localizedDescription }
+            do { _ = try BrainRemove.layerWithoutSkill(skill, in: found) } catch { return AppUsageLog.shown(error) }
             return nil
         }
     }
@@ -336,7 +336,7 @@ struct BrainView: View {
                     }
                 }
             } catch {
-                message = ("Couldn't remove it", error.localizedDescription)
+                message = ("Couldn't remove it", AppUsageLog.shown(error))
             }
         }
     }
@@ -398,7 +398,7 @@ struct BrainView: View {
                                "The brain still has projects/\(id) from before this became a work Mac. Remove it by hand: git rm -r projects/\(id) in the brain, then commit.")
                 }
             } catch {
-                message = ("Couldn't forget \(request.name)", error.localizedDescription)
+                message = ("Couldn't forget \(request.name)", AppUsageLog.shown(error))
             }
         }
     }
@@ -409,7 +409,7 @@ struct BrainView: View {
             do {
                 try await edit()
             } catch {
-                message = ("Couldn't change the layer", error.localizedDescription)
+                message = ("Couldn't change the layer", AppUsageLog.shown(error))
             }
         }
     }
@@ -421,7 +421,7 @@ struct BrainView: View {
             do {
                 try await model.createBrain()
             } catch {
-                createError = error.localizedDescription
+                createError = AppUsageLog.shown(error)
             }
         }
     }
@@ -880,7 +880,7 @@ private struct BrainProjectDetailView: View {
         do {
             try ProjectSkills.remove(skill.name, in: folder, id: project.id, store: model.projectStore)
         } catch {
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
         }
         loadOwnSkills()
     }

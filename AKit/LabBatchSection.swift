@@ -216,7 +216,7 @@ struct LabBatchSection: View {
         error = nil
         busy = true
         Task {
-            do { try await work() } catch { self.error = error.localizedDescription }
+            do { try await work() } catch { self.error = AppUsageLog.shown(error) }
             busy = false
         }
     }

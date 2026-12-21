@@ -134,7 +134,7 @@ struct RecheckSheet: View {
                 onQueued(try await model.queueReview(of: session, agent: agent, environment: nil))
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }

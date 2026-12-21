@@ -67,7 +67,7 @@ struct SendBlockerNote: View {
                     error = nil
                     NotificationCenter.default.post(name: .labSettingsSaved, object: nil)
                 } catch {
-                    self.error = "Couldn't save ~/.akit/lab/settings.json: \(error.localizedDescription)"
+                    self.error = "Couldn't save ~/.akit/lab/settings.json: \(AppUsageLog.shown(error))"
                 }
                 checks += 1
             }

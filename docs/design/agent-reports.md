@@ -6,6 +6,7 @@ report, because nobody can open every session; then an optional focus for the an
 result that is simple and clear, and a simpler screen; after the first release: findings with a
 severity, colors and a prompt that fixes each, and the screen that jumped up after Summarize).
 Papercuts, what an agent files when something fails it, built 2026-12-16 ([Papercuts](#papercuts)).
+AKit's own failures next to them, built 2026-12-21 ([AKit itself](#akit-itself)).
 The user's requirement of 2026-12-15, rules the person writes for the evaluation: proposed, with
 two markers in `AGENTS.md` ([Rules of the evaluation](#rules-of-the-evaluation)).
 
@@ -200,6 +201,29 @@ same day, PC5 and the screen wait. Code: `Papercuts` (`AKitLab/Papercuts.swift`)
 | PC3 | Kept in `~/.akit/local/papercuts.jsonl`, this Mac only (papercuts of the work Mac name work projects), file mode 600, appended in one write as the send log; a line that doesn't parse is skipped | built |
 | PC4 | `akit papercut list` groups the last N days (30 by default) by the skill, else the tool, else the command, else "other", the largest group first; `--json` gives every field | built |
 | PC5 | `akit papercut fix ID --note …` marks a group fixed; a later papercut in it shows as "again after fix"; Agent Reports lists the groups | proposed |
+
+## AKit itself
+
+Step 2 of the module review (README row 0g), decided by the user 2026-12-21: look first at what
+went wrong in which part of AKit, then at how often a part is used. A papercut is what the agent
+says; these lines are what AKit saw itself. Code: `UsageLog` (`AKitLab/UsageLog.swift`).
+
+```
+ akit <command> …  ──▶ one line: command, flag names, exit code, time, the error ┐
+ the app           ──▶ one line per error it shows, one per screen opened        ├▶ ~/.akit/local/usage.jsonl
+ akit papercut backfill ─▶ the akit calls of past Pi and Claude Code sessions    ┘   (this Mac only)
+                                                                   │
+ akit papercut list ◀── "AKit itself": failures, retries and errors per command and screen,
+                        next to the papercuts about AKit
+```
+
+| # | Rule | State |
+|---|---|---|
+| Q1 | `akit` writes one JSON line per call: the command as its usage spells it (`kb propose`; else the first word, cut), the flag names, the harness and session from the shell, the folder, the exit code, the time it took, and on a failure its last `akit:` line (masked, one line, up to 500 characters). Never argument values. The hooks the binary runs first (`record-session`, `rate`, `loop-check`, `compact-*`, `skills resolve`) write nothing | built |
+| Q2 | The app writes each error it shows (the screen's file and the function, the message) and each screen opened. Screens opened stand in for button counts: one place logs them, buttons would need a line in every view | built |
+| Q3 | `akit papercut backfill [--days N]` reads the Pi and Claude Code sessions of the last N days (30 by default) for the `akit` calls an agent ran in the shell and adds the ones older than the log's first line, so there is data before 2–4 weeks pass. A shell line that failed counts against `akit` only when its output has an `akit` error line or the line is `akit` alone; no time taken | built |
+| Q4 | `akit papercut list` starts with "AKit itself": per command and screen, the calls, the failures, the retries (the same command again in the same session within 5 minutes of its failure), `--help` after a failure, the slowest call, the most common errors; and the papercut groups about AKit (a command starting with `akit`, the skills `akit` and `akit-context`, the tool AKit). `--json` adds `akit` | built |
+| Q5 | After 2–4 weeks: a part with failures is fixed first; a command or screen nobody used is a candidate to cut (README row 0g) | review |
 
 ## Open
 

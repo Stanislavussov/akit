@@ -314,7 +314,7 @@ struct MCPSwitchSheet: View {
                 } catch let error as MCPSwitches.Failure {
                     return .failure(error)
                 } catch {
-                    return .failure(MCPSwitches.Failure(error.localizedDescription))
+                    return .failure(MCPSwitches.Failure(AppUsageLog.shown(error)))
                 }
             }.value
             switch result {
@@ -334,7 +334,7 @@ struct MCPSwitchSheet: View {
                 try await model.applyMCPSwitch(plan)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }

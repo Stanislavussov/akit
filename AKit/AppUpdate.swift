@@ -120,7 +120,7 @@ final class AppUpdate {
                 let command = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".local/bin/akit")
                 warning = try await ReleaseUpdate.install(zip: zip, app: Bundle.main.bundleURL, command: command)
             } catch {
-                showFailure("Couldn't update to \(release.version)", error.localizedDescription
+                showFailure("Couldn't update to \(release.version)", AppUsageLog.shown(error)
                             + "\n\nYou can also run install.sh again, as for the first install.")
                 return
             }

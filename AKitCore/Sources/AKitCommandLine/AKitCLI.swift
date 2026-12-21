@@ -441,8 +441,32 @@ public enum AKitCLI {
 
     /// Runs one command. `out`/`err` receive text; returns the exit code. `projectRoots`: the
     /// folders searched for projects (`AKitConfig.projectRoots`), first `projectsRoot`, the base
-    /// of `local/…` project ids; without them, `projectsRoot` alone.
+    /// of `local/…` project ids; without them, `projectsRoot` alone. Each call but the hooks'
+    /// writes its line to the call log (`logCall`).
     public static func run(_ arguments: [String], env: HarnessEnvironment, cwd: URL, projectsRoot: URL? = nil,
+                           projectRoots: [URL]? = nil, hostName: String = HostName.current,
+                           installedTargets: [String] = [], out: (String) -> Void, err: (String) -> Void,
+                           trash: (URL) throws -> URL? = Trash.move,
+                           ask: ((String) -> String?)? = nil, preferences: Onboarding.Preferences? = nil,
+                           input: () -> Data = { Data() }, runner: CommandRunner? = nil,
+                           hardwareHash: () -> String? = MachineProfile.currentHardwareHash,
+                           secrets: any SecretStore = KeychainSecretStore()) async -> Int32 {
+        var lastError: String?
+        let started = ContinuousClock.now
+        let code = await dispatch(arguments, env: env, cwd: cwd, projectsRoot: projectsRoot, projectRoots: projectRoots, hostName: hostName,
+                                  installedTargets: installedTargets, out: out,
+                                  err: { text in
+                                      if let line = text.split(separator: "\n").last(where: { $0.hasPrefix("akit") }) { lastError = String(line) }
+                                      err(text)
+                                  },
+                                  trash: trash, ask: ask, preferences: preferences, input: input, runner: runner, hardwareHash: hardwareHash,
+                                  secrets: secrets)
+        let elapsed = ContinuousClock.now - started
+        logCall(arguments, env: env, cwd: cwd, exit: code, ms: Int(elapsed / .milliseconds(1)), error: lastError)
+        return code
+    }
+
+    private static func dispatch(_ arguments: [String], env: HarnessEnvironment, cwd: URL, projectsRoot: URL? = nil,
                            projectRoots: [URL]? = nil, hostName: String = HostName.current,
                            installedTargets: [String] = [], out: (String) -> Void, err: (String) -> Void,
                            trash: (URL) throws -> URL? = Trash.move,

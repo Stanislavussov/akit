@@ -178,7 +178,7 @@ struct UsageView: View {
         } catch is CancellationError {
             return
         } catch {
-            self.error = error.localizedDescription
+            self.error = AppUsageLog.shown(error)
         }
     }
 }

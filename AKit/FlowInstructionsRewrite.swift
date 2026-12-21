@@ -78,7 +78,7 @@ struct FlowInstructionsRewrite: View {
         do {
             input = try FlowPromptWriter.input(flow: flow, step: step, request: request)
         } catch {
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
             return
         }
         let agent = LabAgent(harness: .pi, model: model, effort: reasoning, mode: .call)
@@ -89,7 +89,7 @@ struct FlowInstructionsRewrite: View {
                 request = ""
             } catch is CancellationError {
             } catch {
-                problem = error.localizedDescription
+                problem = AppUsageLog.shown(error)
             }
         }
     }

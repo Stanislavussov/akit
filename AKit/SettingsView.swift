@@ -145,7 +145,7 @@ struct SettingsView: View {
                             backupOn = on
                             backupError = nil
                         } catch {
-                            backupError = error.localizedDescription
+                            backupError = AppUsageLog.shown(error)
                         }
                     }))
                     if let backupError {
@@ -198,7 +198,7 @@ struct SettingsView: View {
                     if saved != new { lab = saved }
                     labError = nil
                 } catch {
-                    labError = "Couldn't save ~/.akit/lab/settings.json: \(error.localizedDescription)"
+                    labError = "Couldn't save ~/.akit/lab/settings.json: \(AppUsageLog.shown(error))"
                 }
             }
             TranslationModelSection(lab: $lab)
@@ -234,7 +234,7 @@ struct SettingsView: View {
             machineNotes = try model.setMachine(MachineProfile(kind: kind, name: kind == .work ? (name.isEmpty ? "work" : name) : nil))
             machineError = nil
         } catch {
-            machineError = "Couldn't save ~/.akit/machine.json: \(error.localizedDescription)"
+            machineError = "Couldn't save ~/.akit/machine.json: \(AppUsageLog.shown(error))"
         }
     }
 
@@ -278,7 +278,7 @@ struct SettingsView: View {
                 try await model.setBrainIdentity(name: brainName, email: brainEmail)
                 showBrainIdentity()
             } catch {
-                brainIdentityError = error.localizedDescription
+                brainIdentityError = AppUsageLog.shown(error)
             }
         }
     }

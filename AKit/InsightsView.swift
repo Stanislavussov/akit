@@ -604,7 +604,7 @@ struct InsightsView: View {
             }
         } catch {
             guard mine == generation else { return }
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
         }
         isLoading = false
     }
@@ -617,7 +617,7 @@ struct InsightsView: View {
                 : LayerPatch.edit(before, skill: item.skill, layer: layer, change: .keepAuto)
             patch = InsightsPatch(item: item, layer: layer, change: change, before: before, after: after)
         } catch {
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
         }
     }
 
@@ -629,7 +629,7 @@ struct InsightsView: View {
                                          machine: MachineProfile.load(home: env.homeDirectory), env: env)
             notice = "Dismissed \(item.subject)."
         } catch {
-            problem = error.localizedDescription
+            problem = AppUsageLog.shown(error)
         }
         // A personal Mac commits the dismissal in the brain: the rescan shows it in Brain and loads this screen again.
         await model.refresh()
@@ -817,7 +817,7 @@ struct InsightsPatchSheet: View {
                 onDone("Committed “\(patch.change.message(skill: patch.item.skill, layer: patch.layer))”.", isManual ? projects : [])
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
             busy = false
         }
@@ -956,13 +956,13 @@ struct CaptureInstallSheet: View {
                         result.problems += problems
                         if problems.isEmpty { result.done.append(item.part) }
                     } catch {
-                        result.problems.append("\(Self.title(item.part)): \(error.localizedDescription)")
+                        result.problems.append("\(Self.title(item.part)): \(AppUsageLog.shown(error))")
                     }
                 }
                 do {
                     try installer.saveInstalled(result.done, leftOut: leftOut)
                 } catch {
-                    result.problems.append("Couldn't save the answer in ~/.akit: \(error.localizedDescription)")
+                    result.problems.append("Couldn't save the answer in ~/.akit: \(AppUsageLog.shown(error))")
                 }
                 return result
             }.value

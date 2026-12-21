@@ -92,7 +92,7 @@ struct EditLayerSheet: View {
                 try await model.updateLayer(layer.name, to: details)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }
@@ -170,7 +170,7 @@ struct AddLayerSkillsSheet: View {
                 try await model.addSkills(names, mode: mode, toLayer: layer.name)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = AppUsageLog.shown(error)
             }
         }
     }
